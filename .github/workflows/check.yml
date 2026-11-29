@@ -1,0 +1,63 @@
+name: Isabelle Check
+
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: makarius/isabelle:Isabelle2026
+
+    steps:
+      - name: Code laden
+        uses: actions/checkout@v4
+
+      - name: Beweise pruefen
+        shell: bash
+        run: |
+          set +o pipefail
+
+          ISA_BIN=""
+          for candidate in \
+            /home/isabelle/Isabelle2026/bin/isabelle \
+            /home/isabelle/Isabelle*/bin/isabelle \
+            /home/isabelle/bin/isabelle \
+            /opt/Isabelle2026/bin/isabelle \
+            /opt/Isabelle*/bin/isabelle \
+            /usr/local/bin/isabelle
+          do
+            if [ -x "$candidate" ]; then
+              ISA_BIN="$candidate"
+              break
+            fi
+          done
+
+          if [ -z "$ISA_BIN" ]; then
+            ISA_BIN=$(find / -maxdepth 5 -name isabelle -type f -perm -111 2>/dev/null | head -n 1 || true)
+          fi
+
+          if [ -z "$ISA_BIN" ]; then
+            echo "FEHLER: Isabelle-Binary im Container nicht gefunden!"
+            ls -la /home /home/isabelle /opt 2>/dev/null || true
+            exit 1
+          fi
+
+          echo "Gefundenes Isabelle-Binary: $ISA_BIN"
+          export PATH="$(dirname "$ISA_BIN"):$PATH"
+
+          if [ -d "/home/isabelle" ] && [ -w "/home/isabelle" ]; then
+            export HOME="/home/isabelle"
+          fi
+
+          echo "Dateien im Repository-Verzeichnis:"
+          ls -la
+
+          isabelle version
+          if [ -f "ROOT" ]; then
+            isabelle build -v -D .
+          elif [ -f "NEU/ROOT" ]; then
+            isabelle build -v -D . || (isabelle build_log -H Error Chiral_Magneto_Suite; exit 1)
+          else
+            echo "FEHLER: Keine ROOT-Datei gefunden!"
+            exit 1
+          fi
