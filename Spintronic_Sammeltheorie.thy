@@ -26,7 +26,9 @@ text \<open>
 named_theorems lp_cert_defs    "Generierte rationale LP-Zertifikatswerte"
 named_theorems spintronic_defs "Physikalische Kerndefinitionen (NEGF, Hartmann, Kapitza)"
 
-declare c0_opt_def c1_opt_def c2_opt_def eps_opt_def [lp_cert_defs]
+declare c0_enc_def[enc_cert_defs] c1_enc_def[enc_cert_defs]
+        c2_enc_def[enc_cert_defs] c3_enc_def[enc_cert_defs]
+        c4_enc_def[enc_cert_defs] eps_enc_def[enc_cert_defs]
 
 declare kb_sigma_retarded_def kb_J_eff_def kb_J_s_spec_def kb_J_ph_spec_def
         fermi_dirac_def bose_einstein_def cpass_collision_kernel_def
@@ -1265,7 +1267,8 @@ corollary cpass_encoder_lp_cert_auswertung:
     and "1 / 1000 < (c2_r * c3_r + 2 * c4_r) / (4 * (- c1_r) - c2_r ^ 2)"
     and "(c2_r * c3_r + 2 * c4_r) / (4 * (- c1_r) - c2_r ^ 2) < 2 / 1000"
   unfolding c1_r_def c2_r_def c3_r_def c4_r_def
-            aktives_enc_register_def enc_cert_defs
+            aktives_enc_register_def
+            c0_enc_def c1_enc_def c2_enc_def c3_enc_def c4_enc_def eps_enc_def
   by (simp_all add: power2_eq_square)
 
 end
