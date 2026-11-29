@@ -24,7 +24,11 @@ text \<open>
 
 (* 1. Regel-Register (named_theorems) fuer kompakte Beweise *)
 named_theorems lp_cert_defs    "Generierte rationale LP-Zertifikatswerte"
+named_theorems enc_cert_defs   "Generierte rationale Heydemann-Encoder-LP-Zertifikatswerte"
 named_theorems spintronic_defs "Physikalische Kerndefinitionen (NEGF, Hartmann, Kapitza)"
+
+lemmas [lp_cert_defs]  = c0_opt_def c1_opt_def c2_opt_def eps_opt_def
+lemmas [enc_cert_defs] = c0_enc_def c1_enc_def c2_enc_def c3_enc_def c4_enc_def eps_enc_def
 
 declare c0_enc_def[enc_cert_defs] c1_enc_def[enc_cert_defs]
         c2_enc_def[enc_cert_defs] c3_enc_def[enc_cert_defs]
@@ -895,10 +899,6 @@ qed
    Verbindet Encoder_Helix_LP_Cert.thy formal mit Born-Langevin-Metrik (5C)
    und dem CPASS-NEGF-Port (Chiral_Magneto_CPASS.thy / Elektronspin.pdf).
    ========================================================================= *)
-
-named_theorems enc_cert_defs "Generierte rationale Heydemann-Encoder-LP-Zertifikatswerte"
-
-declare c0_enc_def c1_enc_def c2_enc_def c3_enc_def c4_enc_def eps_enc_def [enc_cert_defs]
 
 record enc_kalib_register =
   reg_enc_c0  :: real
