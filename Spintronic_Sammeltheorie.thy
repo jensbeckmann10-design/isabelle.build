@@ -1,0 +1,890 @@
+theory Spintronic_Sammeltheorie
+  imports
+    Optik_Drift_LP_Cert
+    Chiral_Magneto_CPASS
+begin
+
+text \<open>
+  VERIFIKATIONS-VERTRAG & MODUL-ZUORDNUNG (BASIS-FREEZE):
+  1. Formal in Complex_Main bewiesen (1. Born & Port-Ebene):
+     - 4-Punkt-Farkas-Dualitaet (Optik_Drift_LP_Cert / Baustein 4A)
+     - Pauli-Bose-Kausalitaet Im(Sigma^r) < 0 ohne Clipping & Dyson-Positivitaet 0 < |G^r|^2 (Baustein 2B)
+     - Kadanoff-Baym-Stromerhaltung J_ph = J_s, KMS-Gleichgewicht & Kapitza-Schmelzschutz (Baustein 1-3)
+     - Black-Phosphorus Kryo-Phononenzweig kappa_ph_bp, Gorter-Casimir & Langevin-Port U_cpass (Block 4-5D)
+  2. Bewusst an das numerische Python-Orakel (Spinmodul.py / Spintronic.py) delegiert:
+     - Nichtlineare 40-Schritt-SCBA-Mehrphonon-Iteration (mix = 0.4, fixed_point_diff, scba_clip_res)
+     - 401/201-Punkte-Gitterfaltung (_faltung_shift) & Trapez-Quadratur (conservation_res)
+     - Wide-Band-Annahme Re(Sigma_R^r) = 0 sowie 1D-auf-3D-Kanalflaeche (geom_faktor * d_atomic^2)
+  3. Vorgemerkte Ausbaustufen nach gruenem Basis-Freeze:
+     - Bayes-PDV-Zeitbereichsanalyse (Block 5A / berechne_hht_analyse)
+     - 3D-Vortex-Hologramm-Superposition + Ponderomotivkraft in Zone 1 (Kreis 3)
+     - Vier-Magnonen-Streuung in lambda_sd_eff gekoppelt an K_eff / m_z_projektion
+\<close>
+
+(* 1. Regel-Register (named_theorems) fuer kompakte Beweise *)
+named_theorems lp_cert_defs    "Generierte rationale LP-Zertifikatswerte"
+named_theorems spintronic_defs "Physikalische Kerndefinitionen (NEGF, Hartmann, Kapitza)"
+
+declare c0_opt_def c1_opt_def c2_opt_def eps_opt_def [lp_cert_defs]
+
+declare kb_sigma_retarded_def kb_J_eff_def kb_J_s_spec_def kb_J_ph_spec_def
+        fermi_dirac_def bose_einstein_def cpass_collision_kernel_def
+        hartmann_pinch_factor_def magneto_chiral_weight_def
+        kapitza_active_zone_def kapitza_divider_def kapitza_T_R_def [spintronic_defs]
+
+(* 2. Daten-Register (record) analog zu LPAbgleichResult in Python *)
+record lp_kalib_register =
+  reg_c0  :: real
+  reg_c1  :: real
+  reg_c2  :: real
+  reg_eps :: real
+
+definition aktives_lp_register :: lp_kalib_register where
+  "aktives_lp_register = \<lparr>
+     reg_c0  = c0_opt,
+     reg_c1  = c1_opt,
+     reg_c2  = c2_opt,
+     reg_eps = eps_opt \<rparr>"
+
+(* 3. Gemeinsamer Brueckensatz ueber beide importierten Theorien *)
+lemma sammel_zertifikat_bruecke:
+  shows "reg_eps aktives_lp_register = kobalt_iridium_puls.eps_star"
+    and "kobalt_iridium_puls.J_ph_forward = kobalt_iridium_puls.J_s_forward"
+    and "0 < kobalt_iridium_puls.J_s_forward"
+proof -
+  show "reg_eps aktives_lp_register = kobalt_iridium_puls.eps_star"
+    unfolding aktives_lp_register_def lp_cert_defs kobalt_iridium_puls.eps_star_def
+    by simp
+  show "kobalt_iridium_puls.J_ph_forward = kobalt_iridium_puls.J_s_forward"
+    by (rule kobalt_iridium_puls.certified_spin_phonon_conservation)
+  show "0 < kobalt_iridium_puls.J_s_forward"
+    by (rule kobalt_iridium_puls.certified_positive_cpass_current)
+qed
+
+(* =========================================================================
+   4. VORGEMERKTE STRUKTUR-ISOMORPHISMEN AUS SPINTRONIC.PY
+   Einmal bewiesene Grundmuster fuer mehrere physikalische Teilmodule
+   ========================================================================= *)
+
+named_theorems spintronic_isomorphisms "Strukturelle Isomorphismen und Dualitaeten"
+
+(* Isomorphismus 1: Valet-Fert Spin-Diffusion <-> London-Meissner Verdraengung *)
+definition helmholtz_trans :: "real \<Rightarrow> real" where
+  "helmholtz_trans x = (if x = 0 then 1 else tanh x / x)"
+
+definition helmholtz_screen :: "real \<Rightarrow> real" where
+  "helmholtz_screen x = 1 - helmholtz_trans x"
+
+lemma helmholtz_slab_partition [spintronic_isomorphisms]:
+  fixes x :: real
+  shows "helmholtz_trans x + helmholtz_screen x = 1"
+  unfolding helmholtz_screen_def by simp
+
+(* Isomorphismus 2: Harmonische Fluss-Addition (Sherman-Gas & Spitzer-Ballistik) *)
+definition harmonic_pair :: "real \<Rightarrow> real \<Rightarrow> real" where
+  "harmonic_pair a b = (a * b) / (a + b)"
+
+lemma harmonic_pair_duality [spintronic_isomorphisms]:
+  fixes a b :: real
+  assumes ha: "0 < a" and hb: "0 < b"
+  shows "harmonic_pair a b = harmonic_pair b a"
+    and "0 < harmonic_pair a b"
+    and "harmonic_pair a b < a"
+proof -
+  have hab_pos: "0 < a + b" using ha hb by linarith
+  have hprod_pos: "0 < a * b" by (rule mult_pos_pos[OF ha hb])
+  have ha2_pos: "0 < a * a" by (rule mult_pos_pos[OF ha ha])
+  show "harmonic_pair a b = harmonic_pair b a"
+    unfolding harmonic_pair_def by (simp add: algebra_simps)
+  show "0 < harmonic_pair a b"
+    unfolding harmonic_pair_def by (rule divide_pos_pos[OF hprod_pos hab_pos])
+  show "harmonic_pair a b < a"
+    unfolding harmonic_pair_def using hab_pos ha2_pos by (simp add: field_simps)
+qed
+
+(* Isomorphismus 3: Zylinder-Helix Euler-Skalarprodukt <-> Phasenverschiebung *)
+lemma euler_helix_scalar_isomorphism [spintronic_isomorphisms]:
+  fixes theta psi :: real
+  shows "cos theta * cos psi + sin theta * sin psi = cos (psi - theta)"
+  unfolding cos_diff by (simp add: algebra_simps)
+
+lemma helmholtz_trans_pos:
+  fixes x :: real
+  assumes hx: "0 \<le> x"
+  shows "0 < helmholtz_trans x"
+proof (cases "x = 0")
+  case True
+  thus ?thesis unfolding helmholtz_trans_def by simp
+next
+  case False
+  have hx_pos: "0 < x" using hx False by linarith
+  have ht_pos: "0 < tanh x"
+    by (rule tanh_strict_bounds_pos(1)[OF hx_pos])
+  have hq_pos: "0 < tanh x / x"
+    by (rule divide_pos_pos[OF ht_pos hx_pos])
+  thus ?thesis unfolding helmholtz_trans_def using False by simp
+qed
+
+(* Isomorphismus 4: Zweifluessigkeits-Partition & London-ISHE-Screening (Spinmodul_2.py, Z. 394) *)
+definition two_fluid_normal :: "real \<Rightarrow> real" where
+  "two_fluid_normal psi_sq = 1 - psi_sq"
+
+definition london_screening :: "real \<Rightarrow> real" where
+  "london_screening psi_sq = max (1 / 100) (two_fluid_normal psi_sq)"
+
+lemma two_fluid_partition [spintronic_isomorphisms]:
+  fixes psi_sq :: real
+  shows "psi_sq + two_fluid_normal psi_sq = 1"
+    and "1 / 100 \<le> london_screening psi_sq"
+    and "0 < london_screening psi_sq"
+  unfolding two_fluid_normal_def london_screening_def by simp_all
+
+(* Isomorphismus 5: Black-Phosphorus Kryo-Phononenzweig (Schritt 3: diffusiv + d1-ballistisch)
+   & gegenlaeufige Erosions-Verstaerkung bei abnehmender Schichtdicke d1 *)
+definition kappa_ph_bp :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
+  "kappa_ph_bp T T_c k_diff h_ball d1 = ((T / T_c) ^ 3) * (k_diff + h_ball * d1)"
+
+lemma kappa_ph_bp_pos:
+  fixes T T_c k_diff h_ball d1 :: real
+  assumes hT: "0 < T" and hTc: "0 < T_c"
+    and hk: "0 < k_diff" and hh: "0 \<le> h_ball" and hd1: "0 < d1"
+  shows "0 < kappa_ph_bp T T_c k_diff h_ball d1"
+proof -
+  have h_rat: "0 < T / T_c" by (rule divide_pos_pos[OF hT hTc])
+  have h_cub: "0 < (T / T_c) ^ 3" using h_rat by simp
+  have hd1_nn: "0 \<le> d1" using hd1 by linarith
+  have h_hd: "0 \<le> h_ball * d1" by (rule mult_nonneg_nonneg[OF hh hd1_nn])
+  have h_sum: "0 < k_diff + h_ball * d1" using hk h_hd by linarith
+  show ?thesis
+    unfolding kappa_ph_bp_def by (rule mult_pos_pos[OF h_cub h_sum])
+qed
+
+lemma bp_thermal_resistance_harmonic [spintronic_isomorphisms]:
+  fixes d1 k_diff h_ball :: real
+  assumes hd1: "0 < d1" and hk: "0 < k_diff" and hh: "0 < h_ball"
+  shows "d1 / (k_diff + h_ball * d1) = harmonic_pair (d1 / k_diff) (1 / h_ball)"
+    and "d1 / (k_diff + h_ball * d1)
+         = (1 / h_ball) * (1 - kapitza_divider d1 (k_diff / h_ball))"
+proof -
+  have hk_neq: "k_diff \<noteq> 0" using hk by linarith
+  have hh_neq: "h_ball \<noteq> 0" using hh by linarith
+  have h_kh_neq: "k_diff * h_ball \<noteq> 0" using hk_neq hh_neq by simp
+  have h_hd_pos: "0 < h_ball * d1" by (rule mult_pos_pos[OF hh hd1])
+  have h_den_pos: "0 < k_diff + h_ball * d1" using hk h_hd_pos by linarith
+  have h_den_neq: "k_diff + h_ball * d1 \<noteq> 0" using h_den_pos by linarith
+
+  have num_eq: "(d1 / k_diff) * (1 / h_ball) = d1 / (k_diff * h_ball)"
+    by simp
+  have den_eq: "d1 / k_diff + 1 / h_ball = (k_diff + h_ball * d1) / (k_diff * h_ball)"
+    using hk_neq hh_neq by (simp add: field_simps)
+  show "d1 / (k_diff + h_ball * d1) = harmonic_pair (d1 / k_diff) (1 / h_ball)"
+    unfolding harmonic_pair_def num_eq den_eq
+    using h_kh_neq h_den_neq by (simp add: field_simps)
+
+  have kap_den_eq: "d1 + k_diff / h_ball = (k_diff + h_ball * d1) / h_ball"
+    using hh_neq by (simp add: field_simps)
+  have kap_eq: "kapitza_divider d1 (k_diff / h_ball) = k_diff / (k_diff + h_ball * d1)"
+    unfolding kapitza_divider_def kap_den_eq
+    using hh_neq h_den_neq by (simp add: field_simps)
+  show "d1 / (k_diff + h_ball * d1)
+        = (1 / h_ball) * (1 - kapitza_divider d1 (k_diff / h_ball))"
+    unfolding kap_eq
+    using hh_neq h_den_neq by (simp add: field_simps)
+qed
+
+lemma erosion_amplifies_kapitza_divider [spintronic_isomorphisms]:
+  fixes d1_erod d1_0 active_zone :: real
+  assumes hd_erod: "0 < d1_erod"
+    and hd_lt: "d1_erod < d1_0"
+    and hz: "0 < active_zone"
+  shows "kapitza_divider d1_0 active_zone < kapitza_divider d1_erod active_zone"
+proof -
+  have h_den1: "0 < d1_erod + active_zone" using hd_erod hz by linarith
+  have h_den0: "0 < d1_0 + active_zone" using h_den1 hd_lt by linarith
+  have h_den_lt: "d1_erod + active_zone < d1_0 + active_zone" using hd_lt by linarith
+  have h_mul: "active_zone * (d1_erod + active_zone) < active_zone * (d1_0 + active_zone)"
+    by (rule mult_strict_left_mono[OF h_den_lt hz])
+  show ?thesis
+    unfolding kapitza_divider_def
+    using h_den0 h_den1 h_mul by (simp add: field_simps)
+qed
+
+(* Isomorphismus 6: Konvexe Grenzflaechen-Mischung fuer theta_sh_eff (Spinmodul_2.py, Z. 390) *)
+definition convex_interface_mix :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
+  "convex_interface_mix cov x_sub x_ir = (1 - cov) * x_sub + cov * x_ir"
+
+lemma convex_interface_bounds [spintronic_isomorphisms]:
+  fixes cov x_sub x_ir :: real
+  assumes hcov0: "0 \<le> cov" and hcov1: "cov \<le> 1" and hle: "x_sub \<le> x_ir"
+  shows "x_sub \<le> convex_interface_mix cov x_sub x_ir"
+    and "convex_interface_mix cov x_sub x_ir \<le> x_ir"
+proof -
+  have h_diff: "0 \<le> x_ir - x_sub" using hle by linarith
+  have h1mc: "0 \<le> 1 - cov" using hcov1 by linarith
+  have p_lo: "0 \<le> cov * (x_ir - x_sub)" by (rule mult_nonneg_nonneg[OF hcov0 h_diff])
+  have p_hi: "0 \<le> (1 - cov) * (x_ir - x_sub)" by (rule mult_nonneg_nonneg[OF h1mc h_diff])
+  have id_lo: "convex_interface_mix cov x_sub x_ir = x_sub + cov * (x_ir - x_sub)"
+    unfolding convex_interface_mix_def by (simp add: algebra_simps)
+  have id_hi: "convex_interface_mix cov x_sub x_ir = x_ir - (1 - cov) * (x_ir - x_sub)"
+    unfolding convex_interface_mix_def by (simp add: algebra_simps)
+  show "x_sub \<le> convex_interface_mix cov x_sub x_ir" unfolding id_lo using p_lo by linarith
+  show "convex_interface_mix cov x_sub x_ir \<le> x_ir" unfolding id_hi using p_hi by linarith
+qed
+
+(* Isomorphismus 7: Relativistische Doppler-Gruppe k(beta) * k(-beta) = 1 *)
+definition doppler_fac :: "real \<Rightarrow> real" where
+  "doppler_fac beta = sqrt ((1 + beta) / (1 - beta))"
+
+lemma doppler_group_inversion [spintronic_isomorphisms]:
+  fixes beta :: real
+  assumes hb_gt: "- 1 < beta" and hb_lt: "beta < 1"
+  shows "doppler_fac (- beta) = sqrt ((1 - beta) / (1 + beta))"
+    and "doppler_fac beta * doppler_fac (- beta) = 1"
+proof -
+  have hp_pos: "0 < 1 + beta" using hb_gt by linarith
+  have hm_pos: "0 < 1 - beta" using hb_lt by linarith
+  have hden_pos: "0 < (1 - beta) * (1 + beta)"
+    by (rule mult_pos_pos[OF hm_pos hp_pos])
+  have hden_neq: "(1 - beta) * (1 + beta) \<noteq> 0"
+    using hden_pos by linarith
+  have num_comm: "(1 + beta) * (1 - beta) = (1 - beta) * (1 + beta)"
+    by (rule mult.commute)
+  show d_neg: "doppler_fac (- beta) = sqrt ((1 - beta) / (1 + beta))"
+    unfolding doppler_fac_def by simp
+  have prod_one: "((1 + beta) / (1 - beta)) * ((1 - beta) / (1 + beta)) = 1"
+    unfolding times_divide_times_eq num_comm
+    by (rule divide_self[OF hden_neq])
+  show "doppler_fac beta * doppler_fac (- beta) = 1"
+    unfolding d_neg unfolding doppler_fac_def
+    unfolding real_sqrt_mult[symmetric] prod_one by simp
+qed
+
+(* =========================================================================
+   5A. FLIEGENDE PLATTE: RELATIVISTISCHE DOPPLER-EULER-HELIX & SKIN-SKALIERUNG
+   Vereint Weltlinien-Retardierung, Frequenz-Rotverschiebung, Helix-Pitch
+   und relativistische Skin-Tiefen-Aufweitung aus Spintronic.py.
+   ========================================================================= *)
+
+(* Fundamentale Identitaet entlang der Platten-Weltlinie s(t) = beta * c * t:
+   1 - beta = D(-beta) * sqrt(1 - beta^2) (Doppler-Rotverschiebung * Zeitdilatation) *)
+lemma doppler_lorentz_worldline_id [spintronic_isomorphisms]:
+  fixes beta :: real
+  assumes hb_gt: "- 1 < beta" and hb_lt: "beta < 1"
+  shows "doppler_fac (- beta) * sqrt (1 - beta ^ 2) = 1 - beta"
+proof -
+  have h1m_pos: "0 < 1 - beta" using hb_lt by linarith
+  have h1p_neq: "1 + beta \<noteq> 0" using hb_gt by linarith
+  have d_neg: "doppler_fac (- beta) = sqrt ((1 - beta) / (1 + beta))"
+    by (rule doppler_group_inversion(1)[OF hb_gt hb_lt])
+  have sq_split: "1 - beta ^ 2 = (1 - beta) * (1 + beta)"
+    by (simp add: power2_eq_square algebra_simps)
+  have prod_eq: "((1 - beta) / (1 + beta)) * (1 - beta ^ 2) = (1 - beta) ^ 2"
+    unfolding sq_split using h1p_neq by (simp add: power2_eq_square field_simps)
+  have sqrt_step:
+    "sqrt ((1 - beta) / (1 + beta)) * sqrt (1 - beta ^ 2) = sqrt ((1 - beta) ^ 2)"
+    unfolding real_sqrt_mult[symmetric] prod_eq ..
+  show ?thesis
+    unfolding d_neg sqrt_step using h1m_pos by simp
+qed
+
+lemma doppler_retarded_phase_invariance:
+  fixes omega0 beta t :: real
+  assumes hb_gt: "- 1 < beta" and hb_lt: "beta < 1"
+  shows "omega0 * t - omega0 * (beta * t)
+         = (omega0 * doppler_fac (- beta)) * (sqrt (1 - beta ^ 2) * t)"
+proof -
+  have wl_id: "1 - beta = doppler_fac (- beta) * sqrt (1 - beta ^ 2)"
+    using doppler_lorentz_worldline_id[OF hb_gt hb_lt] by simp
+  have lhs_fac: "omega0 * t - omega0 * (beta * t) = omega0 * (1 - beta) * t"
+    by (simp add: algebra_simps)
+  show ?thesis
+    unfolding lhs_fac wl_id by (simp add: mult.assoc)
+qed
+
+(* Euler-Helix der wegfliegenden Platte (ZylinderHelixMaterialKlasse) *)
+definition euler_helix_doppler ::
+  "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real"
+where
+  "euler_helix_doppler theta omega0 c_eff d1 tau beta =
+     (let omega_d = omega0 * doppler_fac (- beta);
+          pitch_d = (omega_d / c_eff) * d1
+      in cos theta * cos (omega_d * tau + pitch_d)
+       + sin theta * sin (omega_d * tau + pitch_d))"
+
+lemma euler_helix_doppler_collapse [spintronic_isomorphisms]:
+  fixes theta omega0 c_eff d1 tau beta :: real
+  shows "euler_helix_doppler theta omega0 c_eff d1 tau beta
+         = cos (doppler_fac (- beta) * (omega0 * tau + (omega0 / c_eff) * d1) - theta)"
+proof -
+  have phase_homog:
+    "(omega0 * doppler_fac (- beta)) * tau + ((omega0 * doppler_fac (- beta)) / c_eff) * d1
+     = doppler_fac (- beta) * (omega0 * tau + (omega0 / c_eff) * d1)"
+    by (simp add: distrib_left mult.assoc mult.commute mult.left_commute)
+  show ?thesis
+    unfolding euler_helix_doppler_def Let_def euler_helix_scalar_isomorphism phase_homog ..
+qed
+
+(* Relativistische Skin-Tiefen-Aufweitung: delta_skin(beta) = delta_0 * sqrt(D(+beta)) *)
+lemma doppler_skin_depth_scaling [spintronic_isomorphisms]:
+  fixes omega0 mu_sig beta :: real
+  assumes hom: "0 < omega0"
+    and hms: "0 < mu_sig"
+    and hb_gt: "- 1 < beta"
+    and hb_lt: "beta < 1"
+  shows "sqrt (2 / ((omega0 * doppler_fac (- beta)) * mu_sig))
+         = sqrt (2 / (omega0 * mu_sig)) * sqrt (doppler_fac beta)"
+proof -
+  have h1m: "0 < 1 - beta" using hb_lt by linarith
+  have h1p: "0 < 1 + beta" using hb_gt by linarith
+  have h_rat_pos: "0 < (1 - beta) / (1 + beta)"
+    by (rule divide_pos_pos[OF h1m h1p])
+  have hd_pos: "0 < doppler_fac (- beta)"
+    unfolding doppler_group_inversion(1)[OF hb_gt hb_lt] using h_rat_pos by simp
+  have hd_neq: "doppler_fac (- beta) \<noteq> 0" using hd_pos by linarith
+  have hom_neq: "omega0 \<noteq> 0" using hom by linarith
+  have hms_neq: "mu_sig \<noteq> 0" using hms by linarith
+
+  have inv_d: "1 / doppler_fac (- beta) = doppler_fac beta"
+    using doppler_group_inversion(2)[OF hb_gt hb_lt] hd_neq by (simp add: divide_simps)
+  have frac_split:
+    "2 / ((omega0 * doppler_fac (- beta)) * mu_sig)
+     = (2 / (omega0 * mu_sig)) * (1 / doppler_fac (- beta))"
+    using hom_neq hms_neq hd_neq by (simp add: field_simps)
+  show ?thesis
+    unfolding frac_split inv_d real_sqrt_mult ..
+qed
+
+(* =========================================================================
+   5B. KOMPLEXER DYSON-BRUCH <-> REELLE BREIT-WIGNER-LORENTZKURVE & SPIN-DIODE
+   Schliesst die komplexe Bruch-Luecke fuer Spinmodul.py (Gl. 6, 12, 15) ohne
+   komplexe Nenner-Explosion und liefert 0 < abs_G_sq fuer Baustein 1-4.
+   ========================================================================= *)
+
+definition dyson_G_retarded ::
+  "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> complex"
+where
+  "dyson_G_retarded E H_dot Re_SigL Gamma_L Re_SigPh Im_SigPh =
+     1 / Complex (E - H_dot - Re_SigL - Re_SigPh) ((Gamma_L / 2) - Im_SigPh)"
+
+lemma cmod_inv_complex_sq:
+  fixes a b :: real
+  shows "(cmod (1 / Complex a b)) ^ 2 = 1 / (a ^ 2 + b ^ 2)"
+proof -
+  have h_nn: "0 \<le> a ^ 2 + b ^ 2" by simp
+  have h_cmod_sq: "(cmod (Complex a b)) ^ 2 = a ^ 2 + b ^ 2"
+    unfolding cmod_def using h_nn by simp
+  have h_div: "cmod (1 / Complex a b) = 1 / cmod (Complex a b)"
+    unfolding norm_divide by simp
+  show ?thesis
+    unfolding h_div power_divide h_cmod_sq by simp
+qed
+
+(* Liefert formal 0 < abs_G_sq fuer Baustein 1-4 aus der kausalen Dyson-Gleichung *)
+lemma dyson_retarded_lorentzian [spintronic_isomorphisms]:
+  fixes E H_dot Re_SigL Gamma_L Re_SigPh Im_SigPh :: real
+  assumes hGamL: "0 < Gamma_L"
+    and hImPh: "Im_SigPh \<le> 0"
+  shows "Complex (E - H_dot - Re_SigL - Re_SigPh) ((Gamma_L / 2) - Im_SigPh) \<noteq> 0"
+    and "(cmod (dyson_G_retarded E H_dot Re_SigL Gamma_L Re_SigPh Im_SigPh)) ^ 2
+         = 1 / ((E - H_dot - Re_SigL - Re_SigPh) ^ 2 + ((Gamma_L / 2) - Im_SigPh) ^ 2)"
+    and "0 < (cmod (dyson_G_retarded E H_dot Re_SigL Gamma_L Re_SigPh Im_SigPh)) ^ 2"
+proof -
+  let ?dE = "E - H_dot - Re_SigL - Re_SigPh"
+  let ?gam = "(Gamma_L / 2) - Im_SigPh"
+  have hgam_pos: "0 < ?gam" using hGamL hImPh by linarith
+  have hgam_sq: "0 < ?gam ^ 2" using hgam_pos by simp
+  have hdE_nn: "0 \<le> ?dE ^ 2" by simp
+  have hden_pos: "0 < ?dE ^ 2 + ?gam ^ 2" using hdE_nn hgam_sq by linarith
+
+  show "Complex ?dE ?gam \<noteq> 0"
+    using hgam_pos by (simp add: complex_eq_iff)
+  show eq_lor: "(cmod (dyson_G_retarded E H_dot Re_SigL Gamma_L Re_SigPh Im_SigPh)) ^ 2
+                = 1 / (?dE ^ 2 + ?gam ^ 2)"
+    unfolding dyson_G_retarded_def by (rule cmod_inv_complex_sq)
+  show "0 < (cmod (dyson_G_retarded E H_dot Re_SigL Gamma_L Re_SigPh Im_SigPh)) ^ 2"
+    unfolding eq_lor using hden_pos by simp
+qed
+
+lemma real_lorentz_ratio_cancel:
+  fixes Dp Dm Jeff_p Jeff_m Gamma_L :: real
+  assumes "Dp \<noteq> 0" and "Dm \<noteq> 0" and "Gamma_L \<noteq> 0" and "Jeff_m \<noteq> 0"
+  shows "((1 / Dp) * Jeff_p * Gamma_L) / ((1 / Dm) * Jeff_m * Gamma_L)
+         = (Dm / Dp) * (Jeff_p / Jeff_m)"
+  using assms by (simp add: field_simps)
+
+(* Exakte Faktorisierung des thermischen Spin-Dioden-Verhaeltnisses eta(Delta_T) nach Gl. (15) *)
+theorem thermal_spin_diode_factorization:
+  fixes E H_dot Re_SigL Gamma_L :: real
+    and Re_Sig_p Im_Sig_p Jeff_p :: real
+    and Re_Sig_m Im_Sig_m Jeff_m :: real
+  assumes hGamL: "0 < Gamma_L"
+    and hIm_p: "Im_Sig_p \<le> 0"
+    and hIm_m: "Im_Sig_m \<le> 0"
+    and hJeff_m: "Jeff_m \<noteq> 0"
+  defines "Gp \<equiv> dyson_G_retarded E H_dot Re_SigL Gamma_L Re_Sig_p Im_Sig_p"
+    and "Gm \<equiv> dyson_G_retarded E H_dot Re_SigL Gamma_L Re_Sig_m Im_Sig_m"
+    and "dE_p \<equiv> E - H_dot - Re_SigL - Re_Sig_p"
+    and "dE_m \<equiv> E - H_dot - Re_SigL - Re_Sig_m"
+    and "gam_p \<equiv> (Gamma_L / 2) - Im_Sig_p"
+    and "gam_m \<equiv> (Gamma_L / 2) - Im_Sig_m"
+  shows "abs ((((cmod Gp) ^ 2) * Jeff_p * Gamma_L) / (((cmod Gm) ^ 2) * Jeff_m * Gamma_L))
+         = ((dE_m ^ 2 + gam_m ^ 2) / (dE_p ^ 2 + gam_p ^ 2)) * (abs Jeff_p / abs Jeff_m)"
+proof -
+  have hgp_pos: "0 < gam_p" unfolding gam_p_def using hGamL hIm_p by linarith
+  have hgm_pos: "0 < gam_m" unfolding gam_m_def using hGamL hIm_m by linarith
+  have hgp_sq: "0 < gam_p ^ 2" using hgp_pos by simp
+  have hgm_sq: "0 < gam_m ^ 2" using hgm_pos by simp
+  have hdEp_nn: "0 \<le> dE_p ^ 2" by simp
+  have hdEm_nn: "0 \<le> dE_m ^ 2" by simp
+  have hDp_pos: "0 < dE_p ^ 2 + gam_p ^ 2" using hdEp_nn hgp_sq by linarith
+  have hDm_pos: "0 < dE_m ^ 2 + gam_m ^ 2" using hdEm_nn hgm_sq by linarith
+  have hDp_neq: "dE_p ^ 2 + gam_p ^ 2 \<noteq> 0" using hDp_pos by linarith
+  have hDm_neq: "dE_m ^ 2 + gam_m ^ 2 \<noteq> 0" using hDm_pos by linarith
+  have hGam_neq: "Gamma_L \<noteq> 0" using hGamL by linarith
+
+  have Gp_sq: "(cmod Gp) ^ 2 = 1 / (dE_p ^ 2 + gam_p ^ 2)"
+    unfolding Gp_def dyson_G_retarded_def dE_p_def gam_p_def
+    by (rule cmod_inv_complex_sq)
+  have Gm_sq: "(cmod Gm) ^ 2 = 1 / (dE_m ^ 2 + gam_m ^ 2)"
+    unfolding Gm_def dyson_G_retarded_def dE_m_def gam_m_def
+    by (rule cmod_inv_complex_sq)
+
+  have ratio_eq:
+    "(((cmod Gp) ^ 2) * Jeff_p * Gamma_L) / (((cmod Gm) ^ 2) * Jeff_m * Gamma_L)
+     = ((dE_m ^ 2 + gam_m ^ 2) / (dE_p ^ 2 + gam_p ^ 2)) * (Jeff_p / Jeff_m)"
+    unfolding Gp_sq Gm_sq
+    by (rule real_lorentz_ratio_cancel[OF hDp_neq hDm_neq hGam_neq hJeff_m])
+
+  have abs_Dp: "abs (dE_p ^ 2 + gam_p ^ 2) = dE_p ^ 2 + gam_p ^ 2"
+    using hDp_pos by linarith
+  have abs_Dm: "abs (dE_m ^ 2 + gam_m ^ 2) = dE_m ^ 2 + gam_m ^ 2"
+    using hDm_pos by linarith
+
+  show ?thesis
+    unfolding ratio_eq abs_mult abs_divide abs_Dm abs_Dp by simp
+qed
+
+(* =========================================================================
+   5C. BORN-LANGEVIN-HELIX-METRIK (RADIAL / TANGENTIAL / AXIAL) & ABERRATION
+   Formales Fundament fuer ZylinderHelixMaterialKlasse in Spintronic.py.
+   ========================================================================= *)
+
+definition helix_g_rr :: "real \<Rightarrow> real \<Rightarrow> real" where
+  "helix_g_rr k_r z_m = 1 + (k_r * z_m) ^ 2"
+
+definition helix_g_phiphi :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
+  "helix_g_phiphi beta_phi ell z_m r_rms =
+     1 / (1 - beta_phi ^ 2) + ((ell * z_m) / r_rms) ^ 2"
+
+definition helix_g_zz :: "real \<Rightarrow> real" where
+  "helix_g_zz beta_z = 1 / (1 - beta_z ^ 2)"
+
+definition aberr_cos :: "real \<Rightarrow> real \<Rightarrow> real" where
+  "aberr_cos theta beta_z = (cos theta - beta_z) / (1 - beta_z * cos theta)"
+
+definition aberr_sin :: "real \<Rightarrow> real \<Rightarrow> real" where
+  "aberr_sin theta beta_z =
+     (sin theta * sqrt (1 - beta_z ^ 2)) / (1 - beta_z * cos theta)"
+
+lemma subluminal_sq_lt_one:
+  fixes beta :: real
+  assumes hb_gt: "- 1 < beta" and hb_lt: "beta < 1"
+  shows "beta ^ 2 < 1"
+proof -
+  have h1m: "0 < 1 - beta" using hb_lt by linarith
+  have h1p: "0 < 1 + beta" using hb_gt by linarith
+  have hprod: "0 < (1 - beta) * (1 + beta)"
+    by (rule mult_pos_pos[OF h1m h1p])
+  show ?thesis
+    using hprod by (simp add: power2_eq_square algebra_simps)
+qed
+
+(* 1. Riemannsche Positiv-Definitheit & metrische Dehnung >= 1 *)
+lemma born_langevin_helix_metric_well_posed [spintronic_isomorphisms]:
+  fixes k_r z_m beta_phi ell r_rms beta_z :: real
+  assumes hp_gt: "- 1 < beta_phi" and hp_lt: "beta_phi < 1"
+    and hz_gt: "- 1 < beta_z" and hz_lt: "beta_z < 1"
+  shows "1 \<le> helix_g_rr k_r z_m"
+    and "1 \<le> helix_g_phiphi beta_phi ell z_m r_rms"
+    and "1 \<le> helix_g_zz beta_z"
+    and "0 < helix_g_rr k_r z_m * helix_g_phiphi beta_phi ell z_m r_rms * helix_g_zz beta_z"
+proof -
+  have h_kr_nn: "0 \<le> (k_r * z_m) ^ 2" by simp
+  show h_grr: "1 \<le> helix_g_rr k_r z_m"
+    unfolding helix_g_rr_def using h_kr_nn by linarith
+
+  have hbp2_lt1: "beta_phi ^ 2 < 1"
+    by (rule subluminal_sq_lt_one[OF hp_gt hp_lt])
+  have hbp2_nn: "0 \<le> beta_phi ^ 2" by simp
+  have h_den_phi_pos: "0 < 1 - beta_phi ^ 2" using hbp2_lt1 by linarith
+  have h_inv_phi_ge1: "1 \<le> 1 / (1 - beta_phi ^ 2)"
+    using h_den_phi_pos hbp2_nn by (simp add: field_simps)
+  have h_tors_nn: "0 \<le> ((ell * z_m) / r_rms) ^ 2" by simp
+  show h_gphi: "1 \<le> helix_g_phiphi beta_phi ell z_m r_rms"
+    unfolding helix_g_phiphi_def using h_inv_phi_ge1 h_tors_nn by linarith
+
+  have hbz2_lt1: "beta_z ^ 2 < 1"
+    by (rule subluminal_sq_lt_one[OF hz_gt hz_lt])
+  have hbz2_nn: "0 \<le> beta_z ^ 2" by simp
+  have h_den_z_pos: "0 < 1 - beta_z ^ 2" using hbz2_lt1 by linarith
+  show h_gzz: "1 \<le> helix_g_zz beta_z"
+    unfolding helix_g_zz_def using h_den_z_pos hbz2_nn by (simp add: field_simps)
+
+  have p_rr: "0 < helix_g_rr k_r z_m" using h_grr by linarith
+  have p_phi: "0 < helix_g_phiphi beta_phi ell z_m r_rms" using h_gphi by linarith
+  have p_zz: "0 < helix_g_zz beta_z" using h_gzz by linarith
+  have p_12: "0 < helix_g_rr k_r z_m * helix_g_phiphi beta_phi ell z_m r_rms"
+    by (rule mult_pos_pos[OF p_rr p_phi])
+  show "0 < helix_g_rr k_r z_m * helix_g_phiphi beta_phi ell z_m r_rms * helix_g_zz beta_z"
+    by (rule mult_pos_pos[OF p_12 p_zz])
+qed
+
+(* 2. Exakte Einheitskreis-Invarianz der relativistischen Winkel-Aberration
+      und Lorentz-Invarianz der radialen Bessel-Wellenzahl k_trans *)
+lemma einstein_aberration_and_radial_invariance [spintronic_isomorphisms]:
+  fixes k0 theta beta_z :: real
+  assumes hz_gt: "- 1 < beta_z" and hz_lt: "beta_z < 1"
+  shows "0 < 1 - beta_z * cos theta"
+    and "(aberr_cos theta beta_z) ^ 2 + (aberr_sin theta beta_z) ^ 2 = 1"
+    and "(k0 * ((1 / sqrt (1 - beta_z ^ 2)) * (1 - beta_z * cos theta)))
+         * aberr_sin theta beta_z = k0 * sin theta"
+proof -
+  let ?c = "cos theta"
+  let ?s = "sin theta"
+  let ?D = "1 - beta_z * ?c"
+  let ?S = "sqrt (1 - beta_z ^ 2)"
+
+  have hbz2_lt1: "beta_z ^ 2 < 1"
+    by (rule subluminal_sq_lt_one[OF hz_gt hz_lt])
+  have hbz2_nn: "0 \<le> beta_z ^ 2" by simp
+  have h_unit: "?c ^ 2 + ?s ^ 2 = 1" by simp
+  have hs2_nn: "0 \<le> ?s ^ 2" by simp
+  have hc2_le1: "?c ^ 2 \<le> 1" using h_unit hs2_nn by linarith
+  have h_prod_le: "beta_z ^ 2 * ?c ^ 2 \<le> beta_z ^ 2 * 1"
+    by (rule mult_left_mono[OF hc2_le1 hbz2_nn])
+  have hbc_sq_lt1: "(beta_z * ?c) ^ 2 < 1"
+    using h_prod_le hbz2_lt1 by (simp add: power_mult_distrib, (linarith+)?)
+  have h_prod_pos: "0 < (1 - beta_z * ?c) * (1 + beta_z * ?c)"
+    using hbc_sq_lt1 by (simp add: power2_eq_square algebra_simps, (linarith+)?)
+  have h_sum_pos: "0 < (1 - beta_z * ?c) + (1 + beta_z * ?c)"
+    by simp
+
+  show hD_pos: "0 < ?D"
+  proof (rule ccontr)
+    assume "\<not> 0 < ?D"
+    hence hD_le: "?D \<le> 0" by linarith
+    have hD2_pos: "0 < 1 + beta_z * ?c" using h_sum_pos hD_le by linarith
+    have "?D * (1 + beta_z * ?c) \<le> 0 * (1 + beta_z * ?c)"
+      using hD_le hD2_pos by (intro mult_right_mono) linarith+
+    thus False using h_prod_pos by (simp, (linarith+)?)
+  qed
+  have hD_neq: "?D \<noteq> 0" using hD_pos by linarith
+
+  have h1mbz_pos: "0 < 1 - beta_z ^ 2" using hbz2_lt1 by linarith
+  have h1mbz_nn: "0 \<le> 1 - beta_z ^ 2" using h1mbz_pos by linarith
+  have h_sqrt_sq: "?S ^ 2 = 1 - beta_z ^ 2"
+    using h1mbz_nn by simp
+  have hs2_sub: "?s ^ 2 = 1 - ?c ^ 2" using h_unit by linarith
+
+  have num_id: "(?c - beta_z) ^ 2 + (?s * ?S) ^ 2 = ?D ^ 2"
+  proof -
+    have "(?c - beta_z) ^ 2 + (?s * ?S) ^ 2
+          = (?c - beta_z) ^ 2 + (1 - ?c ^ 2) * (1 - beta_z ^ 2)"
+      unfolding power_mult_distrib h_sqrt_sq hs2_sub ..
+    also have "... = ?D ^ 2"
+      by (simp add: power2_eq_square algebra_simps)
+    finally show ?thesis .
+  qed
+
+  show "(aberr_cos theta beta_z) ^ 2 + (aberr_sin theta beta_z) ^ 2 = 1"
+    unfolding aberr_cos_def aberr_sin_def power_divide
+    unfolding add_divide_distrib[symmetric] num_id
+    using hD_neq by simp
+
+  have h_sqrt_pos: "0 < ?S"
+    using h1mbz_pos by simp
+  have h_den_prod_pos: "0 < ?S * ?D"
+    by (rule mult_pos_pos[OF h_sqrt_pos hD_pos])
+  have h_den_prod_neq: "?S * ?D \<noteq> 0"
+    using h_den_prod_pos by linarith
+  have h_num_rearr: "(k0 * ?D) * (?s * ?S) = (k0 * ?s) * (?S * ?D)"
+    by (simp only: mult.assoc mult.commute mult.left_commute)
+
+  show "(k0 * ((1 / ?S) * ?D)) * aberr_sin theta beta_z = k0 * ?s"
+  proof -
+    have "(k0 * ((1 / ?S) * ?D)) * ((?s * ?S) / ?D)
+          = ((k0 * ?D) * (?s * ?S)) / (?S * ?D)"
+      by (simp only: times_divide_eq_left times_divide_eq_right
+                     divide_divide_eq_left mult_1_left)
+    also have "... = ((k0 * ?s) * (?S * ?D)) / (?S * ?D)"
+      unfolding h_num_rearr ..
+    also have "... = k0 * ?s"
+      by (rule nonzero_mult_div_cancel_right[OF h_den_prod_neq])
+    finally show ?thesis
+      unfolding aberr_sin_def .
+  qed
+qed
+
+(* =========================================================================
+   5D. KRYO-SUPRALEITER-MODUS (T < Tc), PORT-BRUECKE ZU U_CPASS & INTERPRETER
+   Verbindet Schritt 3 (Black-Phosphorus kappa_ph_bp), Gorter-Casimir-Kondensat,
+   Meissner-Rueckseitenschutz und Ehrenfest-Langevin-Randspannung (C.1).
+   ========================================================================= *)
+
+definition gorter_casimir_psi_sq :: "real \<Rightarrow> real \<Rightarrow> real" where
+  "gorter_casimir_psi_sq T T_c = (if T < T_c then 1 - (T / T_c) ^ 4 else 0)"
+
+lemma gorter_casimir_sub_Tc_bounds:
+  fixes T T_c :: real
+  assumes hT: "0 < T" and hlt: "T < T_c"
+  shows "0 < gorter_casimir_psi_sq T T_c"
+    and "gorter_casimir_psi_sq T T_c < 1"
+    and "two_fluid_normal (gorter_casimir_psi_sq T T_c) = (T / T_c) ^ 4"
+proof -
+  have hTc: "0 < T_c" using hT hlt by linarith
+  have h_rat_pos: "0 < T / T_c" by (rule divide_pos_pos[OF hT hTc])
+  have h_rat_lt1: "T / T_c < 1" using hTc hlt by (simp add: field_simps)
+  have hr_gt: "- 1 < T / T_c" using h_rat_pos by linarith
+  have hr2_lt1: "(T / T_c) ^ 2 < 1"
+    by (rule subluminal_sq_lt_one[OF hr_gt h_rat_lt1])
+  have hT_neq: "T \<noteq> 0" using hT by linarith
+  have hTc_neq: "T_c \<noteq> 0" using hTc by linarith
+  have hr2_pos: "0 < (T / T_c) ^ 2" using hT_neq hTc_neq by simp
+  have hr2_gt: "- 1 < (T / T_c) ^ 2" using hr2_pos by linarith
+  have hr4_step: "((T / T_c) ^ 2) ^ 2 < 1"
+    by (rule subluminal_sq_lt_one[OF hr2_gt hr2_lt1])
+ have hr4_eq: "((T / T_c) ^ 2) ^ 2 = (T / T_c) ^ 4"
+    unfolding power_mult[symmetric] by simp
+  have h_pow_lt1: "(T / T_c) ^ 4 < 1"
+    using hr4_step unfolding hr4_eq .
+  have h_pow_pos: "0 < (T / T_c) ^ 4" using hT_neq hTc_neq by simp
+
+  show "0 < gorter_casimir_psi_sq T T_c"
+    unfolding gorter_casimir_psi_sq_def using hlt h_pow_lt1 by simp
+  show "gorter_casimir_psi_sq T T_c < 1"
+    unfolding gorter_casimir_psi_sq_def using hlt h_pow_pos by simp
+  show "two_fluid_normal (gorter_casimir_psi_sq T T_c) = (T / T_c) ^ 4"
+    unfolding two_fluid_normal_def gorter_casimir_psi_sq_def using hlt by simp
+qed
+
+(* Zustandsfreie Port-Bruecke: J_s_forward -> J_L -> E_cpass -> U_cpass (Spinmodul_2.py & C.1) *)
+definition cpass_port_E_field ::
+  "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real"
+where
+  "cpass_port_E_field J_s_pos A_chan hbar_e_scale cov theta_sh_sub theta_sh_ir sigma_qp x_sd psi_sq =
+     (let J_L = J_s_pos / A_chan;
+          j_spin = J_L * hbar_e_scale;
+          theta_sh_eff = convex_interface_mix cov theta_sh_sub theta_sh_ir;
+          eta_spin = helmholtz_trans x_sd;
+          screen = london_screening psi_sq
+      in (theta_sh_eff / max 1000 sigma_qp) * j_spin * eta_spin * screen)"
+
+definition cpass_port_U_rim :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
+  "cpass_port_U_rim E_cpass diam beta_phi =
+     E_cpass * ((pi * diam) * sqrt (helix_g_phiphi beta_phi 0 0 1))"
+
+lemma cpass_port_U_rim_positive [spintronic_isomorphisms]:
+  fixes J_s_pos A_chan hbar_e_scale cov theta_sh_sub theta_sh_ir sigma_qp x_sd psi_sq :: real
+    and diam beta_phi :: real
+  assumes hJs: "0 < J_s_pos"
+    and hA: "0 < A_chan"
+    and hscale: "0 < hbar_e_scale"
+    and hcov0: "0 \<le> cov" and hcov1: "cov \<le> 1"
+    and hth_sub: "0 < theta_sh_sub" and hth_le: "theta_sh_sub \<le> theta_sh_ir"
+    and hxsd: "0 \<le> x_sd"
+    and hdiam: "0 < diam"
+    and hbp_gt: "- 1 < beta_phi" and hbp_lt: "beta_phi < 1"
+  defines "E_out \<equiv> cpass_port_E_field J_s_pos A_chan hbar_e_scale cov theta_sh_sub theta_sh_ir sigma_qp x_sd psi_sq"
+  shows "0 < E_out"
+    and "0 < cpass_port_U_rim E_out diam beta_phi"
+    and "E_out * (pi * diam) \<le> cpass_port_U_rim E_out diam beta_phi"
+proof -
+  have hJL: "0 < J_s_pos / A_chan"
+    by (rule divide_pos_pos[OF hJs hA])
+  have hjs: "0 < (J_s_pos / A_chan) * hbar_e_scale"
+    by (rule mult_pos_pos[OF hJL hscale])
+  have hth_ge: "theta_sh_sub \<le> convex_interface_mix cov theta_sh_sub theta_sh_ir"
+    by (rule convex_interface_bounds(1)[OF hcov0 hcov1 hth_le])
+  have hth_eff: "0 < convex_interface_mix cov theta_sh_sub theta_sh_ir"
+    using hth_sub hth_ge by linarith
+  have hsig_pos: "0 < max 1000 sigma_qp"
+    by linarith
+  have hsh_div: "0 < convex_interface_mix cov theta_sh_sub theta_sh_ir / max 1000 sigma_qp"
+    by (rule divide_pos_pos[OF hth_eff hsig_pos])
+  have heta: "0 < helmholtz_trans x_sd"
+    by (rule helmholtz_trans_pos[OF hxsd])
+  have hscr: "0 < london_screening psi_sq"
+    by (rule two_fluid_partition(3))
+
+  have p1: "0 < (convex_interface_mix cov theta_sh_sub theta_sh_ir / max 1000 sigma_qp)
+                * ((J_s_pos / A_chan) * hbar_e_scale)"
+    by (rule mult_pos_pos[OF hsh_div hjs])
+  have p2: "0 < ((convex_interface_mix cov theta_sh_sub theta_sh_ir / max 1000 sigma_qp)
+                * ((J_s_pos / A_chan) * hbar_e_scale)) * helmholtz_trans x_sd"
+    by (rule mult_pos_pos[OF p1 heta])
+  show hE_pos: "0 < E_out"
+    unfolding E_out_def cpass_port_E_field_def Let_def
+    using mult_pos_pos[OF p2 hscr] by (simp add: mult.assoc)
+
+  have hpi_d: "0 < pi * diam"
+    by (rule mult_pos_pos[OF pi_gt_zero hdiam])
+  have hg_ge1: "1 \<le> helix_g_phiphi beta_phi 0 0 1"
+    by (rule born_langevin_helix_metric_well_posed(2)[OF hbp_gt hbp_lt hbp_gt hbp_lt])
+  have hg_pos: "0 < helix_g_phiphi beta_phi 0 0 1"
+    using hg_ge1 by linarith
+  have hg_nn: "0 \<le> helix_g_phiphi beta_phi 0 0 1"
+    using hg_ge1 by linarith
+  have hsqrt_pos: "0 < sqrt (helix_g_phiphi beta_phi 0 0 1)"
+    using hg_pos by simp
+  have hsqrt_nn: "0 \<le> sqrt (helix_g_phiphi beta_phi 0 0 1)"
+    using hg_nn by simp
+  have hsqrt_sq: "(sqrt (helix_g_phiphi beta_phi 0 0 1)) ^ 2 = helix_g_phiphi beta_phi 0 0 1"
+    using hg_nn by simp
+  have hsqrt_ge1: "1 \<le> sqrt (helix_g_phiphi beta_phi 0 0 1)"
+  proof (rule ccontr)
+    assume "\<not> 1 \<le> sqrt (helix_g_phiphi beta_phi 0 0 1)"
+    hence h_lt1: "sqrt (helix_g_phiphi beta_phi 0 0 1) < 1" by linarith
+    have h_gt_m1: "- 1 < sqrt (helix_g_phiphi beta_phi 0 0 1)" using hsqrt_nn by linarith
+    have "(sqrt (helix_g_phiphi beta_phi 0 0 1)) ^ 2 < 1"
+      by (rule subluminal_sq_lt_one[OF h_gt_m1 h_lt1])
+    thus False using hsqrt_sq hg_ge1 by linarith
+  qed
+  have humf_pos: "0 < (pi * diam) * sqrt (helix_g_phiphi beta_phi 0 0 1)"
+    by (rule mult_pos_pos[OF hpi_d hsqrt_pos])
+
+  show "0 < cpass_port_U_rim E_out diam beta_phi"
+    unfolding cpass_port_U_rim_def
+    by (rule mult_pos_pos[OF hE_pos humf_pos])
+
+  have hE_pi_pos: "0 < E_out * (pi * diam)"
+    by (rule mult_pos_pos[OF hE_pos hpi_d])
+  have hE_pi_nn: "0 \<le> E_out * (pi * diam)"
+    using hE_pi_pos by linarith
+  have h_stretch:
+    "(E_out * (pi * diam)) * 1 \<le> (E_out * (pi * diam)) * sqrt (helix_g_phiphi beta_phi 0 0 1)"
+    by (rule mult_left_mono[OF hsqrt_ge1 hE_pi_nn])
+  show "E_out * (pi * diam) \<le> cpass_port_U_rim E_out diam beta_phi"
+    unfolding cpass_port_U_rim_def
+    using h_stretch by (simp add: mult.assoc)
+qed
+
+(* Erweitert das Locale um die Meissner-Rueckseitengarantie T_back_ax < T_c *)
+context chiral_magneto_cpass_experiment
+begin
+
+lemma certified_T_back_le_center: "T_back_ax \<le> T_center"
+  unfolding T_back_ax_def q_f_def
+  by (rule axial_sheath_creates_macro_gradient(3)[OF
+        hT_amb hT_center_ge hh_sh hk_conv hTe_hot certified_oes_Te_bound hd1 hk_sol hdiff])
+
+lemma certified_meissner_back_sub_Tc:
+  assumes hTc: "T_center < T_c"
+  shows "T_back_ax < T_c"
+  using certified_T_back_le_center hTc by linarith
+
+end
+
+lemma kryo_iridium_oes_sheath_hot:
+  "(80 :: real) < 11604 * ((3 / 2) / ln ((17 / 2) / 2))"
+proof -
+  have h80: "(80 :: real) < 350" by simp
+  show ?thesis
+    by (rule less_trans[OF h80 kobalt_iridium_oes_sheath_hot])
+qed
+
+interpretation kryo_supraleiter_puls: chiral_magneto_cpass_experiment
+  where y0 = "7 / 64" and y1 = "175 / 352" and y2 = "25 / 64" and y3 = "1 / 352"
+    and a0_0 = "- 1" and a1_0 = "0" and a2_0 = "0" and rhs0 = "- 593 / 50"
+    and a0_1 = "1" and a1_1 = "3 / 2" and a2_1 = "9 / 4" and rhs1 = "53 / 4"
+    and a0_2 = "- 1" and a1_2 = "- 2" and a2_2 = "- 4" and rhs2 = "- 66713 / 5000"
+    and a0_3 = "1" and a1_3 = "25 / 2" and a2_3 = "625 / 4" and rhs3 = "1589 / 100"
+    and c0 = "153387 / 12800" and c1 = "16497 / 20000"
+    and c2 = "- 1671 / 40000" and eps = "1579 / 12800"
+    and delta_E = "3 / 2" and I1_lp = "12 / 5" and I2_lp = "8"
+    and I1_min = "2" and I2_max = "17 / 2"
+    and T_amb = "77" and T_center = "80" and T_melt = "25763 / 20"
+    and h_sheath = "95" and k_eV_K = "11604"
+    and k_solid = "kappa_ph_bp 80 92 4 25 (1 / 25)" and diff_fac = "1 / 2"
+    and d1 = "1 / 25" and ell_k0 = "75 / 1000000000" and lambda_sd = "50 / 1000000000"
+    and Z_ir = "22560 * 4650" and Z_sub = "6300 * 5000" and cov = "1 / 2"
+    and t_hop = "261" and ed_shift = "- 90" and zeeman = "0"
+    and W_base = "2" and theta = "pi / 4" and p_gas = "2"
+    and re_part = "0" and re_lt = "0" and re_gt = "0"
+    and kB = "86173 / 1000000" and omega = "42" and E = "18" and mu = "15"
+  by (unfold_locales,
+      simp_all add: lp_row_slack_def kappa_ph_bp_def power_divide
+                    kryo_iridium_oes_sheath_hot[simplified]
+                    tilt_45deg_bounds)
+
+definition kryo_E_cpass_out :: real where
+  "kryo_E_cpass_out = cpass_port_E_field
+     kryo_supraleiter_puls.J_s_forward
+     ((382 / 1000000000000) ^ 2)
+     (1519267 * 1000000)
+     (1 / 2) (1 / 100) (3 / 25)
+     500000
+     ((1 / 25) / (2 * (50 / 1000000000)))
+     (gorter_casimir_psi_sq kryo_supraleiter_puls.T_back_ax 92)"
+
+definition kryo_U_cpass_out :: real where
+  "kryo_U_cpass_out = cpass_port_U_rim kryo_E_cpass_out (3 / 10) (1 / 100)"
+
+corollary kryo_supraleiter_puls_zertifikat:
+  shows "reg_eps aktives_lp_register = kryo_supraleiter_puls.eps_star"
+    and "kappa_ph_bp 80 92 4 25 (1 / 25) = 40000 / 12167"
+    and "kryo_supraleiter_puls.T_back_ax < 92"
+    and "0 < gorter_casimir_psi_sq kryo_supraleiter_puls.T_back_ax 92"
+    and "kryo_supraleiter_puls.T_back_ax < kryo_supraleiter_puls.T_R_eff"
+    and "kryo_supraleiter_puls.T_R_eff < 25763 / 20"
+    and "kryo_supraleiter_puls.J_ph_forward = kryo_supraleiter_puls.J_s_forward"
+    and "0 < kryo_supraleiter_puls.J_s_forward"
+    and "0 < kryo_E_cpass_out"
+    and "0 < kryo_U_cpass_out"
+    and "kryo_E_cpass_out * (pi * (3 / 10)) \<le> kryo_U_cpass_out"
+proof -
+  show "reg_eps aktives_lp_register = kryo_supraleiter_puls.eps_star"
+    unfolding aktives_lp_register_def lp_cert_defs kryo_supraleiter_puls.eps_star_def
+    by simp
+  show "kappa_ph_bp 80 92 4 25 (1 / 25) = 40000 / 12167"
+    unfolding kappa_ph_bp_def by (simp add: power_divide)
+
+  have hTc_center: "(80 :: real) < 92" by simp
+  show h_sub_Tc: "kryo_supraleiter_puls.T_back_ax < 92"
+    by (rule kryo_supraleiter_puls.certified_meissner_back_sub_Tc[OF hTc_center])
+  have hTb_pos: "0 < kryo_supraleiter_puls.T_back_ax"
+    by (rule kryo_supraleiter_puls.certified_T_back_pos)
+  show "0 < gorter_casimir_psi_sq kryo_supraleiter_puls.T_back_ax 92"
+    by (rule gorter_casimir_sub_Tc_bounds(1)[OF hTb_pos h_sub_Tc])
+
+  show "kryo_supraleiter_puls.T_back_ax < kryo_supraleiter_puls.T_R_eff"
+    by (rule kryo_supraleiter_puls.certified_kapitza_gradient)
+  show "kryo_supraleiter_puls.T_R_eff < 25763 / 20"
+    by (rule kryo_supraleiter_puls.certified_lattice_melt_safety)
+  show "kryo_supraleiter_puls.J_ph_forward = kryo_supraleiter_puls.J_s_forward"
+    by (rule kryo_supraleiter_puls.certified_spin_phonon_conservation)
+  show hJs_pos: "0 < kryo_supraleiter_puls.J_s_forward"
+    by (rule kryo_supraleiter_puls.certified_positive_cpass_current)
+
+  have hA: "(0 :: real) < (382 / 1000000000000) ^ 2" by simp
+  have hsc: "(0 :: real) < 1519267 * 1000000" by simp
+  have hc0: "(0 :: real) \<le> 1 / 2" by simp
+  have hc1: "(1 / 2 :: real) \<le> 1" by simp
+  have hts: "(0 :: real) < 1 / 100" by simp
+  have htl: "(1 / 100 :: real) \<le> 3 / 25" by simp
+  have hxs: "(0 :: real) \<le> (1 / 25) / (2 * (50 / 1000000000))" by simp
+  have hdm: "(0 :: real) < 3 / 10" by simp
+  have hb1: "(- 1 :: real) < 1 / 100" by simp
+  have hb2: "(1 / 100 :: real) < 1" by simp
+
+  show "0 < kryo_E_cpass_out"
+    unfolding kryo_E_cpass_out_def
+    by (rule cpass_port_U_rim_positive(1)[OF hJs_pos hA hsc hc0 hc1 hts htl hxs hdm hb1 hb2])
+  show "0 < kryo_U_cpass_out"
+    unfolding kryo_U_cpass_out_def kryo_E_cpass_out_def
+    by (rule cpass_port_U_rim_positive(2)[OF hJs_pos hA hsc hc0 hc1 hts htl hxs hdm hb1 hb2])
+  show "kryo_E_cpass_out * (pi * (3 / 10)) \<le> kryo_U_cpass_out"
+    unfolding kryo_U_cpass_out_def kryo_E_cpass_out_def
+    by (rule cpass_port_U_rim_positive(3)[OF hJs_pos hA hsc hc0 hc1 hts htl hxs hdm hb1 hb2])
+qed
+
+end
