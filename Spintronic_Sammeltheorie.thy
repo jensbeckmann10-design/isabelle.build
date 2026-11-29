@@ -1193,35 +1193,40 @@ lemma cpass_iridium_memristive_hysterese:
     and hcov_inc: "cov_heat < cov_cool"
   defines "th_eff_heat \<equiv> (1 - cov_heat) * th_sub + cov_heat * th_ir"
     and "th_eff_cool \<equiv> (1 - cov_cool) * th_sub + cov_cool * th_ir"
-    and "E_heat \<equiv> pref * th_eff_heat * J_heat"
-    and "E_cool \<equiv> pref * th_eff_cool * J_cool"
+    and "E_heat \<equiv> pref * ((1 - cov_heat) * th_sub + cov_heat * th_ir) * J_heat"
+    and "E_cool \<equiv> pref * ((1 - cov_cool) * th_sub + cov_cool * th_ir) * J_cool"
   shows "0 < th_eff_heat"
     and "th_eff_heat < th_eff_cool"
     and "E_heat < E_cool"
 proof -
+  have eq_Eh: "E_heat = (pref * th_eff_heat) * J_heat"
+    unfolding E_heat_def th_eff_heat_def ..
+  have eq_Ec: "E_cool = (pref * th_eff_cool) * J_cool"
+    unfolding E_cool_def th_eff_cool_def ..
+
   have hth_diff_pos: "0 < th_ir - th_sub"
     using hth_ir by linarith
   have hth_diff_nn: "0 \<le> th_ir - th_sub"
     using hth_diff_pos by linarith
   have th_h_id: "th_eff_heat = th_sub + cov_heat * (th_ir - th_sub)"
-    unfolding th_eff_heat_def by (simp add: algebra_simps)
+    unfolding th_eff_heat_def by (simp add: algebra_simps, (linarith+)?)
   have hcov_prod_nn: "0 \<le> cov_heat * (th_ir - th_sub)"
     by (rule mult_nonneg_nonneg[OF hcov_lo hth_diff_nn])
   show hth_h_pos: "0 < th_eff_heat"
-    using hth_pos hcov_prod_nn th_h_id by linarith
+    unfolding th_h_id using hth_pos hcov_prod_nn by linarith
 
   have hcov_diff_pos: "0 < cov_cool - cov_heat"
     using hcov_inc by linarith
   have hdelta_th_pos: "0 < (cov_cool - cov_heat) * (th_ir - th_sub)"
     by (rule mult_pos_pos[OF hcov_diff_pos hth_diff_pos])
   have hdelta_th_id:
-    "(cov_cool - cov_heat) * (th_ir - th_sub) = th_eff_cool - th_eff_heat"
-    unfolding th_eff_cool_def th_eff_heat_def by (simp add: algebra_simps)
-  show hth_inc: "th_eff_heat < th_eff_cool"
-    using hdelta_th_pos hdelta_th_id by linarith
-
+    "th_eff_cool - th_eff_heat = (cov_cool - cov_heat) * (th_ir - th_sub)"
+    unfolding th_eff_cool_def th_eff_heat_def by (simp add: algebra_simps, (linarith+)?)
   have hth_gap: "0 < th_eff_cool - th_eff_heat"
-    using hth_inc by linarith
+    using hdelta_th_pos unfolding hdelta_th_id[symmetric] .
+  show hth_inc: "th_eff_heat < th_eff_cool"
+    using hth_gap by linarith
+
   have hp_gap: "0 < pref * (th_eff_cool - th_eff_heat)"
     by (rule mult_pos_pos[OF hpref hth_gap])
   have hpJ_gap: "0 < (pref * (th_eff_cool - th_eff_heat)) * J_heat"
@@ -1229,9 +1234,9 @@ proof -
   have hpJ_id:
     "(pref * (th_eff_cool - th_eff_heat)) * J_heat
      = (pref * th_eff_cool) * J_heat - (pref * th_eff_heat) * J_heat"
-    by (simp add: algebra_simps)
+    by (simp only: right_diff_distrib left_diff_distrib)
   have step_E1: "(pref * th_eff_heat) * J_heat < (pref * th_eff_cool) * J_heat"
-    using hpJ_gap hpJ_id by linarith
+    using hpJ_gap unfolding hpJ_id by linarith
 
   have hth_c_pos: "0 < th_eff_cool"
     using hth_h_pos hth_inc by linarith
@@ -1242,7 +1247,7 @@ proof -
   have step_E2: "(pref * th_eff_cool) * J_heat \<le> (pref * th_eff_cool) * J_cool"
     by (rule mult_left_mono[OF hJ_gain hpc_nn])
   show "E_heat < E_cool"
-    unfolding E_heat_def E_cool_def using step_E1 step_E2 by linarith
+    unfolding eq_Eh eq_Ec by (rule less_le_trans[OF step_E1 step_E2])
 qed
 
 (* 5. Zertifikats-Auswertung ueber aktives_enc_register & Brücke zur Gesamtsuite *)
