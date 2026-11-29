@@ -8,3 +8,4 @@ session Chiral_Magneto_Suite = HOL +
     Optik_Drift_LP_Cert
     Chiral_Magneto_CPASS
     Spintronic_Sammeltheorie
+    Encoder_Helix_LP_Cert
