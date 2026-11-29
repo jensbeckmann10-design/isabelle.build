@@ -1,6 +1,7 @@
 theory Spintronic_Sammeltheorie
   imports
     Optik_Drift_LP_Cert
+    Encoder_Helix_LP_Cert
     Chiral_Magneto_CPASS
 begin
 
@@ -886,5 +887,380 @@ proof -
     unfolding kryo_U_cpass_out_def kryo_E_cpass_out_def
     by (rule cpass_port_U_rim_positive(3)[OF hJs_pos hA hsc hc0 hc1 hts htl hxs hdm hb1 hb2])
 qed
+
+(* =========================================================================
+   5E. ENCODER-KALIBRIERREGISTER & HEYDEMANN-CPASS-HELIX-BRUECKENSATZ
+   Verbindet Encoder_Helix_LP_Cert.thy formal mit Born-Langevin-Metrik (5C)
+   und dem CPASS-NEGF-Port (Chiral_Magneto_CPASS.thy / Elektronspin.pdf).
+   ========================================================================= *)
+
+named_theorems enc_cert_defs "Generierte rationale Heydemann-Encoder-LP-Zertifikatswerte"
+
+declare c0_enc_def c1_enc_def c2_enc_def c3_enc_def c4_enc_def eps_enc_def [enc_cert_defs]
+
+record enc_kalib_register =
+  reg_enc_c0  :: real
+  reg_enc_c1  :: real
+  reg_enc_c2  :: real
+  reg_enc_c3  :: real
+  reg_enc_c4  :: real
+  reg_enc_eps :: real
+
+definition aktives_enc_register :: enc_kalib_register where
+  "aktives_enc_register = \<lparr>
+     reg_enc_c0  = c0_enc,
+     reg_enc_c1  = c1_enc,
+     reg_enc_c2  = c2_enc,
+     reg_enc_c3  = c3_enc,
+     reg_enc_c4  = c4_enc,
+     reg_enc_eps = eps_enc \<rparr>"
+
+(* 1. Kausaler NEGF-Streuphasenkegel (-pi/2 < delta < pi/2 & KMS-Ruhepunkt xi_w = 0) *)
+lemma cpass_spin_phase_kausalkegel:
+  fixes ph_raw xi_w sgn :: real
+  assumes h_raw: "abs ph_raw \<le> pi / 2"
+    and hw0: "0 \<le> xi_w"
+    and hw1: "xi_w < 1"
+    and hsgn: "abs sgn \<le> 1"
+  defines "delta \<equiv> ph_raw * xi_w * sgn"
+  shows "- (pi / 2) < delta"
+    and "delta < pi / 2"
+    and "xi_w = 0 \<longrightarrow> delta = 0"
+proof -
+  have hpi_pos: "0 < pi" by (rule pi_gt_zero)
+  have h2_pos: "(0 :: real) < 2" by simp
+  have hpi2_pos: "0 < pi / 2"
+    by (rule divide_pos_pos[OF hpi_pos h2_pos])
+  have habs_w: "abs xi_w = xi_w"
+    using hw0 by linarith
+  have habs_d: "abs delta = (abs ph_raw * xi_w) * abs sgn"
+    unfolding delta_def abs_mult habs_w ..
+  have habs_raw_nn: "0 \<le> abs ph_raw" by simp
+  have hprod_nn: "0 \<le> abs ph_raw * xi_w"
+    by (rule mult_nonneg_nonneg[OF habs_raw_nn hw0])
+  have step1_raw: "(abs ph_raw * xi_w) * abs sgn \<le> (abs ph_raw * xi_w) * 1"
+    by (rule mult_left_mono[OF hsgn hprod_nn])
+  have step1: "(abs ph_raw * xi_w) * abs sgn \<le> abs ph_raw * xi_w"
+    using step1_raw unfolding mult_1_right .
+  have step2: "abs ph_raw * xi_w \<le> (pi / 2) * xi_w"
+    by (rule mult_right_mono[OF h_raw hw0])
+  have step12: "(abs ph_raw * xi_w) * abs sgn \<le> (pi / 2) * xi_w"
+    by (rule order_trans[OF step1 step2])
+  have step3_raw: "(pi / 2) * xi_w < (pi / 2) * 1"
+    by (rule mult_strict_left_mono[OF hw1 hpi2_pos])
+  have step3: "(pi / 2) * xi_w < pi / 2"
+    using step3_raw unfolding mult_1_right .
+  have habs_lt: "abs delta < pi / 2"
+    unfolding habs_d by (rule le_less_trans[OF step12 step3])
+  show "- (pi / 2) < delta"
+    using habs_lt unfolding abs_less_iff by simp
+  show "delta < pi / 2"
+    using habs_lt unfolding abs_less_iff by simp
+  show "xi_w = 0 \<longrightarrow> delta = 0"
+    unfolding delta_def by simp
+qed
+
+(* 2. Metrik- & SMR-Halbachsen (0 < b < a) inkl. Dunkelfenster-Referenzkreis *)
+lemma cpass_smr_halbachsen_und_dunkelfenster:
+  fixes sqrt_g_rr sqrt_g_phi cpass_mod :: real
+  assumes h_rr_ge1: "1 \<le> sqrt_g_rr"
+    and h_phi_gt_rr: "sqrt_g_rr < sqrt_g_phi"
+    and h_mod_bound: "- ((1 / 2) * (sqrt_g_phi - sqrt_g_rr)) < cpass_mod"
+  defines "b \<equiv> (1 / 2) * sqrt_g_rr"
+    and "a \<equiv> (1 / 2) * sqrt_g_phi + cpass_mod"
+  shows "0 < b"
+    and "b < a"
+    and "- (((1 / 2) / (1 / 2)) ^ 2 :: real) = - 1"
+    and "2 * ((1 / 2) / (1 / 2)) * sin (0 :: real) = 0"
+proof -
+  have h_rr_pos: "0 < sqrt_g_rr"
+    using h_rr_ge1 by linarith
+  have h_half_pos: "(0 :: real) < 1 / 2"
+    by simp
+  show "0 < b"
+    unfolding b_def by (rule mult_pos_pos[OF h_half_pos h_rr_pos])
+  have h_diff_exp:
+    "(1 / 2) * (sqrt_g_phi - sqrt_g_rr) = (1 / 2) * sqrt_g_phi - (1 / 2) * sqrt_g_rr"
+    by (rule right_diff_distrib)
+  have h_mod_unfold: "- ((1 / 2) * sqrt_g_phi - (1 / 2) * sqrt_g_rr) < cpass_mod"
+    using h_mod_bound unfolding h_diff_exp .
+  show "b < a"
+    unfolding a_def b_def using h_mod_unfold by linarith
+  show "- (((1 / 2) / (1 / 2)) ^ 2 :: real) = - 1"
+    by simp
+  show "2 * ((1 / 2) / (1 / 2)) * sin (0 :: real) = 0"
+    by simp
+qed
+
+(* 3. Hauptsatz: Exakte algebraische Heydemann-Inversion (Diskriminante, sin^2 delta, u0, v0) *)
+theorem cpass_helix_heydemann_bridge [spintronic_isomorphisms]:
+  fixes u0 v0 a b delta :: real
+  assumes hb: "0 < b"
+    and hab: "b < a"
+    and hdelta_gt: "- (pi / 2) < delta"
+    and hdelta_lt: "delta < pi / 2"
+  defines "c1 \<equiv> - ((a / b) ^ 2)"
+    and "c2 \<equiv> 2 * (a / b) * sin delta"
+    and "c3 \<equiv> 2 * u0 - (2 * (a / b) * sin delta) * v0"
+    and "c4 \<equiv> - (2 * (- ((a / b) ^ 2)) * v0) - (2 * (a / b) * sin delta) * u0"
+  shows "4 * (- c1) - c2 ^ 2 = 4 * ((a / b) ^ 2) * ((cos delta) ^ 2)"
+    and "0 < 4 * (- c1) - c2 ^ 2"
+    and "1 < - c1"
+    and "(c2 ^ 2) / (4 * (- c1)) = (sin delta) ^ 2"
+    and "(c2 < 0 \<longleftrightarrow> delta < 0) \<and> (c2 = 0 \<longleftrightarrow> delta = 0) \<and> (0 < c2 \<longleftrightarrow> 0 < delta)"
+    and "(4 * (- c1) - c2 ^ 2) * u0 = - (2 * c1 * c3) + c2 * c4"
+    and "(4 * (- c1) - c2 ^ 2) * v0 = c2 * c3 + 2 * c4"
+    and "u0 = (- (2 * c1 * c3) + c2 * c4) / (4 * (- c1) - c2 ^ 2)"
+    and "v0 = (c2 * c3 + 2 * c4) / (4 * (- c1) - c2 ^ 2)"
+proof -
+  let ?r = "a / b"
+  let ?s = "sin delta"
+  let ?c = "cos delta"
+  let ?D = "4 * (- c1) - c2 ^ 2"
+
+  have ha_pos: "0 < a"
+    using hb hab by linarith
+  have hr_pos: "0 < ?r"
+    by (rule divide_pos_pos[OF ha_pos hb])
+  have hr_gt1: "1 < ?r"
+    using hb hab by (simp add: field_simps)
+  have step_r1: "?r * 1 < ?r * ?r"
+    by (rule mult_strict_left_mono[OF hr_gt1 hr_pos])
+  have step_r2: "?r < ?r ^ 2"
+    using step_r1 unfolding mult_1_right power2_eq_square[symmetric] .
+  have hr_sq_gt1: "1 < ?r ^ 2"
+    by (rule less_trans[OF hr_gt1 step_r2])
+  have neg_c1_eq: "- c1 = ?r ^ 2"
+    unfolding c1_def by simp
+  show "1 < - c1"
+    unfolding neg_c1_eq by (rule hr_sq_gt1)
+
+  have h_pi_split: "(pi :: real) = pi / 2 + pi / 2"
+    by (simp add: field_simps)
+  have hy_gt: "0 < pi / 2 - delta"
+    using hdelta_lt by linarith
+  have hy_lt: "pi / 2 - delta < pi"
+    using hdelta_gt h_pi_split by linarith
+  have h_sin_y: "0 < sin (pi / 2 - delta)"
+    by (rule sin_gt_zero[OF hy_gt hy_lt])
+  have h_sin_eq_cos: "sin (pi / 2 - delta) = ?c"
+    unfolding sin_diff by simp
+  have hcos_pos: "0 < ?c"
+    using h_sin_y unfolding h_sin_eq_cos .
+
+  have h_two_sq: "(2 :: real) ^ 2 = 4"
+    by (simp add: power2_eq_square)
+  have hc2_sq: "c2 ^ 2 = 4 * (?r ^ 2) * (?s ^ 2)"
+    unfolding c2_def power_mult_distrib h_two_sq ..
+  have h_pyth: "1 - ?s ^ 2 = ?c ^ 2"
+  proof -
+    have "?c ^ 2 + ?s ^ 2 = 1" by simp
+    then show ?thesis by linarith
+  qed
+
+  show h_disc_eq: "?D = 4 * (?r ^ 2) * (?c ^ 2)"
+  proof -
+    have "?D = (4 * (?r ^ 2)) * 1 - (4 * (?r ^ 2)) * (?s ^ 2)"
+      unfolding neg_c1_eq hc2_sq mult_1_right ..
+    also have "... = (4 * (?r ^ 2)) * (1 - ?s ^ 2)"
+      by (simp only: right_diff_distrib)
+    also have "... = 4 * (?r ^ 2) * (?c ^ 2)"
+      unfolding h_pyth ..
+    finally show ?thesis .
+  qed
+
+  have hr_sq_pos: "0 < ?r ^ 2"
+    using hr_sq_gt1 by linarith
+  have hc_sq_pos: "0 < ?c ^ 2"
+    unfolding power2_eq_square by (rule mult_pos_pos[OF hcos_pos hcos_pos])
+  have h4_pos: "(0 :: real) < 4"
+    by simp
+  have h4r_pos: "0 < 4 * (?r ^ 2)"
+    by (rule mult_pos_pos[OF h4_pos hr_sq_pos])
+  have h_disc_rhs_pos: "0 < 4 * (?r ^ 2) * (?c ^ 2)"
+    by (rule mult_pos_pos[OF h4r_pos hc_sq_pos])
+  show h_disc_gt0: "0 < ?D"
+    unfolding h_disc_eq by (rule h_disc_rhs_pos)
+
+  have h4r_neq: "4 * (?r ^ 2) \<noteq> 0"
+    using h4r_pos by linarith
+  show "(c2 ^ 2) / (4 * (- c1)) = ?s ^ 2"
+  proof -
+    have comm_eq: "4 * (?r ^ 2) * (?s ^ 2) = (?s ^ 2) * (4 * (?r ^ 2))"
+      by (rule mult.commute)
+    have "(c2 ^ 2) / (4 * (- c1)) = ((?s ^ 2) * (4 * (?r ^ 2))) / (4 * (?r ^ 2))"
+      unfolding hc2_sq neg_c1_eq comm_eq ..
+    also have "... = ?s ^ 2"
+      by (rule nonzero_mult_div_cancel_right[OF h4r_neq])
+    finally show ?thesis .
+  qed
+
+  have hpi_pos: "0 < pi"
+    by (rule pi_gt_zero)
+  have h2_pos: "(0 :: real) < 2"
+    by simp
+  have hpi2_pos: "0 < pi / 2"
+    by (rule divide_pos_pos[OF hpi_pos h2_pos])
+  have hpi2_lt_pi: "pi / 2 < pi"
+    using hpi2_pos h_pi_split by linarith
+  have h2r_pos: "0 < 2 * ?r"
+    by (rule mult_pos_pos[OF h2_pos hr_pos])
+
+  have imp_pos: "0 < delta \<longrightarrow> 0 < c2"
+  proof
+    assume hd0: "0 < delta"
+    have hd_pi: "delta < pi"
+      by (rule less_trans[OF hdelta_lt hpi2_lt_pi])
+    have hs_pos: "0 < ?s"
+      by (rule sin_gt_zero[OF hd0 hd_pi])
+    show "0 < c2"
+      unfolding c2_def by (rule mult_pos_pos[OF h2r_pos hs_pos])
+  qed
+  have imp_zero: "delta = 0 \<longrightarrow> c2 = 0"
+    unfolding c2_def by simp
+  have imp_neg: "delta < 0 \<longrightarrow> c2 < 0"
+  proof
+    assume hd0: "delta < 0"
+    have hm_gt: "0 < 0 - delta"
+      using hd0 by linarith
+    have hm_lt: "0 - delta < pi"
+      using hdelta_gt hpi2_lt_pi by linarith
+    have hs_m: "0 < sin (0 - delta)"
+      by (rule sin_gt_zero[OF hm_gt hm_lt])
+    have hs_eq: "sin (0 - delta) = - ?s"
+      unfolding sin_diff by simp
+    have hs_neg: "?s < 0"
+      using hs_m unfolding hs_eq by linarith
+    show "c2 < 0"
+      unfolding c2_def by (rule mult_pos_neg[OF h2r_pos hs_neg])
+  qed
+  show "(c2 < 0 \<longleftrightarrow> delta < 0) \<and> (c2 = 0 \<longleftrightarrow> delta = 0) \<and> (0 < c2 \<longleftrightarrow> 0 < delta)"
+    using imp_neg imp_zero imp_pos by linarith
+
+  have eq_c3: "c3 = 2 * u0 - c2 * v0"
+    unfolding c3_def c2_def ..
+  have eq_c4: "c4 = - (2 * c1 * v0) - c2 * u0"
+    unfolding c4_def c1_def c2_def ..
+  have h4_expand: "\<And>x :: real. 4 * x = (x + x) + (x + x)"
+  proof -
+    fix x :: real
+    have "4 * x = (2 :: real) * (2 * x)" by simp
+    also have "... = (x + x) + (x + x)" unfolding mult_2 ..
+    finally show "4 * x = (x + x) + (x + x)" .
+  qed
+
+  show eq_u0: "?D * u0 = - (2 * c1 * c3) + c2 * c4"
+    unfolding eq_c3 eq_c4 power2_eq_square mult_minus_right h4_expand mult_2
+    by (simp add: algebra_simps)
+
+  show eq_v0: "?D * v0 = c2 * c3 + 2 * c4"
+    unfolding eq_c3 eq_c4 power2_eq_square mult_minus_right h4_expand mult_2
+    by (simp add: algebra_simps)
+
+  have hD_neq: "?D \<noteq> 0"
+    using h_disc_gt0 by linarith
+  show "u0 = (- (2 * c1 * c3) + c2 * c4) / ?D"
+  proof -
+    have comm_u0: "?D * u0 = u0 * ?D"
+      by (rule mult.commute)
+    have "(- (2 * c1 * c3) + c2 * c4) / ?D = (u0 * ?D) / ?D"
+      unfolding eq_u0[symmetric] comm_u0 ..
+    also have "... = u0"
+      by (rule nonzero_mult_div_cancel_right[OF hD_neq])
+    finally show ?thesis by simp
+  qed
+  show "v0 = (c2 * c3 + 2 * c4) / ?D"
+  proof -
+    have comm_v0: "?D * v0 = v0 * ?D"
+      by (rule mult.commute)
+    have "(c2 * c3 + 2 * c4) / ?D = (v0 * ?D) / ?D"
+      unfolding eq_v0[symmetric] comm_v0 ..
+    also have "... = v0"
+      by (rule nonzero_mult_div_cancel_right[OF hD_neq])
+    finally show ?thesis by simp
+  qed
+qed
+
+(* 4. Memristive Co/Ir-Hystereseschleife (Aufheiz- vs. Abkuehlflanke E_heat < E_cool) *)
+lemma cpass_iridium_memristive_hysterese:
+  fixes pref J_heat J_cool th_sub th_ir cov_heat cov_cool :: real
+  assumes hpref: "0 < pref"
+    and hJ_pos: "0 < J_heat"
+    and hJ_gain: "J_heat \<le> J_cool"
+    and hth_pos: "0 < th_sub"
+    and hth_ir: "th_sub < th_ir"
+    and hcov_lo: "0 \<le> cov_heat"
+    and hcov_inc: "cov_heat < cov_cool"
+  defines "th_eff_heat \<equiv> (1 - cov_heat) * th_sub + cov_heat * th_ir"
+    and "th_eff_cool \<equiv> (1 - cov_cool) * th_sub + cov_cool * th_ir"
+    and "E_heat \<equiv> pref * th_eff_heat * J_heat"
+    and "E_cool \<equiv> pref * th_eff_cool * J_cool"
+  shows "0 < th_eff_heat"
+    and "th_eff_heat < th_eff_cool"
+    and "E_heat < E_cool"
+proof -
+  have hth_diff_pos: "0 < th_ir - th_sub"
+    using hth_ir by linarith
+  have hth_diff_nn: "0 \<le> th_ir - th_sub"
+    using hth_diff_pos by linarith
+  have th_h_id: "th_eff_heat = th_sub + cov_heat * (th_ir - th_sub)"
+    unfolding th_eff_heat_def by (simp add: algebra_simps)
+  have hcov_prod_nn: "0 \<le> cov_heat * (th_ir - th_sub)"
+    by (rule mult_nonneg_nonneg[OF hcov_lo hth_diff_nn])
+  show hth_h_pos: "0 < th_eff_heat"
+    using hth_pos hcov_prod_nn th_h_id by linarith
+
+  have hcov_diff_pos: "0 < cov_cool - cov_heat"
+    using hcov_inc by linarith
+  have hdelta_th_pos: "0 < (cov_cool - cov_heat) * (th_ir - th_sub)"
+    by (rule mult_pos_pos[OF hcov_diff_pos hth_diff_pos])
+  have hdelta_th_id:
+    "(cov_cool - cov_heat) * (th_ir - th_sub) = th_eff_cool - th_eff_heat"
+    unfolding th_eff_cool_def th_eff_heat_def by (simp add: algebra_simps)
+  show hth_inc: "th_eff_heat < th_eff_cool"
+    using hdelta_th_pos hdelta_th_id by linarith
+
+  have hth_gap: "0 < th_eff_cool - th_eff_heat"
+    using hth_inc by linarith
+  have hp_gap: "0 < pref * (th_eff_cool - th_eff_heat)"
+    by (rule mult_pos_pos[OF hpref hth_gap])
+  have hpJ_gap: "0 < (pref * (th_eff_cool - th_eff_heat)) * J_heat"
+    by (rule mult_pos_pos[OF hp_gap hJ_pos])
+  have hpJ_id:
+    "(pref * (th_eff_cool - th_eff_heat)) * J_heat
+     = (pref * th_eff_cool) * J_heat - (pref * th_eff_heat) * J_heat"
+    by (simp add: algebra_simps)
+  have step_E1: "(pref * th_eff_heat) * J_heat < (pref * th_eff_cool) * J_heat"
+    using hpJ_gap hpJ_id by linarith
+
+  have hth_c_pos: "0 < th_eff_cool"
+    using hth_h_pos hth_inc by linarith
+  have hpc_pos: "0 < pref * th_eff_cool"
+    by (rule mult_pos_pos[OF hpref hth_c_pos])
+  have hpc_nn: "0 \<le> pref * th_eff_cool"
+    using hpc_pos by linarith
+  have step_E2: "(pref * th_eff_cool) * J_heat \<le> (pref * th_eff_cool) * J_cool"
+    by (rule mult_left_mono[OF hJ_gain hpc_nn])
+  show "E_heat < E_cool"
+    unfolding E_heat_def E_cool_def using step_E1 step_E2 by linarith
+qed
+
+(* 5. Zertifikats-Auswertung ueber aktives_enc_register & Brücke zur Gesamtsuite *)
+corollary cpass_encoder_lp_cert_auswertung:
+  defines "c1_r \<equiv> reg_enc_c1 aktives_enc_register"
+    and "c2_r \<equiv> reg_enc_c2 aktives_enc_register"
+    and "c3_r \<equiv> reg_enc_c3 aktives_enc_register"
+    and "c4_r \<equiv> reg_enc_c4 aktives_enc_register"
+  shows "reg_enc_eps aktives_enc_register = eps_enc"
+    and "7 < 4 * (- c1_r) - c2_r ^ 2"
+    and "2 / 1000000 < (c2_r ^ 2) / (4 * (- c1_r))"
+    and "(c2_r ^ 2) / (4 * (- c1_r)) < 3 / 1000000"
+    and "- (24 / 1000) < (- (2 * c1_r * c3_r) + c2_r * c4_r) / (4 * (- c1_r) - c2_r ^ 2)"
+    and "(- (2 * c1_r * c3_r) + c2_r * c4_r) / (4 * (- c1_r) - c2_r ^ 2) < - (23 / 1000)"
+    and "1 / 1000 < (c2_r * c3_r + 2 * c4_r) / (4 * (- c1_r) - c2_r ^ 2)"
+    and "(c2_r * c3_r + 2 * c4_r) / (4 * (- c1_r) - c2_r ^ 2) < 2 / 1000"
+  unfolding c1_r_def c2_r_def c3_r_def c4_r_def
+            aktives_enc_register_def enc_cert_defs
+  by (simp_all add: power2_eq_square)
 
 end
