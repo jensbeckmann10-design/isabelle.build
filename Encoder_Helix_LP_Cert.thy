@@ -520,22 +520,35 @@ theorem heydemann_exact_shifted_ellipse:
   assumes hb: "b \<noteq> 0"
   defines "c1 \<equiv> - ((a / b) ^ 2)"
     and "c2 \<equiv> 2 * (a / b) * sin delta"
-    and "c3 \<equiv> 2 * u0 - c2 * v0"
-    and "c4 \<equiv> - (2 * c1 * v0) - c2 * u0"
-    and "c0 \<equiv> (a ^ 2) * ((cos delta) ^ 2) - u0 ^ 2 + c1 * (v0 ^ 2) + c2 * (u0 * v0)"
+    and "c3 \<equiv> 2 * u0 - (2 * (a / b) * sin delta) * v0"
+    and "c4 \<equiv> - (2 * (- ((a / b) ^ 2)) * v0) - (2 * (a / b) * sin delta) * u0"
+    and "c0 \<equiv> (a ^ 2) * ((cos delta) ^ 2) - u0 ^ 2
+               + (- ((a / b) ^ 2)) * (v0 ^ 2)
+               + (2 * (a / b) * sin delta) * (u0 * v0)"
   shows "heydemann_res (heyd_I u0 a phi delta) (heyd_Q v0 b phi delta) c0 c1 c2 c3 c4 = 0"
 proof -
-  let ?h = "delta / 2"
-  have two_h: "2 * ?h = delta" by simp
-  have center_eq:
-    "(a * cos (phi - ?h)) ^ 2
+  have two_h: "2 * (delta / 2) = delta" by simp
+  have eq_c3: "c3 = 2 * u0 - c2 * v0"
+    unfolding c3_def c2_def ..
+  have eq_c4: "c4 = - (2 * c1 * v0) - c2 * u0"
+    unfolding c4_def c1_def c2_def ..
+  have eq_c0: "c0 = (a ^ 2) * ((cos delta) ^ 2) - u0 ^ 2 + c1 * (v0 ^ 2) + c2 * (u0 * v0)"
+    unfolding c0_def c1_def c2_def ..
+  have center_raw:
+    "(a * cos (phi - delta / 2)) ^ 2
      = (a ^ 2) * ((cos delta) ^ 2)
-       + ((b * sin (phi + ?h)) ^ 2) * c1
-       + ((a * cos (phi - ?h)) * (b * sin (phi + ?h))) * c2"
-    using heydemann_centered_ellipse_zero[OF hb, of phi ?h]
-    unfolding two_h c1_def c2_def .
+       + ((b * sin (phi + delta / 2)) ^ 2) * (- ((a / b) ^ 2))
+       + ((a * cos (phi - delta / 2)) * (b * sin (phi + delta / 2))) * (2 * (a / b) * sin delta)"
+    using heydemann_centered_ellipse_zero[where a = a and b = b and phi = phi and h = "delta / 2", OF hb]
+    unfolding two_h .
+  have center_eq:
+    "(a * cos (phi - delta / 2)) ^ 2
+     = (a ^ 2) * ((cos delta) ^ 2)
+       + ((b * sin (phi + delta / 2)) ^ 2) * c1
+       + ((a * cos (phi - delta / 2)) * (b * sin (phi + delta / 2))) * c2"
+    unfolding c1_def c2_def by (rule center_raw)
   show ?thesis
-    unfolding heyd_I_def heyd_Q_def c0_def c3_def c4_def
+    unfolding heyd_I_def heyd_Q_def eq_c0 eq_c3 eq_c4
     by (rule heydemann_shift_invariance[OF center_eq])
 qed
 
@@ -552,17 +565,19 @@ lemma dunkelfenster_referenzkreis_exakt:
     and "heydemann_res u_dark v_dark (1 / 4) (- 1) 0 0 0 = 0"
 proof -
   have hu: "u_dark ^ 2 = (1 / 4) * ((cos phi) ^ 2)"
-    unfolding u_dark_def by (simp add: power2_eq_square)
+    unfolding u_dark_def power_mult_distrib by simp
   have hv: "v_dark ^ 2 = (1 / 4) * ((sin phi) ^ 2)"
-    unfolding v_dark_def by (simp add: power2_eq_square)
+    unfolding v_dark_def power_mult_distrib by simp
   have hsum: "u_dark ^ 2 + v_dark ^ 2 = (1 / 4) * ((cos phi) ^ 2 + (sin phi) ^ 2)"
     unfolding hu hv by (simp only: distrib_left[symmetric])
   have hunit: "(cos phi) ^ 2 + (sin phi) ^ 2 = 1"
     by simp
   show hcircle: "u_dark ^ 2 + v_dark ^ 2 = 1 / 4"
     unfolding hsum hunit by simp
+  have hres_eq: "heydemann_res u_dark v_dark (1 / 4) (- 1) 0 0 0 = (u_dark ^ 2 + v_dark ^ 2) - 1 / 4"
+    unfolding heydemann_res_def by (simp, (linarith+)?)
   show "heydemann_res u_dark v_dark (1 / 4) (- 1) 0 0 0 = 0"
-    unfolding heydemann_res_def hcircle[symmetric] by simp
+    unfolding hres_eq hcircle by simp
 qed
 
 lemma kobalt_iridium_ellipsen_aufweitung:
@@ -585,11 +600,11 @@ lemma referenzpuls_linkshalbebene_eindeutig:
 proof -
   let ?x = "phi - delta / 2"
   have h_sub_gt: "0 < ?x - pi / 2"
-    using hphi_gt by linarith
+    using hphi_gt by (simp add: field_simps, (linarith+)?)
   have h_32: "(3 / 2) * pi = pi + pi / 2"
     by (simp add: field_simps)
   have h_sub_lt: "?x - pi / 2 < pi"
-    using hphi_lt unfolding h_32 by linarith
+    using hphi_lt unfolding h_32 by (simp add: field_simps, (linarith+)?)
   have h_sin_pos: "0 < sin (?x - pi / 2)"
     by (rule sin_gt_zero[OF h_sub_gt h_sub_lt])
   have h_sin_eq: "sin (?x - pi / 2) = - cos ?x"
@@ -614,11 +629,21 @@ lemma encoder_helix_weg_fehlerschranke:
 proof -
   have hpi_pos: "0 < pi" by (rule pi_gt_zero)
   have hpi_neq: "pi \<noteq> 0" using hpi_pos by linarith
+  have pos_pi_scale: "\<And>k :: real. encoder_pos_um (k * pi) = 10 * k"
+  proof -
+    fix k :: real
+    have "encoder_pos_um (k * pi) = ((10 * k) * pi) / pi"
+      unfolding encoder_pos_um_def
+      by (simp only: times_divide_eq_left mult.assoc)
+    also have "... = 10 * k"
+      by (rule nonzero_mult_div_cancel_right[OF hpi_neq])
+    finally show "encoder_pos_um (k * pi) = 10 * k" .
+  qed
 
   show "encoder_pos_um (2 * pi) = 20"
-    unfolding encoder_pos_um_def using hpi_neq by (simp add: field_simps)
+    unfolding pos_pi_scale by simp
   show "encoder_pos_um ((11 / 10) * pi) - encoder_pos_um ((1 / 2) * pi) = 6"
-    unfolding encoder_pos_um_def using hpi_neq by (simp add: field_simps)
+    unfolding pos_pi_scale by simp
 
   have h10_pos: "(0 :: real) < 10" by simp
   have hscale_pos: "0 < 10 / pi"
