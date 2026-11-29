@@ -564,20 +564,22 @@ lemma dunkelfenster_referenzkreis_exakt:
   shows "u_dark ^ 2 + v_dark ^ 2 = 1 / 4"
     and "heydemann_res u_dark v_dark (1 / 4) (- 1) 0 0 0 = 0"
 proof -
+  have h_half_sq: "((1 / 2) :: real) ^ 2 = 1 / 4"
+    by (simp add: power2_eq_square)
   have hu: "u_dark ^ 2 = (1 / 4) * ((cos phi) ^ 2)"
-    unfolding u_dark_def power_mult_distrib by simp
+    unfolding u_dark_def power_mult_distrib h_half_sq by simp
   have hv: "v_dark ^ 2 = (1 / 4) * ((sin phi) ^ 2)"
-    unfolding v_dark_def power_mult_distrib by simp
+    unfolding v_dark_def power_mult_distrib h_half_sq by simp
   have hsum: "u_dark ^ 2 + v_dark ^ 2 = (1 / 4) * ((cos phi) ^ 2 + (sin phi) ^ 2)"
-    unfolding hu hv by (simp only: distrib_left[symmetric])
+    unfolding hu hv distrib_left by simp
   have hunit: "(cos phi) ^ 2 + (sin phi) ^ 2 = 1"
     by simp
   show hcircle: "u_dark ^ 2 + v_dark ^ 2 = 1 / 4"
     unfolding hsum hunit by simp
-  have hres_eq: "heydemann_res u_dark v_dark (1 / 4) (- 1) 0 0 0 = (u_dark ^ 2 + v_dark ^ 2) - 1 / 4"
+  have hres_gen: "\<And>u v c0 :: real. heydemann_res u v c0 (- 1) 0 0 0 = (u ^ 2 + v ^ 2) - c0"
     unfolding heydemann_res_def by (simp, (linarith+)?)
   show "heydemann_res u_dark v_dark (1 / 4) (- 1) 0 0 0 = 0"
-    unfolding hres_eq hcircle by simp
+    unfolding hres_gen hcircle by simp
 qed
 
 lemma kobalt_iridium_ellipsen_aufweitung:
