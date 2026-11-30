@@ -8,7 +8,7 @@
    ========================================================================= *)
 
 theory algebra_am_gm_01
-  imports "Toolbar_Base.Toolbar_API_Core"
+  imports "Chiral_Magneto_Suite.Toolbar_API_Core"
 begin
 
 (* A. GEPRÜFTER KERN (allgemeiner Satz mit freien Variablen x, y - idealerweise schon in Toolbar_Base) *)
