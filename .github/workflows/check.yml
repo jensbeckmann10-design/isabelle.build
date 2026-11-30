@@ -124,11 +124,11 @@ jobs:
 
           isabelle version
           if [ -f "ROOT" ]; then
-            isabelle build -v -D . || (isabelle build_log -H Error Chiral_Magneto_Suite; exit 1)
+            isabelle build -v -b -D . || (isabelle build_log -H Error Chiral_Magneto_Suite; Toolbar_Tests; exit 1))
           elif [ -f "NEU/ROOT" ]; then
-            isabelle build -v -D NEU || (isabelle build_log -H Error Chiral_Magneto_Suite; exit 1)
+            isabelle build -v -b -D NEU || (isabelle build_log -H Error Chiral_Magneto_Suite; Toolbar_Tests; exit 1))
           elif [ -f "Full/ROOT" ]; then
-            isabelle build -v -D Full || (isabelle build_log -H Error Chiral_Magneto_Suite; exit 1)
+            isabelle build -v -b -D Full || (isabelle build_log -H Error Chiral_Magneto_Suite; Toolbar_Tests; exit 1))
           else
             echo "FEHLER: Keine ROOT-Datei gefunden!"
             exit 1
