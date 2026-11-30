@@ -1,12 +1,20 @@
 session Chiral_Magneto_Suite = HOL +
-  options [timeout = 600, document = false]
-  (* Optionales Zusatz-Register nur bei Bedarf fuer numerische Intervall-Beweise:
+  options [timeout = 1800, document = false]
   sessions
-    "HOL-Decision_Procs"
-  *)
+    "HOL-Number_Theory"
+    "HOL-Computational_Algebra"
   theories
     Optik_Drift_LP_Cert
-    Chiral_Magneto_CPASS
     Encoder_Helix_LP_Cert
+    Chiral_Magneto_CPASS
     Spintronic_Sammeltheorie
     Heydemann_Inversion_Bridge
+    Toolbar_API_Core
+
+session Toolbar_Tests = Chiral_Magneto_Suite +
+  options [timeout = 600, document = false]
+  theories
+    algebra_am_gm_01
+    (* Spaetere Heydemann-Steckplaetze hier immer paarweise anhaengen:
+       Werte_Uebergabe_Kobalt_50C
+       Vertex_Heydemann_Slot_Kobalt_50C *)
