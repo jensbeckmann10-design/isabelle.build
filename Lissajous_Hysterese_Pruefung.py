@@ -37,78 +37,6 @@ from matplotlib.collections import LineCollection
 import importlib.util
 
 
-def pruefe_culcer_tensor_rahmen(sp_mod, sm_mod):
-    """
-    Koeffizientenfreier Struktur-, Gradienten- und Paritäts-Check zur Culcer-Zerlegung
-    (Damping-like beta_1..6 vs. Field-like P_1..6) gekoppelt an den CPASS-Bilayer-Port.
-    """
-    z = np.linspace(0.0, 1.0, 201)
-    dz = float(z[1] - z[0])
-    phi_z = 0.7 * np.sin(2.0 * np.pi * z)
-    theta_z = 0.4 * np.cos(np.pi * z)
-    m_unit = np.stack(
-        [np.sin(theta_z) * np.cos(phi_z), np.sin(theta_z) * np.sin(phi_z), np.cos(theta_z)],
-        axis=-1,
-    )
-    E_vec = np.broadcast_to(np.array([0.3, -0.5, 0.8]), m_unit.shape)
-
-    # 1. Norm-Invarianz im gesättigten Volumen: |m(z)| = 1 => d_z(m . m) = 0 (beta_4, P_4 = 0)
-    grad_m_sq = float(np.max(np.abs(np.gradient(np.sum(m_unit * m_unit, axis=-1), dz))))
-    assert grad_m_sq < 1e-12, f"Einheitsnorm-Gradient verletzt: {grad_m_sq}"
-
-    # 2. Homogenitäts-Nullgesetz: m = const => alle Gradiententerme exakt 0
-    m_const = np.broadcast_to(np.array([0.6, 0.0, 0.8]), m_unit.shape)
-    assert float(np.max(np.abs(np.gradient(m_const, dz, axis=0)))) == 0.0
-
-    # 3. Exakte m- und E-Parität der 4 Farbblöcke an einer Bilayer-Grenzflächenstufe
-    stufe = 0.5 * (1.0 - np.tanh((z - 0.5) / 0.08))[:, None]
-    m_step = m_unit * stufe
-    A_anis = np.array([[1.0, 0.2, 0.0], [0.2, -0.6, 0.1], [0.0, 0.1, -0.4]])
-
-    def _farbblock_kanaele(m, E):
-        dm = np.gradient(m, dz, axis=0)
-        Ez, div_m = E[:, 2:3], dm[:, 2:3]
-        m_dot_E = np.sum(m * E, axis=-1, keepdims=True)
-        d_mE = np.gradient(m_dot_E[:, 0], dz)[:, None]
-        d_msq = np.gradient(np.sum(m * m, axis=-1), dz)[:, None]
-        m_anis = m @ A_anis.T
-
-        blau_dl = Ez * dm + np.pad(d_mE, ((0, 0), (2, 0))) + div_m * E
-        rot_fl = np.cross(m, Ez * dm) + np.cross(m, np.pad(d_mE, ((0, 0), (2, 0)))) + np.cross(m, div_m * E)
-        gelb_dl = m_anis * (Ez * d_msq + m[:, 2:3] * d_mE + m_dot_E * div_m)
-        gruen_fl = np.cross(m, m_anis) * (Ez * d_msq + m[:, 2:3] * d_mE + m_dot_E * div_m)
-        return blau_dl + gelb_dl, rot_fl + gruen_fl
-
-    dl_0, fl_0 = _farbblock_kanaele(m_step, E_vec)
-    dl_m, fl_m = _farbblock_kanaele(-m_step, E_vec)
-    dl_e, fl_e = _farbblock_kanaele(m_step, -E_vec)
-    assert np.allclose(dl_m, -dl_0, atol=1e-13) and np.allclose(fl_m, +fl_0, atol=1e-13)
-    assert np.allclose(dl_e, -dl_0, atol=1e-13) and np.allclose(fl_e, -fl_0, atol=1e-13)
-
-    # 4. End-to-End Antisymmetrie & Heydemann-Kanaltrennung an Spintronic.py / Spinmodul.py
-    basis = {
-        "d1_val": 0.1, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
-        "E0_val": 50.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
-        "ambient_temp": 50.0, "sam_sigma": 1.0, "d_film_nm": 10.0, "d_ci_nm": 500.0,
-        "material_typ": "Kobalt-Einkristall (hcp)", "gas_typ": "Iridium-Staub",
-        "highz_active": False, "eemd_active": False,
-    }
-    s_45 = sp_mod.fuehre_simulation_mit_option({**basis, "theta_pol_deg": 45.0})["signals"]
-    s_135 = sp_mod.fuehre_simulation_mit_option({**basis, "theta_pol_deg": 135.0})["signals"]
-    s_hel = sp_mod.fuehre_simulation_mit_option({**basis, "oam_ell": -1, "sam_sigma": -1.0})["signals"]
-    assert float(np.max(np.abs(s_45["u_cpass_sig"] + s_135["u_cpass_sig"]))) == 0.0
-    assert float(np.max(np.abs(s_45["j_L_sig"] + s_hel["j_L_sig"]))) == 0.0
-
-    kobalt = sp_mod.MATERIAL_PROPERTIES["Kobalt-Einkristall (hcp)"]
-    solver = sm_mod.CPASS_NEGF_Solver(kobalt, alpha_kopplung=5.0, aspect_ratio=10e-9 / 0.3, n_grid=201)
-    delta = solver.loese_selbstkonsistentes_system(323.15, 443.15, mu_L=15.0, ed_shift=-135.0)["spin_scatter_phase_rad"]
-    phi = np.linspace(0.0, 2.0 * np.pi, 200, endpoint=False)
-    fit_p = sp_mod.kalibriere_heydemann_ellipse(-0.023 + 0.68 * np.cos(phi - 0.5 * delta), 0.50 * np.sin(phi + 0.5 * delta))
-    fit_m = sp_mod.kalibriere_heydemann_ellipse(-0.023 + 0.68 * np.cos(phi + 0.5 * delta), 0.50 * np.sin(phi - 0.5 * delta))
-    assert abs(fit_p["coeffs"][2] + fit_m["coeffs"][2]) < 1e-13  # Field-like c2 ungerade
-    assert abs(fit_p["coeffs"][1] - fit_m["coeffs"][1]) < 1e-13  # Damping-like c1 gerade
-    assert 4.0 * (-fit_p["coeffs"][1]) - (fit_p["coeffs"][2] ** 2) > 0.0
-
 def _lade_aktuelles_modul(basis_name, kandidaten, pflicht_marker):
     '''
     Sucht im Skript-Ordner automatisch nach der aktuellsten Bilayer-Version (-v3 / -v2 / Standard),
@@ -140,13 +68,13 @@ def _lade_aktuelles_modul(basis_name, kandidaten, pflicht_marker):
 
 sm = _lade_aktuelles_modul(
     "Spinmodul",
-    ("Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul.py", "Spinmodul_3.py"),
-    ("def berechne_iridium_spin_memory_loss", "def berechne_smr_cpass_mod"),
+    ("Spinmodul-v4.py", "Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul.py", "Spinmodul_3.py"),
+    ("def berechne_wkb_ci_isolation", "def berechne_iridium_spin_memory_loss"),
 )
 sp = _lade_aktuelles_modul(
     "Spintronic",
-    ("Spintronic-v3.py", "Spintronic-v2.py", "Spintronic.py", "Spintronic_2.py"),
-    ("u_cpass_sig", "zeta_sml_sig"),
+    ("Spintronic-v4.py", "Spintronic-v3.py", "Spintronic-v2.py", "Spintronic.py", "Spintronic_2.py"),
+    ("wkb_iso_sig", "u_cpass_sig", "zeta_sml_sig"),
 )
 
 
@@ -161,6 +89,7 @@ REQUIRED_SIGNAL_KEYS = (
     "cluster_cov_sig",
     "u_cpass_sig",
     "zeta_sml_sig",
+    "wkb_iso_sig",
     "j_L_sig",
     "e_cpass_sig",
     "oes_raw",
@@ -341,6 +270,21 @@ def fuehre_zertifikats_checks_aus():
     diode_clean = solver.berechne_dioden_kennlinie(T_0=323.15, delta_T_array=dt_grid, mu_L=15.0, ed_shift=0.0)
     diode_ir = solver.berechne_dioden_kennlinie(T_0=323.15, delta_T_array=dt_grid, mu_L=15.0, ed_shift=-135.0)
 
+    # 8. Direkte lokale Mit-Ausführung des Culcer-Tensor- & Abschnitt-5F-Gates
+    gate_ok = True
+    gate_anzahl = 0
+    skript_dir = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
+    for gate_datei in ("Tensor_Rahmen_Check-v2.py", "Tensor_Rahmen_Check.py"):
+        gate_pfad = os.path.join(skript_dir, gate_datei)
+        if os.path.isfile(gate_pfad):
+            spec_g = importlib.util.spec_from_file_location("Tensor_Rahmen_Check_Mod", gate_pfad)
+            mod_g = importlib.util.module_from_spec(spec_g)
+            spec_g.loader.exec_module(mod_g)
+            handover_g = mod_g.fuehre_gate_pruefung_aus()
+            gate_ok = bool(handover_g.get("gate_passed", False))
+            gate_anzahl = len(handover_g.get("checks", []))
+            break
+
     checks = [
         ("OES-Dunkelfenster exakt null (roh & geglaettet)", max(oes_dark_max, oes_smooth_dark_max) == 0.0),
         ("Encoder_Helix_LP_Cert.thy: 21/21 Stuetzstellen exakt", encoder_21pt_ok),
@@ -351,6 +295,7 @@ def fuehre_zertifikats_checks_aus():
         ("Kadanoff-Baym |I_s - I_ph| <= 1e-2 * |I_s|", pump_act["conservation_res"] <= 1e-2 * abs(pump_act["I_s_mev"])),
         ("Kobalt-Schmelzschutz & SML in (0, 1]", (res_co["temperatur"] < kobalt_props["t_melt"]) and (0.0 < float(np.min(zeta_p)) <= 1.0)),
         ("Kryo-Meissner-Garantie (T_max < Tc & U_cpass > 100 µV)", (res_kryo["temperatur"] + 273.15 < 92.0) and (res_kryo["max_u_cpass"] > 1e-4)),
+        (f"Culcer-Tensor- & 5F-Quanten-Gate verknuepft ({gate_anzahl} Checks)", gate_ok and gate_anzahl >= 9),
     ]
 
     print("=" * 80)
