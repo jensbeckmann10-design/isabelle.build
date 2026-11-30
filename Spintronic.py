@@ -11,26 +11,28 @@ from scipy.special import j1, hyp1f1, hyperu, gamma, j0, jv
 
 
 def _lade_kompatibles_spinmodul():
-    '''Lädt Spinmodul inkl. Bilayer/SML/SMR-Erweiterung (automatischer Fallback auf -v3/-v2).'''
+    '''Lädt Spinmodul inkl. Bilayer-, WKB-, Tinkham-G0- & Schelkunoff-Erweiterung (-v4/-v3).'''
     basis_dir = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
-    for dateiname in ("Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul.py", "Spinmodul_3.py"):
-        kandidat = os.path.join(basis_dir, dateiname)
-        if os.path.isfile(kandidat):
-            with open(kandidat, "r", encoding="utf-8") as _fh:
-                if "def berechne_iridium_spin_memory_loss" not in _fh.read():
-                    continue
-            spec = importlib.util.spec_from_file_location("Spinmodul", kandidat)
-            mod = importlib.util.module_from_spec(spec)
-            sys.modules["Spinmodul"] = mod
-            spec.loader.exec_module(mod)
-            return mod
+    # Bevorzuge v4 mit Abschnitt-5F-Quantenbarrieren, sonst kompatibler Fallback auf v3/v2
+    for pflicht in ("def berechne_wkb_ci_isolation", "def berechne_iridium_spin_memory_loss"):
+        for dateiname in ("Spinmodul-v4.py", "Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul.py", "Spinmodul_3.py"):
+            kandidat = os.path.join(basis_dir, dateiname)
+            if os.path.isfile(kandidat):
+                with open(kandidat, "r", encoding="utf-8") as _fh:
+                    if pflicht not in _fh.read():
+                        continue
+                spec = importlib.util.spec_from_file_location("Spinmodul", kandidat)
+                mod = importlib.util.module_from_spec(spec)
+                sys.modules["Spinmodul"] = mod
+                spec.loader.exec_module(mod)
+                return mod
 
     import Spinmodul as _sm
     if hasattr(_sm, "berechne_iridium_spin_memory_loss") and hasattr(_sm, "berechne_smr_cpass_mod"):
         return _sm
     raise ImportError(
-        "Kein Bilayer-kompatibles Spinmodul gefunden! Bitte Spinmodul-v3.py / Spinmodul-v2.py "
-        "im selben Ordner ablegen oder in Spinmodul.py umbenennen."
+        "Kein kompatibles Spinmodul gefunden! Bitte Spinmodul-v4.py (oder das v4-ZIP) "
+        "im selben Ordner ablegen."
     )
 
 
@@ -41,6 +43,16 @@ berechne_spin_diffusions_skalierung = _SPINMODUL.berechne_spin_diffusions_skalie
 berechne_iridium_spin_memory_loss = _SPINMODUL.berechne_iridium_spin_memory_loss
 berechne_smr_cpass_mod = _SPINMODUL.berechne_smr_cpass_mod
 berechne_kapitza_grenzflaechen_temperaturen = _SPINMODUL.berechne_kapitza_grenzflaechen_temperaturen
+berechne_wkb_ci_isolation = getattr(
+    _SPINMODUL, "berechne_wkb_ci_isolation", lambda d_ci_m, **kw: (1.0, 0.0)
+)
+berechne_fuchs_sondheimer_tinkham_schirmung = getattr(
+    _SPINMODUL, "berechne_fuchs_sondheimer_tinkham_schirmung",
+    lambda d_film_m, sigma_bulk, **kw: {"G_sq": 0.0, "G_over_G0": 0.0, "T_tinkham": 1.0, "se_tinkham_db": 0.0}
+)
+berechne_schelkunoff_mehrfachreflexion_db = getattr(
+    _SPINMODUL, "berechne_schelkunoff_mehrfachreflexion_db", lambda d1_eff, delta_skin, sigma_dyn, **kw: (0.0, 1.0)
+)
 
 
 # Fundamentale Naturkonstanten
@@ -1600,7 +1612,7 @@ def fuehre_simulation_mit_option(regler):
     cached_spin_phase = 0.0
     alpha_plasma_smooth = 0.0
     dt_junc_list, ed_shift_list, cov_ir_list = [], [], []
-    u_cpass_list, zeta_sml_list = [], []
+    u_cpass_list, zeta_sml_list, wkb_iso_list = [], [], []
     liss_I_list, liss_Q_list, liss_ref_list = [], [], []
 
     while t <= T_MAX_DYN:
@@ -1804,8 +1816,15 @@ def fuehre_simulation_mit_option(regler):
 
                 # --- RÜCKSEITIGE FORMEN DER PLASMABILDUNG ---
 
-                # 1. Mechanismus A: Feld-Transmission durch Folienstärke (Skin-Effekt)
-                transmissions_faktor = math.exp(-d1_eff / max(d_atom, delta_skin))
+                # 1. Mechanismus A: Feld-Transmission inkl. Schelkunoff-Mehrfachreflexion & Tinkham-G0-Film
+                sigma_back_akt = max(1e3, get_dynamic_conductivity(material_typ, current_temp_celsius, b_total_tesla))
+                _, m_mult_back = berechne_schelkunoff_mehrfachreflexion_db(d1_eff, delta_skin, sigma_back_akt)
+                tink_back = berechne_fuchs_sondheimer_tinkham_schirmung(d_film_m, sigma_back_akt)
+                transmissions_faktor = min(
+                    1.0,
+                    (math.exp(-d1_eff / max(d_atom, delta_skin)) / max(1e-3, m_mult_back))
+                    * math.sqrt(tink_back["T_tinkham"])
+                )
                 E_back = E0_eff_gas * transmissions_faktor
 
                 # Townsend-Zündprüfung auf der Rückseite mit dem transmittierten Feld
@@ -1964,7 +1983,14 @@ def fuehre_simulation_mit_option(regler):
         sigma_dyn_curr = get_dynamic_conductivity(material_typ, mean_t - 273.15)
         skin_faktor = min(10.0, d1_eff / max(1e-6, delta_skin)) 
         p_joule = ((j_f**2) / max(1e3, sigma_dyn_curr)) * skin_faktor
-        absorption_db = 8.686 * (d1_eff / max(1e-6, delta_skin)) + (opt_depth_spalt * 8.686)
+        b_mult_db, _ = berechne_schelkunoff_mehrfachreflexion_db(d1_eff, delta_skin, sigma_dyn_curr)
+        tinkham_akt = berechne_fuchs_sondheimer_tinkham_schirmung(d_film_m, sigma_dyn_curr)
+        absorption_db = (
+            8.686 * (d1_eff / max(1e-6, delta_skin))
+            + b_mult_db
+            + tinkham_akt["se_tinkham_db"]
+            + (opt_depth_spalt * 8.686)
+        )
         aktuelles_dB = max(0.0, absorption_db)
     
         # =================================================================
@@ -1983,6 +2009,7 @@ def fuehre_simulation_mit_option(regler):
             d_cluster=d_cluster_ir, lambda_sd_ir=lambda_sd_ir_val
         )
         zeta_sml_akt = berechne_iridium_spin_memory_loss(cov_ir_akt)
+        eta_iso_wkb_akt, _ = berechne_wkb_ci_isolation(d_ci_m, d_film_m=d_film_m, d1_sub=d1_eff)
 
         if t < T_FRONT:
             J_L = 0.0
@@ -2068,7 +2095,7 @@ def fuehre_simulation_mit_option(regler):
         j_spin_eq = (J_L / HBAR) * E_CHARGE
         E_cpass_raw = (theta_sh_eff / sigma_quasiparticles) * j_spin_eq
         london_screening = max(0.01, 1.0 - psi_sq)
-        E_cpass = E_cpass_raw * eta_spin_d1 * zeta_sml_akt * london_screening
+        E_cpass = E_cpass_raw * eta_spin_d1 * zeta_sml_akt * eta_iso_wkb_akt * london_screening
 
         c_eff_rand = berechne_effektive_lichtgeschwindigkeit(material_typ, mean_t - 273.15, b_total_tesla)
         beta_phi_rand = min(0.95, abs(omega_rot * (diam_val / 2.0)) / max(1e6, c_eff_rand))
@@ -2080,6 +2107,7 @@ def fuehre_simulation_mit_option(regler):
             e_cpass_list.append(E_cpass)
         u_cpass_list.append(U_cpass)
         zeta_sml_list.append(zeta_sml_akt)
+        wkb_iso_list.append(eta_iso_wkb_akt)
 
         # Säkulare Metrik-Einhüllende & parameterfreies SMR-Heydemann-Quadraturpaar
         if t < T_FRONT:
@@ -2368,6 +2396,7 @@ def fuehre_simulation_mit_option(regler):
         "cluster_cov_sig": np.array(cov_ir_list),
         "u_cpass_sig": np.array(u_cpass_list),
         "zeta_sml_sig": np.array(zeta_sml_list),
+        "wkb_iso_sig": np.array(wkb_iso_list),
         "oes_raw": np.where(puls_aktiv_mask, np.array(oes_list), 0.0),
     }
 
