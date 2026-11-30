@@ -3,10 +3,35 @@ name: Isabelle Check
 on: [push, pull_request]
 
 jobs:
+  python-physik-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code laden
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: CPASS-Bilayer, Heydemann & Tensor-Rahmen pruefen
+        run: |
+          pip install --quiet numpy scipy matplotlib
+          python -B Lissajous_Hysterese_Pruefung.py --no-gui --out CPASS_CI_Dashboard.png
+
+      - name: Dashboard als Artefakt speichern
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cpass-ci-dashboard
+          path: CPASS_CI_Dashboard.png
+
   build:
+    needs: python-physik-gate
     runs-on: ubuntu-latest
     container:
       image: makarius/isabelle:Isabelle2026
+      options: --user root
 
     steps:
       - name: Code laden
@@ -52,12 +77,10 @@ jobs:
           echo "Dateien im Repository-Verzeichnis:"
           ls -la
 
-          isabelle version
-          if [ -f "ROOT" ]; then
-            isabelle build -v -D .
-          elif [ -f "NEU/ROOT" ]; then
-            isabelle build -v -D . || (isabelle build_log -H Error Chiral_Magneto_Suite; exit 1)
-          else
-            echo "FEHLER: Keine ROOT-Datei gefunden!"
+          if [ ! -f "ROOT" ]; then
+            echo "FEHLER: Keine ROOT-Datei im Hauptverzeichnis gefunden!"
             exit 1
           fi
+
+          isabelle version
+          isabelle build -v -D . || (isabelle build_log -H Error Chiral_Magneto_Suite; exit 1)
