@@ -15,6 +15,5 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
   options [timeout = 600, document = false]
   theories
     algebra_am_gm_01
-    (* Spaetere Heydemann-Steckplaetze hier immer paarweise anhaengen:
-       Werte_Uebergabe_Kobalt_50C
-       Vertex_Heydemann_Slot_Kobalt_50C *)
+    Werte_Uebergabe_Kobalt_50C
+    Vertex_Heydemann_Slot_Kobalt_50C
