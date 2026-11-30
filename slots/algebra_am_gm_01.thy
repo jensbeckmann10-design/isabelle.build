@@ -8,16 +8,16 @@
    ========================================================================= *)
 
 theory algebra_am_gm_01
-  imports Chiral_Magneto_Suite.Toolbar_API_Core
+  imports "Toolbar_Base.Toolbar_API_Core"
 begin
 
-(* A. GEPRÜFTER KERN (allgemeiner Satz mit freien Variablen x, y – idealerweise schon in Toolbar_Base) *)
+(* A. GEPRÜFTER KERN (allgemeiner Satz mit freien Variablen x, y - idealerweise schon in Toolbar_Base) *)
 lemma am_gm_2_core:
   fixes x y :: real
-  assumes "x ≥ 0" and "y ≥ 0"
-  shows "x * y ≤ ((x + y) / 2)^2"
+  assumes "x \<ge> 0" and "y \<ge> 0"
+  shows "x * y \<le> ((x + y) / 2)^2"
 proof -
-  have "0 ≤ (x - y)^2" by simp
+  have "0 \<le> (x - y)^2" by simp
   thus ?thesis by (simp add: power2_eq_square field_simps)
 qed
 
@@ -27,7 +27,7 @@ definition param_2 :: real where "param_2 = 5"
 
 (* C. AUSFÜHRUNG: KEIN 'assumes' hier! Isabelle prüft die Vorbedingungen echt nach: *)
 theorem execute_task:
-  shows "param_1 * param_2 ≤ ((param_1 + param_2) / 2)^2"
+  shows "param_1 * param_2 \<le> ((param_1 + param_2) / 2)^2"
   unfolding param_1_def param_2_def
   by (rule am_gm_2_core) simp_all
 
