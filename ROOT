@@ -11,7 +11,7 @@ session Chiral_Magneto_Suite = HOL +
     Heydemann_Inversion_Bridge
     Toolbar_API_Core
 
-session Toolbar_Tests = Chiral_Magneto_Suite +
+session Toolbar_Testsin "slots" = Chiral_Magneto_Suite +
   options [timeout = 600, document = false]
   theories
     algebra_am_gm_01
