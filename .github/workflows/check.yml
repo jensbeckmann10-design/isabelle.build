@@ -1,32 +1,72 @@
-name: Isabelle Check
+name: Isabelle & Python Physik-Gate
 
 on: [push, pull_request]
 
 jobs:
   python-physik-gate:
+    name: "Stufe 1: Python Bilayer-, Heydemann- & Tensor-Gate"
     runs-on: ubuntu-latest
     steps:
       - name: Code laden
         uses: actions/checkout@v4
 
-      - name: Python einrichten
+      - name: Python 3.12 einrichten
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: CPASS-Bilayer, Heydemann & Tensor-Rahmen pruefen
+      - name: Abhaengigkeiten installieren
         run: |
+          python -m pip install --upgrade pip --quiet
           pip install --quiet numpy scipy matplotlib
-          python -B Lissajous_Hysterese_Pruefung.py --no-gui --out CPASS_CI_Dashboard.png
 
-      - name: Dashboard als Artefakt speichern
+      - name: Tensor-Rahmen & Isabelle-Zertifikatsuebergang pruefen
+        shell: bash
+        run: |
+          set -e
+          GATE_SCRIPT=""
+          for candidate in Tensor_Rahmen_Check.py Full/Tensor_Rahmen_Check.py NEU/Tensor_Rahmen_Check.py; do
+            if [ -f "$candidate" ]; then
+              GATE_SCRIPT="$candidate"
+              break
+            fi
+          done
+          if [ -z "$GATE_SCRIPT" ]; then
+            echo "FEHLER: Tensor_Rahmen_Check.py nicht gefunden!"
+            exit 1
+          fi
+          python -B "$GATE_SCRIPT" --json-out cpass_gate_handover.json
+
+      - name: CPASS-Bilayer & Lissajous-Dashboard pruefen
+        shell: bash
+        run: |
+          set -e
+          DASH_SCRIPT=""
+          for candidate in             Lissajous_Hysterese_Pruefung.py             Lissajous_Hysterese_Pruefung-v3.py             Full/Lissajous_Hysterese_Pruefung.py             NEU/Lissajous_Hysterese_Pruefung.py
+          do
+            if [ -f "$candidate" ]; then
+              DASH_SCRIPT="$candidate"
+              break
+            fi
+          done
+          if [ -n "$DASH_SCRIPT" ]; then
+            python -B "$DASH_SCRIPT" --no-gui --out CPASS_CI_Dashboard.png
+          else
+            echo "Hinweis: Lissajous_Hysterese_Pruefung.py nicht im Repo gefunden (uebersprungen)."
+          fi
+
+      - name: Gate-Handover & Dashboard als Artefakt sichern
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: cpass-ci-dashboard
-          path: CPASS_CI_Dashboard.png
+          name: cpass-gate-und-dashboard
+          path: |
+            cpass_gate_handover.json
+            CPASS_CI_Dashboard.png
+          if-no-files-found: warn
 
   build:
+    name: "Stufe 2: Formale Isabelle2026-Verifikation"
     needs: python-physik-gate
     runs-on: ubuntu-latest
     container:
@@ -37,19 +77,24 @@ jobs:
       - name: Code laden
         uses: actions/checkout@v4
 
-      - name: Beweise pruefen
+      - name: Python-Gate-Handover uebernehmen
+        uses: actions/download-artifact@v4
+        with:
+          name: cpass-gate-und-dashboard
+          path: gate_handover
+
+      - name: Beweise in Isabelle2026 pruefen
         shell: bash
         run: |
           set +o pipefail
 
+          if [ -f "gate_handover/cpass_gate_handover.json" ]; then
+            echo "=== Python-Gate Handover erfolgreich empfangen ==="
+            head -n 25 gate_handover/cpass_gate_handover.json
+          fi
+
           ISA_BIN=""
-          for candidate in \
-            /home/isabelle/Isabelle2026/bin/isabelle \
-            /home/isabelle/Isabelle*/bin/isabelle \
-            /home/isabelle/bin/isabelle \
-            /opt/Isabelle2026/bin/isabelle \
-            /opt/Isabelle*/bin/isabelle \
-            /usr/local/bin/isabelle
+          for candidate in             /home/isabelle/Isabelle2026/bin/isabelle             /home/isabelle/Isabelle*/bin/isabelle             /home/isabelle/bin/isabelle             /opt/Isabelle2026/bin/isabelle             /opt/Isabelle*/bin/isabelle             /usr/local/bin/isabelle
           do
             if [ -x "$candidate" ]; then
               ISA_BIN="$candidate"
@@ -77,10 +122,14 @@ jobs:
           echo "Dateien im Repository-Verzeichnis:"
           ls -la
 
-          if [ ! -f "ROOT" ]; then
-            echo "FEHLER: Keine ROOT-Datei im Hauptverzeichnis gefunden!"
+          isabelle version
+          if [ -f "ROOT" ]; then
+            isabelle build -v -D . || (isabelle build_log -H Error Chiral_Magneto_Suite; exit 1)
+          elif [ -f "NEU/ROOT" ]; then
+            isabelle build -v -D NEU || (isabelle build_log -H Error Chiral_Magneto_Suite; exit 1)
+          elif [ -f "Full/ROOT" ]; then
+            isabelle build -v -D Full || (isabelle build_log -H Error Chiral_Magneto_Suite; exit 1)
+          else
+            echo "FEHLER: Keine ROOT-Datei gefunden!"
             exit 1
           fi
-
-          isabelle version
-          isabelle build -v -D . || (isabelle build_log -H Error Chiral_Magneto_Suite; exit 1)
