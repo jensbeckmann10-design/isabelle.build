@@ -8,15 +8,22 @@ Erweiterung: NM-CI-Substrat Bilayer (d_film / d_ci), 5d-Iridium Spin-Memory-Loss
 =============================================================================
 """
 
+import cmath
 import math
 import numpy as np
 
-# Fundamentale Naturkonstanten (kompatibel mit Spintronic.py)
-HBAR_SI = 1.054571817e-34       # Reduziertes Plancksches Wirkungsquantum [Js]
-E_CHARGE = 1.602176634e-19      # Elementarladung [C]
-M_ELEC = 9.1093837015e-31       # Elektronenmasse [kg]
-KB_BOLTZMANN = 1.380649e-23     # Boltzmann-Konstante [J/K]
-MU_0 = 4.0 * math.pi * 1e-7     # Magnetische Feldkonstante [H/m]
+# Fundamentale Naturkonstanten (kompatibel mit Spintronic.py & Abschnitt 5F)
+HBAR_SI = 1.054571817e-34                      # Reduziertes Plancksches Wirkungsquantum [Js]
+H_PLANCK = 2.0 * math.pi * HBAR_SI             # Plancksches Wirkungsquantum h [Js]
+E_CHARGE = 1.602176634e-19                     # Elementarladung [C]
+M_ELEC = 9.1093837015e-31                      # Elektronenmasse [kg]
+KB_BOLTZMANN = 1.380649e-23                    # Boltzmann-Konstante [J/K]
+EPSILON_0 = 8.8541878128e-12                   # Elektrische Feldkonstante [F/m]
+MU_0 = 4.0 * math.pi * 1e-7                    # Magnetische Feldkonstante [H/m]
+C_LIGHT = 1.0 / math.sqrt(EPSILON_0 * MU_0)    # Vakuum-Lichtgeschwindigkeit [m/s]
+Z_VAKUUM = math.sqrt(MU_0 / EPSILON_0)         # Vakuum-Wellenwiderstand Z_0 (~376.73 Ohm)
+G_0_QUANTUM = (2.0 * (E_CHARGE ** 2)) / H_PLANCK  # Landauer-Quantenleitwert G_0 = 2*e^2/h [S]
+ALPHA_QED = (E_CHARGE ** 2) / (2.0 * EPSILON_0 * H_PLANCK * C_LIGHT)  # Feinstrukturkonstante (~1/137.036)
 KB_MEV_K = (KB_BOLTZMANN / E_CHARGE) * 1000.0  # k_B in [meV/K] (~0.086173 meV/K)
 
 
@@ -196,6 +203,90 @@ def berechne_smr_cpass_mod(theta_sh_eff, eta_spin, zeta_sml, u_cpass_volt, temp_
         0.5 * float(theta_sh_eff) * float(eta_spin) * float(zeta_sml) * math.tanh(arg)
     )
 
+def berechne_wkb_ci_isolation(d_ci_m, d_film_m=None, d1_sub=0.1, phi_b_ev=1.2, m_eff_rel=0.40):
+    """
+    Elektrische WKB-Substratisolation über die chirale Isolator-Barriere d_ci
+    exakt nach Abschnitt 5F (wkb_tunnel_prob & wkb_bilayer_isolation in Spintronic_Sammeltheorie.thy):
+        kappa = sqrt(2 * m* * Phi_B) / hbar
+        P_WKB(d_ci) = exp(-2 * kappa * d_ci)
+        eta_iso(d_ci) = 1 - P_WKB(d_ci)
+    Im monolithischen Modus (d_film_m=None oder <= 0) existiert keine separate
+    Substrat-Kurzschlussschicht -> (1.0, 0.0).
+    """
+    if d_film_m is None or float(d_film_m) <= 0.0:
+        return 1.0, 0.0
+
+    m_eff = max(0.05, float(m_eff_rel)) * M_ELEC
+    phi_b_j = max(0.05, float(phi_b_ev)) * E_CHARGE
+    kappa = math.sqrt(2.0 * m_eff * phi_b_j) / HBAR_SI
+
+    d_ci_val = float(d_ci_m) if d_ci_m is not None else 0.0
+    if d_ci_val <= 0.0:
+        # Direkter metallischer Kontakt ohne Oxidbarriere -> Volumen-Nebenschluss d_film / (d_sub + d_film)
+        d_f = float(d_film_m)
+        eta_shunt = d_f / max(1e-9, float(d1_sub) + d_f)
+        return float(eta_shunt), 1.0
+
+    exponent = 2.0 * kappa * d_ci_val
+    p_wkb = 0.0 if exponent >= 700.0 else math.exp(-exponent)
+    eta_iso = max(0.0, 1.0 - p_wkb)
+    return float(eta_iso), float(p_wkb)
+
+
+def berechne_fuchs_sondheimer_tinkham_schirmung(d_film_m, sigma_bulk, l_mfp_m=22.0e-9):
+    """
+    Parameterfreie Dünnschicht-Impedanzschirmung über Fuchs-Sondheimer-Grenzflächenstreuung
+    und den Landauer-Quantenleitwert G_0 = 2*e^2/h exakt nach Abschnitt 5F
+    (fuchs_sondheimer_G_sq & tinkham_G0_trans in Spintronic_Sammeltheorie.thy):
+        G_sq(d_film) = (sigma_0 * d_film) * (d_film / ((3/8)*l_mfp + d_film))
+        T_tinkham    = 1 / (1 + 2 * alpha_QED * (G_sq / G_0))^2
+    """
+    if d_film_m is None or float(d_film_m) <= 0.0:
+        return {
+            "G_sq": 0.0,
+            "G_over_G0": 0.0,
+            "T_tinkham": 1.0,
+            "se_tinkham_db": 0.0,
+        }
+
+    d_f = float(d_film_m)
+    sig0 = max(1.0, float(sigma_bulk))
+    l_mfp = max(1.0e-10, float(l_mfp_m))
+    kap_fs = d_f / ((3.0 / 8.0) * l_mfp + d_f)
+    g_sq = (sig0 * d_f) * kap_fs
+    g_over_g0 = g_sq / G_0_QUANTUM
+    t_tinkham = 1.0 / ((1.0 + 2.0 * ALPHA_QED * g_over_g0) ** 2)
+    se_db = -10.0 * math.log10(max(1e-30, t_tinkham))
+    return {
+        "G_sq": float(g_sq),
+        "G_over_G0": float(g_over_g0),
+        "T_tinkham": float(t_tinkham),
+        "se_tinkham_db": float(se_db),
+    }
+
+
+def berechne_schelkunoff_mehrfachreflexion_db(d1_eff, delta_skin, sigma_dyn, z_wave=None):
+    """
+    Exakter evaneszenter Schelkunoff-Mehrfachreflexionsfaktor B_dB(chi) für dünne
+    leitfähige Schilde (chi = d1 / delta_skin < 1, physikalischer Ersatz für die
+    Sigmoid-Heuristik in Planck.py):
+        M_B  = |1 - ((Z_w - Z_m) / (Z_w + Z_m))^2 * exp(-2*(1 + i)*chi)|
+        B_dB = 20 * log10(M_B)   (< 0 dB für dünne Folien chi < 1, -> 0 dB für chi >> 1).
+    """
+    if (not math.isfinite(delta_skin)) or delta_skin <= 0.0 or d1_eff <= 0.0:
+        return 0.0, 1.0
+    chi = float(d1_eff) / float(delta_skin)
+    if chi >= 15.0:
+        return 0.0, 1.0
+
+    z_w = float(Z_VAKUUM if z_wave is None else max(1e-6, float(z_wave)))
+    z_m = complex(1.0, 1.0) / max(1e-12, float(sigma_dyn) * float(delta_skin))
+    gamma_refl = (z_w - z_m) / (z_w + z_m)
+    prop_2d = cmath.exp(complex(-2.0 * chi, -2.0 * chi))
+    m_mult = max(1e-6, abs(1.0 - (gamma_refl ** 2) * prop_2d))
+    b_db = 20.0 * math.log10(m_mult)
+    return float(b_db), float(m_mult)
+
 
 def berechne_kapitza_grenzflaechen_temperaturen(
     temp_front_k, temp_back_k, d1_eff, lambda_sd_eff, material_prop,
@@ -300,15 +391,42 @@ class CPASS_NEGF_Solver:
         self._material_prop = material_prop
         self._aspect_ratio = aspect_ratio
 
-        e_min = -4.0 * self.cutoff_mev
-        e_max = 8.0 * self.cutoff_mev
-        self.n_pts = int(n_grid)
-        self.energy_grid = np.linspace(e_min, e_max, self.n_pts)
-        self.dE = float(self.energy_grid[1] - self.energy_grid[0])
+        self._base_n_grid = max(51, int(n_grid))
+        self._base_e_min = -4.0 * self.cutoff_mev
+        self._base_e_max = 8.0 * self.cutoff_mev
+        self._base_dE = (self._base_e_max - self._base_e_min) / float(self._base_n_grid - 1)
+        self._baue_energiegitter(self._base_e_max, self._base_n_grid)
+        self._sichere_energiegitter_abdeckung(T_L=float(temp_celsius) + 273.15, mu_L=15.0)
 
+    def _baue_energiegitter(self, e_max_ziel, n_pts_ziel):
+        self.n_pts = int(n_pts_ziel)
+        self.energy_grid = np.linspace(self._base_e_min, float(e_max_ziel), self.n_pts)
+        self.dE = float(self.energy_grid[1] - self.energy_grid[0])
         self.max_k_shift = min(self.n_pts - 1, int(round(7.0 * self.cutoff_mev / self.dE)))
         self.k_indices = np.arange(1, self.max_k_shift + 1, dtype=int)
         self.omega_grid = self.k_indices * self.dE
+
+    def _sichere_energiegitter_abdeckung(self, T_L, mu_L):
+        """
+        Hochtemperatur-Energiegitter-Guard (Baustein 2B, Abschnitt 2.3):
+        Solange mu_L + 4*k_B*T_L + hbar*omega_0 <= 8*hbar*omega_0 (bei Kobalt bis T_L ~ 750 K),
+        bleibt das Standardgitter [-4*hw0, 8*hw0] unverändert. Oberhalb von ~750 K wachsen
+        e_max und n_pts proportional bei konstantem dE (~0.03*hw0) bis max. 4*t_hop mit.
+        """
+        e_upper_active = float(mu_L) + 4.0 * (KB_MEV_K * max(0.0, float(T_L))) + self.cutoff_mev
+        if e_upper_active <= self._base_e_max:
+            if self.n_pts != self._base_n_grid:
+                self._baue_energiegitter(self._base_e_max, self._base_n_grid)
+            return False
+
+        ziel_max = min(4.0 * self.t_mev, e_upper_active + self.cutoff_mev)
+        if ziel_max <= float(self.energy_grid[-1]) + 1e-9:
+            return True
+
+        n_neu = max(self._base_n_grid, int(round((ziel_max - self._base_e_min) / self._base_dE)) + 1)
+        e_max_exakt = self._base_e_min + float(n_neu - 1) * self._base_dE
+        self._baue_energiegitter(e_max_exakt, n_neu)
+        return True
 
     def _berechne_linke_zuleitung(self):
         """
@@ -376,7 +494,11 @@ class CPASS_NEGF_Solver:
                 "energy_grid": self.energy_grid, "converged": True, "iterations": 0,
                 "scba_clip_res": 0.0, "conservation_res": 0.0, "fixed_point_diff": 0.0,
                 "spin_phase_rad": 0.0, "spin_scatter_phase_rad": 0.0,
+                "grid_n_pts": self.n_pts, "grid_e_max_mev": float(self.energy_grid[-1]),
+                "grid_expanded": False,
             }
+
+        grid_expanded = self._sichere_energiegitter_abdeckung(T_L=T_L, mu_L=mu_L)
 
         # 1. Linke elektronische Zuleitung (NM)
         Sigma_L_r, Gamma_L = self._berechne_linke_zuleitung()
@@ -501,6 +623,9 @@ class CPASS_NEGF_Solver:
             "fixed_point_diff": float(diff),
             "spin_phase_rad": spin_phase_rad,
             "spin_scatter_phase_rad": spin_scatter_phase_rad,
+            "grid_n_pts": self.n_pts,
+            "grid_e_max_mev": float(self.energy_grid[-1]),
+            "grid_expanded": bool(grid_expanded),
         }
 
     def berechne_dioden_kennlinie(self, T_0, delta_T_array, mu_L=1.0, ed_shift=0.0):
@@ -573,6 +698,8 @@ def evaluiere_cpass_negf_aus_reglern(
         d_film=d_film_m, cluster_coverage=(cov_eff if ist_staub else 0.0)
     )
     zeta_sml = berechne_iridium_spin_memory_loss(cov_eff if ist_staub else 0.0)
+    eta_iso_wkb, p_wkb = berechne_wkb_ci_isolation(d_ci_m, d_film_m=d_film_m, d1_sub=d1_val)
+    tinkham_info = berechne_fuchs_sondheimer_tinkham_schirmung(d_film_m, sigma_quasiparticles)
     k_est = (
         float(k_sub_solid)
         if k_sub_solid is not None
@@ -616,7 +743,7 @@ def evaluiere_cpass_negf_aus_reglern(
     j_spin_eq = (J_L_si / HBAR_SI) * E_CHARGE
     e_cpass_raw = (theta_sh_eff / max(1e3, sigma_quasiparticles)) * j_spin_eq
     london_screening = max(0.01, 1.0 - psi_sq_condensate)
-    E_cpass = e_cpass_raw * eta_spin * zeta_sml * london_screening
+    E_cpass = e_cpass_raw * eta_spin * zeta_sml * eta_iso_wkb * london_screening
 
     beta_clamped = min(0.95, abs(float(beta_phi_rand)))
     umfang_eff = (math.pi * diam_val) / math.sqrt(1.0 - beta_clamped ** 2)
@@ -630,6 +757,9 @@ def evaluiere_cpass_negf_aus_reglern(
         "cpass_mod": float(cpass_mod),
         "eta_spin": eta_spin,
         "zeta_sml": zeta_sml,
+        "eta_iso_wkb": eta_iso_wkb,
+        "p_wkb": p_wkb,
+        "se_tinkham_db": tinkham_info["se_tinkham_db"],
         "lambda_sd_nm": lambda_sd_eff * 1e9,
         "ell_k_nm": ell_k * 1e9,
         "I_s_mev": res["I_s_mev"],
