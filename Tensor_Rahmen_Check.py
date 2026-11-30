@@ -150,13 +150,13 @@ def _lese_thy_rationals(dateiname):
 def fuehre_gate_pruefung_aus():
     sm_mod, sm_pfad = _lade_aktuelles_modul(
         "Spinmodul",
-        ("Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul.py", "Spinmodul_3.py"),
-        ("def berechne_iridium_spin_memory_loss", "def berechne_smr_cpass_mod"),
+        ("Spinmodul-v4.py", "Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul.py", "Spinmodul_3.py"),
+        ("def berechne_wkb_ci_isolation", "def berechne_iridium_spin_memory_loss"),
     )
     sp_mod, sp_pfad = _lade_aktuelles_modul(
         "Spintronic",
-        ("Spintronic-v3.py", "Spintronic-v2.py", "Spintronic.py", "Spintronic_2.py"),
-        ("u_cpass_sig", "zeta_sml_sig"),
+        ("Spintronic-v4.py", "Spintronic-v3.py", "Spintronic-v2.py", "Spintronic.py", "Spintronic_2.py"),
+        ("wkb_iso_sig", "u_cpass_sig", "zeta_sml_sig"),
     )
     heyd_fn = getattr(sp_mod, "kalibriere_heydemann_ellipse", _kalibriere_heydemann_fallback)
 
@@ -373,6 +373,48 @@ def fuehre_gate_pruefung_aus():
         primal_42_ok and farkas_ok and korollar_ok and thy_sync_ok,
         f"thys={gepruefte_thys if gepruefte_thys else ['intern']}",
     )
+    # Check 10: Abschnitt 5F — Strikte WKB- & Tinkham-G0-Monotonie (planck_wkb_tinkham_bilayer_monotonicity)
+    eta_iso_05, p_wkb_05 = sm_mod.berechne_wkb_ci_isolation(0.5e-9, d_film_m=10.0e-9, d1_sub=0.1)
+    eta_iso_20, p_wkb_20 = sm_mod.berechne_wkb_ci_isolation(2.0e-9, d_film_m=10.0e-9, d1_sub=0.1)
+    eta_iso_500, p_wkb_500 = sm_mod.berechne_wkb_ci_isolation(500.0e-9, d_film_m=10.0e-9, d1_sub=0.1)
+    tink_2nm = sm_mod.berechne_fuchs_sondheimer_tinkham_schirmung(2.0e-9, 1.6e7)
+    tink_10nm = sm_mod.berechne_fuchs_sondheimer_tinkham_schirmung(10.0e-9, 1.6e7)
+    b_thin, _ = sm_mod.berechne_schelkunoff_mehrfachreflexion_db(5e-4, 6.6e-3, 5.8e7)
+    b_thick, _ = sm_mod.berechne_schelkunoff_mehrfachreflexion_db(0.1, 1e-4, 1.6e7)
+    sec5f_ok = (
+        (0.0 < p_wkb_20 < p_wkb_05 < 1.0)
+        and (0.0 < eta_iso_05 < eta_iso_20 < 1.0)
+        and (eta_iso_500 == 1.0 and p_wkb_500 == 0.0)
+        and (0.0 < tink_2nm["G_sq"] < tink_10nm["G_sq"])
+        and (0.0 < tink_10nm["T_tinkham"] < tink_2nm["T_tinkham"] < 1.0)
+        and (b_thin < -5.0 and b_thick == 0.0)
+    )
+    registriere(
+        "10. Abschnitt 5F: WKB-Isolation(hbar), Tinkham-G0(h) & Schelkunoff-Monotonie",
+        sec5f_ok,
+        f"P_WKB(0.5->2nm)={p_wkb_05:.2e}->{p_wkb_20:.2e}, SE_10nm={tink_10nm['se_tinkham_db']:.1f}dB",
+    )
+
+    # Check 11: Baustein 2B (2.3) — Hochtemperatur-Energiegitter-Guard fuer T_L > 750 K bei konstantem dE
+    solver_ht = sm_mod.CPASS_NEGF_Solver(kobalt_props, alpha_kopplung=5.0, aspect_ratio=10e-9 / 0.3, n_grid=201)
+    dE_std = solver_ht.dE
+    out_std = solver_ht.loese_selbstkonsistentes_system(323.15, 443.15, mu_L=15.0, ed_shift=-135.0)
+    out_ht = solver_ht.loese_selbstkonsistentes_system(950.0, 1100.0, mu_L=15.0, ed_shift=-135.0)
+    dE_ht = solver_ht.dE
+    ht_guard_ok = (
+        (not out_std["grid_expanded"])
+        and (out_std["grid_n_pts"] == 201)
+        and out_ht["grid_expanded"]
+        and (out_ht["grid_n_pts"] > 201)
+        and (abs(dE_ht - dE_std) < 1e-12)
+        and (out_ht["scba_clip_res"] == 0.0)
+    )
+    registriere(
+        "11. Hochtemperatur-Energiegitter-Guard (T_L = 950 K > 750 K, dE = const)",
+        ht_guard_ok,
+        f"n_pts: 201->{out_ht['grid_n_pts']}, E_max={out_ht['grid_e_max_mev']:.1f} meV, |ddE|={abs(dE_ht-dE_std):.1e}",
+    )
+
 
     handover = {
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -423,3 +465,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
