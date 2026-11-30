@@ -17,3 +17,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     algebra_am_gm_01
     Werte_Uebergabe_Kobalt_50C
     Vertex_Heydemann_Slot_Kobalt_50C
+    Werte_Uebergabe_Kryo_80K
+    Vertex_Heydemann_Slot_Kryo_80K
+    Werte_Uebergabe_Dunkelfenster
+    Vertex_Heydemann_Slot_Dunkelfenster
