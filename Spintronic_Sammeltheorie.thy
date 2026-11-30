@@ -1271,4 +1271,218 @@ corollary cpass_encoder_lp_cert_auswertung:
             c0_enc_def c1_enc_def c2_enc_def c3_enc_def c4_enc_def eps_enc_def
   by (simp_all add: power2_eq_square)
 
+(* =========================================================================
+   5F. QUANTEN-BARRIEREN-MONOTONIE (PLANCK / WKB-ISOLATION & TINKHAM-G0)
+   Zertifiziert fuer den Bilayer-Stack (d_ci, d_film) ohne freie Konstanten:
+   1. WKB-Tunnelbarriere d_ci: Leckrate P_WKB faellt strikt, elektrische
+      Substrat-Isolation eta_iso = 1 - P_WKB waechst strikt in (0, 1).
+   2. Fuchs-Sondheimer & Tinkham-Quantenleitwert (G_0 = 2*e^2/h) ueber d_film:
+      Flaechenleitwert G_sq waechst strikt, Leck-Transmission T_tinkham faellt
+      strikt in (0, 1) unter Wiederverwendung von kapitza_divider_strict_mono.
+   ========================================================================= *)
+
+definition wkb_tunnel_prob :: "real \<Rightarrow> real \<Rightarrow> real" where
+  "wkb_tunnel_prob kappa d_ci = exp (- ((2 * kappa) * d_ci))"
+
+definition wkb_bilayer_isolation :: "real \<Rightarrow> real \<Rightarrow> real" where
+  "wkb_bilayer_isolation kappa d_ci = 1 - wkb_tunnel_prob kappa d_ci"
+
+definition fuchs_sondheimer_G_sq :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
+  "fuchs_sondheimer_G_sq sigma0 l_mfp d_film =
+     (sigma0 * d_film) * kapitza_divider ((3 / 8) * l_mfp) d_film"
+
+definition tinkham_G0_trans :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
+  "tinkham_G0_trans alpha_qed G_0 G_sq =
+     1 / ((1 + (2 * alpha_qed) * (G_sq / G_0)) ^ 2)"
+
+lemma inv_pos_strict_antimono:
+  fixes x y :: real
+  assumes hx: "0 < x"
+    and hxy: "x < y"
+  shows "1 / y < 1 / x"
+proof -
+  have hy: "0 < y"
+    using hx hxy by linarith
+  show ?thesis
+    using hx hy hxy by (simp add: field_simps)
+qed
+
+lemma exp_neg_strict_antimono_and_bounds:
+  fixes x y :: real
+  assumes hx: "0 < x"
+    and hxy: "x < y"
+  shows "0 < exp (- y)"
+    and "exp (- y) < exp (- x)"
+    and "exp (- x) < 1"
+proof -
+  show "0 < exp (- y)" by simp
+  show "exp (- y) < exp (- x)" using hxy by simp
+  show "exp (- x) < 1" using hx by simp
+qed
+
+lemma inv_sq_strict_antimono_and_bounds:
+  fixes u1 u2 :: real
+  assumes hu1: "1 < u1"
+    and hu_lt: "u1 < u2"
+  shows "0 < 1 / (u2 ^ 2)"
+    and "1 / (u2 ^ 2) < 1 / (u1 ^ 2)"
+    and "1 / (u1 ^ 2) < 1"
+proof -
+  have hu1_pos: "0 < u1" using hu1 by linarith
+  have hu2_pos: "0 < u2" using hu1_pos hu_lt by linarith
+
+  have s1: "u1 * 1 < u1 * u1"
+    by (rule mult_strict_left_mono[OF hu1 hu1_pos])
+  have s1_sq: "u1 < u1 ^ 2"
+    using s1 unfolding mult_1_right power2_eq_square[symmetric] .
+  have hD1_gt1: "1 < u1 ^ 2"
+    by (rule less_trans[OF hu1 s1_sq])
+  have hD1_pos: "0 < u1 ^ 2"
+    using hD1_gt1 by linarith
+
+  have m1_raw: "u1 * u1 < u1 * u2"
+    by (rule mult_strict_left_mono[OF hu_lt hu1_pos])
+  have m2_raw: "u2 * u1 < u2 * u2"
+    by (rule mult_strict_left_mono[OF hu_lt hu2_pos])
+  have m2: "u1 * u2 < u2 * u2"
+    using m2_raw unfolding mult.commute[of u2 u1] .
+  have hD_lt: "u1 ^ 2 < u2 ^ 2"
+    using less_trans[OF m1_raw m2] unfolding power2_eq_square[symmetric] .
+  have hD2_pos: "0 < u2 ^ 2"
+    using hD1_pos hD_lt by linarith
+
+  have one_pos: "(0 :: real) < 1" by simp
+  show "0 < 1 / (u2 ^ 2)"
+    by (rule divide_pos_pos[OF one_pos hD2_pos])
+  show "1 / (u2 ^ 2) < 1 / (u1 ^ 2)"
+    by (rule inv_pos_strict_antimono[OF hD1_pos hD_lt])
+  have inv1_lt: "1 / (u1 ^ 2) < 1 / 1"
+    by (rule inv_pos_strict_antimono[OF one_pos hD1_gt1])
+  show "1 / (u1 ^ 2) < 1"
+    using inv1_lt by simp
+qed
+
+theorem planck_wkb_tinkham_bilayer_monotonicity [spintronic_isomorphisms]:
+  fixes kappa d_ci1 d_ci2 :: real
+    and sigma0 l_mfp d_f1 d_f2 alpha_qed G_0 :: real
+  assumes hkappa: "0 < kappa"
+    and hd_ci1: "0 < d_ci1"
+    and hd_ci_lt: "d_ci1 < d_ci2"
+    and hsig0: "0 < sigma0"
+    and hlmfp: "0 < l_mfp"
+    and hdf1: "0 < d_f1"
+    and hdf_lt: "d_f1 < d_f2"
+    and halpha: "0 < alpha_qed"
+    and hG0: "0 < G_0"
+  defines "G_sq_1 \<equiv> fuchs_sondheimer_G_sq sigma0 l_mfp d_f1"
+    and "G_sq_2 \<equiv> fuchs_sondheimer_G_sq sigma0 l_mfp d_f2"
+  shows "wkb_tunnel_prob kappa d_ci1 + wkb_bilayer_isolation kappa d_ci1 = 1"
+    and "0 < wkb_tunnel_prob kappa d_ci2"
+    and "wkb_tunnel_prob kappa d_ci2 < wkb_tunnel_prob kappa d_ci1"
+    and "wkb_tunnel_prob kappa d_ci1 < 1"
+    and "0 < wkb_bilayer_isolation kappa d_ci1"
+    and "wkb_bilayer_isolation kappa d_ci1 < wkb_bilayer_isolation kappa d_ci2"
+    and "wkb_bilayer_isolation kappa d_ci2 < 1"
+    and "0 < G_sq_1"
+    and "G_sq_1 < G_sq_2"
+    and "0 < tinkham_G0_trans alpha_qed G_0 G_sq_2"
+    and "tinkham_G0_trans alpha_qed G_0 G_sq_2 < tinkham_G0_trans alpha_qed G_0 G_sq_1"
+    and "tinkham_G0_trans alpha_qed G_0 G_sq_1 < 1"
+proof -
+  show "wkb_tunnel_prob kappa d_ci1 + wkb_bilayer_isolation kappa d_ci1 = 1"
+    unfolding wkb_bilayer_isolation_def by simp
+
+  have h2_pos: "(0 :: real) < 2" by simp
+  have h2k_pos: "0 < 2 * kappa"
+    by (rule mult_pos_pos[OF h2_pos hkappa])
+  have h_arg1_pos: "0 < (2 * kappa) * d_ci1"
+    by (rule mult_pos_pos[OF h2k_pos hd_ci1])
+  have h_arg_lt: "(2 * kappa) * d_ci1 < (2 * kappa) * d_ci2"
+    by (rule mult_strict_left_mono[OF hd_ci_lt h2k_pos])
+
+  show hp2_pos: "0 < wkb_tunnel_prob kappa d_ci2"
+    unfolding wkb_tunnel_prob_def
+    by (rule exp_neg_strict_antimono_and_bounds(1)[OF h_arg1_pos h_arg_lt])
+  show hp_mono: "wkb_tunnel_prob kappa d_ci2 < wkb_tunnel_prob kappa d_ci1"
+    unfolding wkb_tunnel_prob_def
+    by (rule exp_neg_strict_antimono_and_bounds(2)[OF h_arg1_pos h_arg_lt])
+  show hp1_lt1: "wkb_tunnel_prob kappa d_ci1 < 1"
+    unfolding wkb_tunnel_prob_def
+    by (rule exp_neg_strict_antimono_and_bounds(3)[OF h_arg1_pos h_arg_lt])
+
+  show "0 < wkb_bilayer_isolation kappa d_ci1"
+    unfolding wkb_bilayer_isolation_def using hp1_lt1 by linarith
+  show "wkb_bilayer_isolation kappa d_ci1 < wkb_bilayer_isolation kappa d_ci2"
+    unfolding wkb_bilayer_isolation_def using hp_mono by linarith
+  show "wkb_bilayer_isolation kappa d_ci2 < 1"
+    unfolding wkb_bilayer_isolation_def using hp2_pos by linarith
+
+  have h38_pos: "(0 :: real) < 3 / 8" by simp
+  have ha_mfp: "0 < (3 / 8) * l_mfp"
+    by (rule mult_pos_pos[OF h38_pos hlmfp])
+  have hden1_pos: "0 < (3 / 8) * l_mfp + d_f1"
+    using ha_mfp hdf1 by linarith
+  have hkap1_pos: "0 < kapitza_divider ((3 / 8) * l_mfp) d_f1"
+    unfolding kapitza_divider_def by (rule divide_pos_pos[OF hdf1 hden1_pos])
+  have hkap_lt: "kapitza_divider ((3 / 8) * l_mfp) d_f1 < kapitza_divider ((3 / 8) * l_mfp) d_f2"
+    by (rule kapitza_divider_strict_mono[OF ha_mfp hdf1 hdf_lt])
+
+  have hsd1_pos: "0 < sigma0 * d_f1"
+    by (rule mult_pos_pos[OF hsig0 hdf1])
+  have hsd_lt: "sigma0 * d_f1 < sigma0 * d_f2"
+    by (rule mult_strict_left_mono[OF hdf_lt hsig0])
+  have hsd2_pos: "0 < sigma0 * d_f2"
+    using hsd1_pos hsd_lt by linarith
+
+  show hG1_pos: "0 < G_sq_1"
+    unfolding G_sq_1_def fuchs_sondheimer_G_sq_def
+    by (rule mult_pos_pos[OF hsd1_pos hkap1_pos])
+
+  let ?k1 = "kapitza_divider ((3 / 8) * l_mfp) d_f1"
+  let ?k2 = "kapitza_divider ((3 / 8) * l_mfp) d_f2"
+  have g_step1_raw: "?k1 * (sigma0 * d_f1) < ?k1 * (sigma0 * d_f2)"
+    by (rule mult_strict_left_mono[OF hsd_lt hkap1_pos])
+  have g_step1: "(sigma0 * d_f1) * ?k1 < (sigma0 * d_f2) * ?k1"
+    using g_step1_raw
+    unfolding mult.commute[of ?k1 "sigma0 * d_f1"] mult.commute[of ?k1 "sigma0 * d_f2"] .
+  have g_step2: "(sigma0 * d_f2) * ?k1 < (sigma0 * d_f2) * ?k2"
+    by (rule mult_strict_left_mono[OF hkap_lt hsd2_pos])
+  show hG_lt: "G_sq_1 < G_sq_2"
+    unfolding G_sq_1_def G_sq_2_def fuchs_sondheimer_G_sq_def
+    by (rule less_trans[OF g_step1 g_step2])
+
+  have h2a_pos: "0 < 2 * alpha_qed"
+    by (rule mult_pos_pos[OF h2_pos halpha])
+  have hrat1_pos: "0 < G_sq_1 / G_0"
+    by (rule divide_pos_pos[OF hG1_pos hG0])
+  have hG_diff: "0 < G_sq_2 - G_sq_1"
+    using hG_lt by linarith
+  have hdiv_diff: "0 < (G_sq_2 - G_sq_1) / G_0"
+    by (rule divide_pos_pos[OF hG_diff hG0])
+  have hrat_lt: "G_sq_1 / G_0 < G_sq_2 / G_0"
+    using hdiv_diff unfolding diff_divide_distrib by linarith
+
+  have ht1_pos: "0 < (2 * alpha_qed) * (G_sq_1 / G_0)"
+    by (rule mult_pos_pos[OF h2a_pos hrat1_pos])
+  have ht_lt: "(2 * alpha_qed) * (G_sq_1 / G_0) < (2 * alpha_qed) * (G_sq_2 / G_0)"
+    by (rule mult_strict_left_mono[OF hrat_lt h2a_pos])
+
+  let ?u1 = "1 + (2 * alpha_qed) * (G_sq_1 / G_0)"
+  let ?u2 = "1 + (2 * alpha_qed) * (G_sq_2 / G_0)"
+  have hu1_gt1: "1 < ?u1"
+    using ht1_pos by linarith
+  have hu_lt: "?u1 < ?u2"
+    using ht_lt by linarith
+
+  show "0 < tinkham_G0_trans alpha_qed G_0 G_sq_2"
+    unfolding tinkham_G0_trans_def
+    by (rule inv_sq_strict_antimono_and_bounds(1)[OF hu1_gt1 hu_lt])
+  show "tinkham_G0_trans alpha_qed G_0 G_sq_2 < tinkham_G0_trans alpha_qed G_0 G_sq_1"
+    unfolding tinkham_G0_trans_def
+    by (rule inv_sq_strict_antimono_and_bounds(2)[OF hu1_gt1 hu_lt])
+  show "tinkham_G0_trans alpha_qed G_0 G_sq_1 < 1"
+    unfolding tinkham_G0_trans_def
+    by (rule inv_sq_strict_antimono_and_bounds(3)[OF hu1_gt1 hu_lt])
+qed
+
 end
