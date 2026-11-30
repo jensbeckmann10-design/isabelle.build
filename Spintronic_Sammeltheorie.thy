@@ -20,6 +20,12 @@ text \<open>
      - Bayes-PDV-Zeitbereichsanalyse (Block 5A / berechne_hht_analyse)
      - 3D-Vortex-Hologramm-Superposition + Ponderomotivkraft in Zone 1 (Kreis 3)
      - Vier-Magnonen-Streuung in lambda_sd_eff gekoppelt an K_eff / m_z_projektion
+  4. Koeffizientenfreier Culcer-Tensor-Rahmen & Quanten-Barrieren-Erweiterung (5E & 5F):
+     - Kein Einbau unkalibrierter Volumentensoren (beta_1..6, P_1..6); exakte Zwei-Kanal-Projektion
+       auf Damping-like SMR-Halbachse (-c1) und Field-like Selbstenergie-Streuphase (c2) in 5E,
+       abgesichert durch das vorgeschaltete Python-CI-Gate (Tensor_Rahmen_Check.py)
+     - Strikte Monotonie der WKB-Substratisolation ueber d_ci (mit hbar) und der Fuchs-Sondheimer-
+       bzw. Tinkham-Quantenleitwert-Schirmung (G_0 = 2*e^2/h) ueber d_film in Abschnitt 5F
 \<close>
 
 (* 1. Regel-Register (named_theorems) fuer kompakte Beweise *)
