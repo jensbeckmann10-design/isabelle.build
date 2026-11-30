@@ -77,11 +77,13 @@ jobs:
       - name: Code laden
         uses: actions/checkout@v4
 
-      - name: Python-Gate-Handover uebernehmen
-        uses: actions/download-artifact@v4
+      - name: Isabelle-Heaps cachen
+        uses: actions/cache@v4
         with:
-          name: cpass-gate-und-dashboard
-          path: gate_handover
+          path: /home/isabelle/.isabelle
+          key: isabelle2026-chiral-suite-${{ hashFiles('ROOT', 'Toolbar_API_Core.thy') }}
+          restore-keys: |
+            isabelle2026-chiral-suite-
 
       - name: Beweise in Isabelle2026 pruefen
         shell: bash
@@ -90,11 +92,19 @@ jobs:
 
           if [ -f "gate_handover/cpass_gate_handover.json" ]; then
             echo "=== Python-Gate Handover erfolgreich empfangen ==="
-            head -n 25 gate_handover/cpass_gate_handover.json
+            cat gate_handover/cpass_gate_handover.json
+            echo ""
           fi
 
           ISA_BIN=""
-          for candidate in             /home/isabelle/Isabelle2026/bin/isabelle             /home/isabelle/Isabelle*/bin/isabelle             /home/isabelle/bin/isabelle             /opt/Isabelle2026/bin/isabelle             /opt/Isabelle*/bin/isabelle             /usr/local/bin/isabelle
+          for candidate in \
+            /home/isabelle/Isabelle/bin/isabelle \
+            /home/isabelle/Isabelle2026/bin/isabelle \
+            /home/isabelle/Isabelle*/bin/isabelle \
+            /home/isabelle/bin/isabelle \
+            /opt/Isabelle2026/bin/isabelle \
+            /opt/Isabelle*/bin/isabelle \
+            /usr/local/bin/isabelle
           do
             if [ -x "$candidate" ]; then
               ISA_BIN="$candidate"
@@ -108,7 +118,6 @@ jobs:
 
           if [ -z "$ISA_BIN" ]; then
             echo "FEHLER: Isabelle-Binary im Container nicht gefunden!"
-            ls -la /home /home/isabelle /opt 2>/dev/null || true
             exit 1
           fi
 
@@ -119,17 +128,22 @@ jobs:
             export HOME="/home/isabelle"
           fi
 
-          echo "Dateien im Repository-Verzeichnis:"
-          ls -la
-
           isabelle version
-          if [ -f "ROOT" ]; then
-            isabelle build -v -b -D . || (isabelle build_log -H Error Chiral_Magneto_Suite; Toolbar_Tests; exit 1))
-          elif [ -f "NEU/ROOT" ]; then
-            isabelle build -v -b -D NEU || (isabelle build_log -H Error Chiral_Magneto_Suite; Toolbar_Tests; exit 1))
-          elif [ -f "Full/ROOT" ]; then
-            isabelle build -v -b -D Full || (isabelle build_log -H Error Chiral_Magneto_Suite; Toolbar_Tests; exit 1))
-          else
+
+          BUILD_DIR=""
+          for d in "." "NEU" "Full"; do
+            if [ -f "$d/ROOT" ]; then
+              BUILD_DIR="$d"
+              break
+            fi
+          done
+
+          if [ -z "$BUILD_DIR" ]; then
             echo "FEHLER: Keine ROOT-Datei gefunden!"
+            exit 1
+          fi
+
+          if ! isabelle build -v -b -D "$BUILD_DIR"; then
+            isabelle build_log -H Error Chiral_Magneto_Suite Toolbar_Tests || true
             exit 1
           fi
