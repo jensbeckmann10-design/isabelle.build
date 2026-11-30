@@ -3,8 +3,8 @@ theory Werte_Uebergabe_Kobalt_50C
 begin
 
 (* =========================================================================
-   SCHICHT 2: RATIONALE WERTE-UEBERGABE FUER SLOT KOBALT_50C (10 nm / 500 nm)
-   Reines ASCII / Isabelle-Symbole, geprueft durch Tensor_Rahmen_Check.py
+   SCHICHT 2: RATIONALE WERTE-UEBERGABE FUER SLOT KOBALT_50C
+   Automatisch geprueft & erzeugt durch Tensor_Rahmen_Check.py (reines ASCII)
    ========================================================================= *)
 
 definition c0_kobalt_50c :: real where
@@ -41,43 +41,43 @@ definition heyd_pt_ok :: "enc_kalib_register \<Rightarrow> real \<Rightarrow> re
                     + (reg_enc_c3 reg) * u + (reg_enc_c4 reg) * v))
       \<le> reg_enc_eps reg)"
 
-(* 1. Primal-Zulaessigkeit auf allen 21 Stuetzstellen (42 Einzelungleichungen) *)
+(* 1. Primal-Zulaessigkeit auf allen 21 Stuetzstellen *)
 lemma kobalt_50c_primal_21pts:
-  shows "heyd_pt_ok reg_kobalt_50c (61 / 100) (16 / 100)"
-    and "heyd_pt_ok reg_kobalt_50c (54 / 100) (28 / 100)"
-    and "heyd_pt_ok reg_kobalt_50c (42 / 100) (39 / 100)"
-    and "heyd_pt_ok reg_kobalt_50c (26 / 100) (46 / 100)"
-    and "heyd_pt_ok reg_kobalt_50c (8 / 100) (50 / 100)"
+  shows "heyd_pt_ok reg_kobalt_50c (61 / 100) (4 / 25)"
+    and "heyd_pt_ok reg_kobalt_50c (27 / 50) (7 / 25)"
+    and "heyd_pt_ok reg_kobalt_50c (21 / 50) (39 / 100)"
+    and "heyd_pt_ok reg_kobalt_50c (13 / 50) (23 / 50)"
+    and "heyd_pt_ok reg_kobalt_50c (2 / 25) (1 / 2)"
     and "heyd_pt_ok reg_kobalt_50c (- (11 / 100)) (49 / 100)"
-    and "heyd_pt_ok reg_kobalt_50c (- (30 / 100)) (45 / 100)"
+    and "heyd_pt_ok reg_kobalt_50c (- (3 / 10)) (9 / 20)"
     and "heyd_pt_ok reg_kobalt_50c (- (47 / 100)) (37 / 100)"
-    and "heyd_pt_ok reg_kobalt_50c (- (60 / 100)) (27 / 100)"
-    and "heyd_pt_ok reg_kobalt_50c (- (68 / 100)) (14 / 100)"
+    and "heyd_pt_ok reg_kobalt_50c (- (3 / 5)) (27 / 100)"
+    and "heyd_pt_ok reg_kobalt_50c (- (17 / 25)) (7 / 50)"
     and "heyd_pt_ok reg_kobalt_50c (- (71 / 100)) 0"
-    and "heyd_pt_ok reg_kobalt_50c (- (68 / 100)) (- (14 / 100))"
+    and "heyd_pt_ok reg_kobalt_50c (- (17 / 25)) (- (7 / 50))"
     and "heyd_pt_ok reg_kobalt_50c (- (59 / 100)) (- (27 / 100))"
-    and "heyd_pt_ok reg_kobalt_50c (- (46 / 100)) (- (38 / 100))"
-    and "heyd_pt_ok reg_kobalt_50c (- (29 / 100)) (- (45 / 100))"
-    and "heyd_pt_ok reg_kobalt_50c (- (10 / 100)) (- (49 / 100))"
-    and "heyd_pt_ok reg_kobalt_50c (9 / 100) (- (50 / 100))"
-    and "heyd_pt_ok reg_kobalt_50c (27 / 100) (- (46 / 100))"
-    and "heyd_pt_ok reg_kobalt_50c (42 / 100) (- (38 / 100))"
-    and "heyd_pt_ok reg_kobalt_50c (54 / 100) (- (28 / 100))"
-    and "heyd_pt_ok reg_kobalt_50c (61 / 100) (- (15 / 100))"
+    and "heyd_pt_ok reg_kobalt_50c (- (23 / 50)) (- (19 / 50))"
+    and "heyd_pt_ok reg_kobalt_50c (- (29 / 100)) (- (9 / 20))"
+    and "heyd_pt_ok reg_kobalt_50c (- (1 / 10)) (- (49 / 100))"
+    and "heyd_pt_ok reg_kobalt_50c (9 / 100) (- (1 / 2))"
+    and "heyd_pt_ok reg_kobalt_50c (27 / 100) (- (23 / 50))"
+    and "heyd_pt_ok reg_kobalt_50c (21 / 50) (- (19 / 50))"
+    and "heyd_pt_ok reg_kobalt_50c (27 / 50) (- (7 / 25))"
+    and "heyd_pt_ok reg_kobalt_50c (61 / 100) (- (3 / 20))"
   unfolding heyd_pt_ok_def reg_kobalt_50c_def
             c0_kobalt_50c_def c1_kobalt_50c_def c2_kobalt_50c_def
             c3_kobalt_50c_def c4_kobalt_50c_def eps_kobalt_50c_def
   by (simp_all add: power2_eq_square)
 
-(* 2. Exakte 6-Punkt-Farkas-Optimalitaet fuer das Minimax-Residuum eps_kobalt_50c *)
+(* 2. Exakte 6-Punkt-Farkas-Optimalitaet fuer eps_kobalt_50c *)
 lemma kobalt_50c_farkas_minimax_optimal:
   fixes c0 c1 c2 c3 c4 eps :: real
   assumes hf0: "0 \<le> heyd_lin_slack 1 (1521 / 10000) (819 / 5000) (21 / 50) (39 / 100) (441 / 2500) c0 c1 c2 c3 c4 eps"
-    and hf1: "0 \<le> heyd_lin_slack (- 1) (- (2401 / 10000)) (539 / 10000) (11 / 100) (- (49 / 100)) (- (121 / 10000)) c0 c1 c2 c3 c4 eps"
-    and hf2: "0 \<le> heyd_lin_slack 1 0 0 (- (71 / 100)) 0 (5041 / 10000) c0 c1 c2 c3 c4 eps"
-    and hf3: "0 \<le> heyd_lin_slack (- 1) (- (81 / 400)) (- (261 / 2000)) (29 / 100) (9 / 20) (- (841 / 10000)) c0 c1 c2 c3 c4 eps"
-    and hf4: "0 \<le> heyd_lin_slack 1 (529 / 2500) (- (621 / 5000)) (27 / 100) (- (23 / 50)) (729 / 10000) c0 c1 c2 c3 c4 eps"
-    and hf5: "0 \<le> heyd_lin_slack (- 1) (- (9 / 400)) (183 / 2000) (- (61 / 100)) (3 / 20) (- (3721 / 10000)) c0 c1 c2 c3 c4 eps"
+      and hf1: "0 \<le> heyd_lin_slack (- 1) (- (2401 / 10000)) (539 / 10000) (11 / 100) (- (49 / 100)) (- (121 / 10000)) c0 c1 c2 c3 c4 eps"
+      and hf2: "0 \<le> heyd_lin_slack 1 0 0 (- (71 / 100)) 0 (5041 / 10000) c0 c1 c2 c3 c4 eps"
+      and hf3: "0 \<le> heyd_lin_slack (- 1) (- (81 / 400)) (- (261 / 2000)) (29 / 100) (9 / 20) (- (841 / 10000)) c0 c1 c2 c3 c4 eps"
+      and hf4: "0 \<le> heyd_lin_slack 1 (529 / 2500) (- (621 / 5000)) (27 / 100) (- (23 / 50)) (729 / 10000) c0 c1 c2 c3 c4 eps"
+      and hf5: "0 \<le> heyd_lin_slack (- 1) (- (9 / 400)) (183 / 2000) (- (61 / 100)) (3 / 20) (- (3721 / 10000)) c0 c1 c2 c3 c4 eps"
   shows "eps_kobalt_50c \<le> eps"
 proof -
   have h_dual:
@@ -88,9 +88,7 @@ proof -
      + (159172569 / 704116730) * (729 / 10000)
      + (1062121299 / 5632933840) * (- (3721 / 10000)) \<le> eps"
     by (rule farkas_6pt_heydemann_weak_duality[
-          of "113760201 / 704116730" "152755425 / 1126586768"
-             "15825119 / 140823346"  "61910531 / 352058365"
-             "159172569 / 704116730" "1062121299 / 5632933840",
+          of "113760201 / 704116730" "152755425 / 1126586768" "15825119 / 140823346" "61910531 / 352058365" "159172569 / 704116730" "1062121299 / 5632933840",
           OF _ _ _ _ _ _ _ _ _ _ _ _ hf0 hf1 hf2 hf3 hf4 hf5],
         simp_all)
   have h_eq:
@@ -105,7 +103,7 @@ proof -
     using h_dual unfolding h_eq .
 qed
 
-(* 3. Kompakte Vorbedingungs-Schranken fuer Schicht 3 (ohne 27-stellige Brueche) *)
+(* 3. Kompakte Vorbedingungs-Schranken fuer Schicht 3 *)
 lemma kobalt_50c_bridge_guards:
   shows "0 < reg_enc_c0 reg_kobalt_50c"
     and "0 < heyd_disc reg_kobalt_50c"
