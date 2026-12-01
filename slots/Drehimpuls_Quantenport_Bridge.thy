@@ -19,13 +19,6 @@ definition planck_h_from_hbar :: "real \<Rightarrow> real" where
 definition landauer_G0 :: "real \<Rightarrow> real \<Rightarrow> real" where
   "landauer_G0 e_ch hbar = (2 * (e_ch ^ 2)) / planck_h_from_hbar hbar"
 
-(* Pfad 1: Explizite physikalische Quantenraten-Darstellung
-   I_V   : Spektrales Transportintegral in Volt-Aequivalent [eV / e = V]
-   N_dot : Spin-Flip-Rate pro 1D-Kanal [(C * V) / (J * s) = 1 / s]
-   n_dot : Quantenflussdichte pro Flaeche [1 / (m^2 * s)]
-   J_L   : Drehimpulsstromdichte = hbar * n_dot [(J * s) / (m^2 * s) = J / m^2 = N / m]
-   j_sp  : Aequivalente ISHE-Stromdichte = e * n_dot [C / (m^2 * s) = A / m^2] *)
-
 definition spin_flip_rate_N_dot :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
   "spin_flip_rate_N_dot I_V e_ch hbar = (e_ch * I_V) / planck_h_from_hbar hbar"
 
@@ -41,8 +34,6 @@ definition ishe_stromdichte_explizit :: "real \<Rightarrow> real \<Rightarrow> r
   "ishe_stromdichte_explizit I_V e_ch hbar A_chan =
      e_ch * (spin_quantum_flux_n_dot I_V e_ch hbar A_chan)"
 
-(* Pfad 2: Kurzform in Spinmodul.py (Zeile 735-743) & Spintronic.py (Zeile 2046-2068) *)
-
 definition i_s_kanal_drehmoment_py :: "real \<Rightarrow> real \<Rightarrow> real" where
   "i_s_kanal_drehmoment_py I_V e_ch = (I_V / (2 * pi)) * e_ch"
 
@@ -53,8 +44,6 @@ definition drehimpuls_stromdichte_py :: "real \<Rightarrow> real \<Rightarrow> r
 definition ishe_stromdichte_py :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
   "ishe_stromdichte_py I_V e_ch hbar A_chan =
      ((drehimpuls_stromdichte_py I_V e_ch A_chan) / hbar) * e_ch"
-
-(* Pfad 3: Landauer-Quantenleitwert-Form ueber G_0 = 2 * e^2 / h (Planck.py / 5F) *)
 
 definition ishe_stromdichte_landauer_G0 :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
   "ishe_stromdichte_landauer_G0 I_V e_ch hbar A_chan =
@@ -150,9 +139,7 @@ proof -
       unfolding i_s_kanal_drehmoment_py_def by (rule mult_pos_pos[OF h1 he])
     have hJ_pos: "0 < ?J"
       unfolding drehimpuls_stromdichte_py_def by (rule divide_pos_pos[OF h2 hA])
-    have hX_pos: "0 < ?X"
-      by (rule divide_pos_pos[OF hJ_pos hhbar])
-    have hX_nz: "?X \<noteq> 0" using hX_pos by linarith
+    have hJ_neq: "?J \<noteq> 0" using hJ_pos by linarith
 
     show "(?X / hbar) * e_ch \<noteq> ishe_stromdichte_explizit I_V e_ch hbar A_chan"
     proof
@@ -171,12 +158,37 @@ proof -
           by (rule nonzero_mult_div_cancel_right[OF hhbar_neq])
         finally show ?thesis .
       qed
+
       have "?X = ?X * hbar"
         using s2 unfolding lhs_c .
-      hence "hbar = 1"
-        using hX_nz by simp
-      thus False
-        using hhb_not1 by contradiction
+      also have "... = (?J * hbar) / hbar"
+        by (rule times_divide_eq_left)
+      also have "... = ?J"
+        by (rule nonzero_mult_div_cancel_right[OF hhbar_neq])
+      finally have eq_J: "?X = ?J" .
+
+      have step_jh: "(?J / hbar) * hbar = ?J * hbar"
+        unfolding eq_J ..
+      have "?J * hbar = (?J / hbar) * hbar"
+        by (rule step_jh[symmetric])
+      also have "... = (?J * hbar) / hbar"
+        by (rule times_divide_eq_left)
+      also have "... = ?J"
+        by (rule nonzero_mult_div_cancel_right[OF hhbar_neq])
+      finally have eq_Jh: "?J * hbar = ?J" .
+
+      have "hbar = (hbar * ?J) / ?J"
+        by (rule nonzero_mult_div_cancel_right[OF hJ_neq, symmetric])
+      also have "... = (?J * hbar) / ?J"
+        unfolding mult.commute[of hbar ?J] ..
+      also have "... = ?J / ?J"
+        unfolding eq_Jh ..
+      also have "... = 1"
+        by (rule divide_self[OF hJ_neq])
+      finally have h1: "hbar = 1" .
+
+      show False
+        by (rule notE[OF hhb_not1 h1])
     qed
   qed
 qed
