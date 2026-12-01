@@ -21,3 +21,4 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     Vertex_Heydemann_Slot_Kryo_80K
     Werte_Uebergabe_Dunkelfenster
     Vertex_Heydemann_Slot_Dunkelfenster
+    Drehimpuls_Quantenport_Bridge
