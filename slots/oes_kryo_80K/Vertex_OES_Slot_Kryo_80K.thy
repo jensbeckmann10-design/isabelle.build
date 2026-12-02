@@ -25,6 +25,17 @@ definition gorter_casimir_psi_sq :: "real \<Rightarrow> real \<Rightarrow> real"
 definition london_quasiparticle_fn :: "real \<Rightarrow> real \<Rightarrow> real" where
   "london_quasiparticle_fn T Tc = (T / Tc) ^ 4"
 
+lemma real_pow4_eq:
+  fixes x :: real
+  shows "x ^ 4 = (x * x) * (x * x)"
+proof -
+  have h4: "(4 :: nat) = 2 + 2" by simp
+  have "x ^ 4 = x ^ (2 + 2)" unfolding h4 ..
+  also have "... = (x ^ 2) * (x ^ 2)" by (rule power_add)
+  also have "... = (x * x) * (x * x)" by (simp add: power2_eq_square)
+  finally show ?thesis .
+qed
+
 lemma kryo_gorter_casimir_two_fluid_law:
   fixes T1 T2 Tc :: real
   assumes hT1: "0 < T1"
@@ -39,6 +50,8 @@ lemma kryo_gorter_casimir_two_fluid_law:
 proof -
   have hT2: "0 < T2" using hT1 h12 by linarith
   have hTc: "0 < Tc" using hT2 h2c by linarith
+  have hT2_nz: "T2 \<noteq> 0" using hT2 by linarith
+  have hTc_nz: "Tc \<noteq> 0" using hTc by linarith
   have hTc_nn: "0 \<le> Tc" using hTc by linarith
   have hr1_pos: "0 < T1 / Tc" by (rule divide_pos_pos[OF hT1 hTc])
   have hr2_pos: "0 < T2 / Tc" by (rule divide_pos_pos[OF hT2 hTc])
@@ -54,7 +67,8 @@ proof -
       by (rule power_strict_mono, simp_all add: hr2_lt1 hr2_nn)
     thus ?thesis by simp
   qed
-  have h_pow4_pos: "0 < (T2 / Tc) ^ 4" using hr2_pos by simp
+  have h_pow4_pos: "0 < (T2 / Tc) ^ 4"
+    using hT2_nz hTc_nz by simp
   have h_pow4_mono: "(T1 / Tc) ^ 4 \<le> (T2 / Tc) ^ 4"
     by (rule power_mono, simp_all add: hr12_le hr1_nn)
 
@@ -65,9 +79,9 @@ proof -
   show "0 < london_quasiparticle_fn T2 Tc"
     unfolding london_quasiparticle_fn_def by (rule h_pow4_pos)
   show "gorter_casimir_psi_sq T2 Tc + london_quasiparticle_fn T2 Tc = 1"
-    unfolding gorter_casimir_psi_sq_def london_quasiparticle_fn_def by simp
+    unfolding gorter_casimir_psi_sq_def london_quasiparticle_fn_def by linarith
   show "(1 / 100 :: real) \<le> max (1 / 100) (1 - gorter_casimir_psi_sq T2 Tc)"
-    by linarith
+    by simp
   show "gorter_casimir_psi_sq T2 Tc \<le> gorter_casimir_psi_sq T1 Tc"
     unfolding gorter_casimir_psi_sq_def using h_pow4_mono by linarith
 qed
@@ -76,8 +90,8 @@ lemma kryo_80k_two_fluid_rationals:
   shows "gorter_casimir_psi_sq 80 92 = 119841 / 279841"
     and "london_quasiparticle_fn 80 92 = 160000 / 279841"
     and "gorter_casimir_psi_sq 77 92 = 36486255 / 71639296"
-  unfolding gorter_casimir_psi_sq_def london_quasiparticle_fn_def
-  by (simp_all add: power_divide)
+  unfolding gorter_casimir_psi_sq_def london_quasiparticle_fn_def real_pow4_eq
+  by simp_all
 
 definition psi_sq_kryo_80k :: real where
   "psi_sq_kryo_80k = gorter_casimir_psi_sq 80 92"
@@ -256,7 +270,7 @@ proof -
 
   show "out_oes_T_back OUTPUT_CERT < 92"
     unfolding sel_T_back
-    by (simp add: oes_kryo_80k_exp.certified_meissner_back_sub_Tc)
+    by (rule oes_kryo_80k_exp.certified_meissner_back_sub_Tc, simp_all)
 
   show "out_oes_T_back OUTPUT_CERT < out_oes_T_R_eff OUTPUT_CERT"
     unfolding sel_T_back sel_T_R
