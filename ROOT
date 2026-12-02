@@ -47,7 +47,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
   options [timeout = 600, document = false]
   directories
     "oes_kobalt_50c"
-    "oes_kryo_80k"
+    "oes_kryo_80K"
     (* Weitere Subslot-Ordner unterhalb von slots/ hier ergaenzen, z. B.:
        "talbot_sheath"
        "grasp_dualpol"
