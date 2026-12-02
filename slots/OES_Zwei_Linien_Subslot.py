@@ -6,7 +6,7 @@ MODULARER OES-SUBSLOT-GENERATOR (ALLE 3 BETRIEBSPUNKTE MIT SCHREIBSCHUTZ):
 Datei: OES_Zwei_Linien_Subslot.py
 
 Arbeitet rein lesend auf Spintronic.py + Spinmodul.py (+ optional GDOES_LP_PLANCK.py)
-ueber Elternordner-Suche (..\..) und erzeugt fuer kobalt_50c | kryo_80k | dunkelfenster:
+ueber Elternordner-Suche (..\..) und erzeugt fuer kobalt_50c | kryo_80K | dunkelfenster:
   1. Paralleles 3-Panel-Diagnose-PNG
   2. Vollstaendige 1243/1247-Punkte-Zeitreihen-CSV im jeweiligen Subslot-Ordner
   3. Optional Schicht-2/3-.thy-Vorlagen (standardmaessig schreibgeschuetzt, falls vorhanden)
@@ -76,7 +76,7 @@ OES_SLOT_PROFILES = {
             "highz_active": False, "eemd_active": False,
         },
     },
-    "kryo_80k": {
+    "kryo_80K": {
         "title": "Kryo-Supraleiter-Bilayer (80 K < T_c = 92 K)",
         "default_dir": "slots/oes_kryo_80K",
         "csv_name": "OES_Zwei_Linien_Subslot_Kryo_80K.csv",
@@ -527,7 +527,7 @@ def fuehre_oes_slot_aus(sp_mod, eichung, slot_key, subslot_dir="", png_out="", s
 def main():
     parser = argparse.ArgumentParser(description="Paralleler Zwei-Linien-OES-Subslot-Generator (alle 3 Betriebspunkte)")
     parser.add_argument("--slot", default="kobalt_50c", choices=sorted(OES_SLOT_PROFILES.keys()), help="Betriebspunkt-Profil")
-    parser.add_argument("--all-slots", action="store_true", help="Alle 3 OES-Subslots (kobalt_50c, kryo_80k, dunkelfenster) erzeugen")
+    parser.add_argument("--all-slots", action="store_true", help="Alle 3 OES-Subslots (kobalt_50c, kryo_80K, dunkelfenster) erzeugen")
     parser.add_argument("--subslot-dir", default="", help="Optionaler Zielordner (ueberschreibt Slot-Standard)")
     parser.add_argument("--png-out", default="", help="Optionaler PNG-Pfad im Hauptordner")
     parser.add_argument("--show", action="store_true", help="Plot interaktiv anzeigen")
