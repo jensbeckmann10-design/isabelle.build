@@ -48,8 +48,8 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
   directories
     "oes_kobalt_50c"
     "oes_kryo_80K"
+    "oes_dunkelfenster"
     (* Weitere Subslot-Ordner unterhalb von slots/ hier ergaenzen, z. B.:
-       "oes_dunkelfenster"
        "talbot_sheath"
        "grasp_dualpol"
        "membran_moden" *)
@@ -67,12 +67,14 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     (* --- 2. Einheiten-, Millikan- & Landauer-Quantenport-Bruecke (slots/) --- *)
     Drehimpuls_Quantenport_Bridge
 
-    (* --- 3. Live-Zwei-Linien-OES Subslot (slots/oes_kobalt_50c/) --- *)
+    (* --- 3. Live-Zwei-Linien-OES Subslot Kobalt (slots/oes_kobalt_50c/) --- *)
     Werte_Uebergabe_OES_Kobalt_50C
     Vertex_OES_Slot_Kobalt_50C
 
-    (* --- 4. Live-Zwei-Linien-OES Subslot Kryo (slots/oes_kryo_80k/) --- *)
+    (* --- 4. Live-Zwei-Linien-OES Subslot Kryo (slots/oes_kryo_80K/) --- *)
     Werte_Uebergabe_OES_Kryo_80K
     Vertex_OES_Slot_Kryo_80K
 
-    (* --- 4. Neue Subslot-Paare hier immer paarweise (Schicht 2 -> 3) anhaengen --- *)
+    (* --- 5. Live-Zwei-Linien-OES Subslot Dunkelfenster (slots/oes_dunkelfenster/) --- *)
+    Werte_Uebergabe_OES_Dunkelfenster
+    Vertex_OES_Slot_Dunkelfenster
