@@ -101,33 +101,47 @@ class MillikanFallbackEichung:
 
 def _lade_projektmodule():
     basis = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
+    suchordner = []
+    for d in (
+        basis,
+        os.path.dirname(basis),
+        os.path.dirname(os.path.dirname(basis)),
+        os.getcwd(),
+    ):
+        ad = os.path.abspath(d)
+        if os.path.isdir(ad) and ad not in suchordner:
+            suchordner.append(ad)
 
     def _lade(mod_name, kandidaten, marker):
-        for datei in kandidaten:
-            pfad = os.path.join(basis, datei)
-            if os.path.isfile(pfad):
-                with open(pfad, "r", encoding="utf-8") as fh:
-                    if marker not in fh.read():
-                        continue
-                spec = importlib.util.spec_from_file_location(mod_name, pfad)
-                mod = importlib.util.module_from_spec(spec)
-                sys.modules[mod_name] = mod
-                spec.loader.exec_module(mod)
-                return mod
-        raise ImportError(f"Modul {mod_name} ({kandidaten}) nicht gefunden!")
+        for ordner in suchordner:
+            for datei in kandidaten:
+                pfad = os.path.join(ordner, datei)
+                if os.path.isfile(pfad):
+                    with open(pfad, "r", encoding="utf-8") as fh:
+                        if marker not in fh.read():
+                            continue
+                    spec = importlib.util.spec_from_file_location(mod_name, pfad)
+                    mod = importlib.util.module_from_spec(spec)
+                    sys.modules[mod_name] = mod
+                    spec.loader.exec_module(mod)
+                    return mod
+        raise ImportError(f"Modul {mod_name} ({kandidaten}) nicht gefunden in: {suchordner}")
 
     sm_mod = _lade("Spinmodul", ("Spinmodul.py", "Spinmodul-v4.py", "Spinmodul-v3.py"), "berechne_iridium_spin_memory_loss")
     sp_mod = _lade("Spintronic", ("Spintronic.py", "Spintronic-v4.py", "Spintronic-v3.py"), "fuehre_simulation_mit_option")
 
-    # Nutze GDOES_LP_PLANCK.py direkt, falls im selben Ordner abgelegt, sonst eingebaute Millikan-LP-Eichung
-    gdoes_pfad = os.path.join(basis, "GDOES_LP_PLANCK.py")
-    if os.path.isfile(gdoes_pfad):
-        spec_g = importlib.util.spec_from_file_location("GDOES_LP_PLANCK", gdoes_pfad)
-        mod_g = importlib.util.module_from_spec(spec_g)
-        sys.modules["GDOES_LP_PLANCK"] = mod_g
-        spec_g.loader.exec_module(mod_g)
-        eichung = mod_g.fuehre_millikan_detektoreichung_aus(seed=1916)
-    else:
+    eichung = None
+    for ordner in suchordner:
+        gdoes_pfad = os.path.join(ordner, "GDOES_LP_PLANCK.py")
+        if os.path.isfile(gdoes_pfad):
+            spec_g = importlib.util.spec_from_file_location("GDOES_LP_PLANCK", gdoes_pfad)
+            mod_g = importlib.util.module_from_spec(spec_g)
+            sys.modules["GDOES_LP_PLANCK"] = mod_g
+            spec_g.loader.exec_module(mod_g)
+            eichung = mod_g.fuehre_millikan_detektoreichung_aus(seed=1916)
+            break
+
+    if eichung is None:
         eichung = MillikanFallbackEichung(
             h_cal_js=6.62569878062818e-34,
             w0_ev=1.8197801268330198,
@@ -750,6 +764,8 @@ def main():
     args = parser.parse_args()
 
     _, sp_mod, eichung = _lade_projektmodule()
+    if not os.path.isabs(args.subslot_dir):
+        args.subslot_dir = os.path.join(os.path.dirname(os.path.abspath(sp_mod.__file__)), args.subslot_dir)
     basis_kobalt = {
         "d1_val": 0.1, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
         "E0_val": 50.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
