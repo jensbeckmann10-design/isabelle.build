@@ -22,8 +22,8 @@ interpretation oes_kobalt_50c_exp: chiral_magneto_cpass_experiment
     and I1_min = "I1_min_kobalt_50c" and I2_max = "I2_max_kobalt_50c"
     and T_amb = "6463 / 20" and T_center = "350" and T_melt = "35363 / 20"
     and h_sheath = "120" and k_eV_K = "11604" and k_solid = "80" and diff_fac = "1 / 2"
-    and d1 = "1 / 10" and ell_k0 = "50 / 1000000000" and lambda_sd = "38 / 1000000000"
-    and Z_ir = "22560 * 4650" and Z_sub = "8900 * 4720" and cov = "1 / 5"
+    and d1 = "1 / 10" and ell_k0 = "1 / 20000000" and lambda_sd = "19 / 500000000"
+    and Z_ir = "104904000" and Z_sub = "42008000" and cov = "1 / 5"
     and t_hop = "23023 / 25" and ed_shift = "- 135" and zeeman = "7 / 80"
     and W_base = "5" and theta = "pi / 4" and p_gas = "2"
     and re_part = "0" and re_lt = "0" and re_gt = "0"
@@ -90,29 +90,52 @@ theorem execute_task:
     and "0 < out_oes_U_cpass OUTPUT_CERT"
     and "out_oes_E_cpass OUTPUT_CERT * (pi * (3 / 10)) \<le> out_oes_U_cpass OUTPUT_CERT"
 proof -
+  have sel_eps_in: "reg_eps INPUT_VARS = eps_oes_kobalt_50c"
+    unfolding INPUT_VARS_def reg_oes_kobalt_50c_def by simp
+  have sel_eps: "out_oes_eps_star OUTPUT_CERT = oes_kobalt_50c_exp.eps_star"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_Te_min: "out_oes_Te_min OUTPUT_CERT = delta_E_ir_pair / ln (I2_max_kobalt_50c / I1_min_kobalt_50c)"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_Te_lp: "out_oes_Te_lp OUTPUT_CERT = oes_kobalt_50c_exp.Te_lp"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_T_back: "out_oes_T_back OUTPUT_CERT = oes_kobalt_50c_exp.T_back_ax"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_T_R: "out_oes_T_R_eff OUTPUT_CERT = oes_kobalt_50c_exp.T_R_eff"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_J_s: "out_oes_J_s OUTPUT_CERT = oes_kobalt_50c_exp.J_s_forward"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_E: "out_oes_E_cpass OUTPUT_CERT = kobalt_50c_bilayer_E_out"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_U: "out_oes_U_cpass OUTPUT_CERT = kobalt_50c_bilayer_U_out"
+    unfolding OUTPUT_CERT_def by simp
+
   show "out_oes_eps_star OUTPUT_CERT = reg_eps INPUT_VARS"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def reg_oes_kobalt_50c_def
-              eps_oes_kobalt_50c_def oes_kobalt_50c_exp.eps_star_def
+    unfolding sel_eps sel_eps_in eps_oes_kobalt_50c_def oes_kobalt_50c_exp.eps_star_def
     by simp
   show "I1_min_kobalt_50c \<le> I1_lp_kobalt_50c - reg_eps INPUT_VARS"
-    unfolding INPUT_VARS_def reg_oes_kobalt_50c_def
-    by (simp add: oes_kobalt_50c_boltzmann_interval_guards(3))
+    unfolding sel_eps_in
+    by (rule oes_kobalt_50c_boltzmann_interval_guards(3))
   show "I2_lp_kobalt_50c + reg_eps INPUT_VARS \<le> I2_max_kobalt_50c"
-    unfolding INPUT_VARS_def reg_oes_kobalt_50c_def
-    by (simp add: oes_kobalt_50c_boltzmann_interval_guards(6))
+    unfolding sel_eps_in
+    by (rule oes_kobalt_50c_boltzmann_interval_guards(6))
   show "out_oes_Te_min OUTPUT_CERT \<le> out_oes_Te_lp OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def by (simp add: oes_kobalt_50c_exp.certified_oes_Te_bound)
+    unfolding sel_Te_min sel_Te_lp
+    by (rule oes_kobalt_50c_exp.certified_oes_Te_bound)
   show "out_oes_T_back OUTPUT_CERT < out_oes_T_R_eff OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def by (simp add: oes_kobalt_50c_exp.certified_kapitza_gradient)
+    unfolding sel_T_back sel_T_R
+    by (rule oes_kobalt_50c_exp.certified_kapitza_gradient)
   show "out_oes_T_R_eff OUTPUT_CERT < 35363 / 20"
-    unfolding OUTPUT_CERT_def by (simp add: oes_kobalt_50c_exp.certified_lattice_melt_safety)
+    unfolding sel_T_R
+    by (rule oes_kobalt_50c_exp.certified_lattice_melt_safety)
   show "oes_kobalt_50c_exp.J_ph_forward = out_oes_J_s OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def by (simp add: oes_kobalt_50c_exp.certified_spin_phonon_conservation)
-  show hJs_pos: "0 < out_oes_J_s OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def by (simp add: oes_kobalt_50c_exp.certified_positive_cpass_current)
+    unfolding sel_J_s
+    by (rule oes_kobalt_50c_exp.certified_spin_phonon_conservation)
 
   have hJs_raw: "0 < oes_kobalt_50c_exp.J_s_forward"
-    using hJs_pos unfolding OUTPUT_CERT_def by simp
+    by (rule oes_kobalt_50c_exp.certified_positive_cpass_current)
+  show "0 < out_oes_J_s OUTPUT_CERT"
+    unfolding sel_J_s by (rule hJs_raw)
+
   have hA: "(0 :: real) < (2034 / 10000000000000) ^ 2" by simp
   have hsc: "(0 :: real) < 1519267 * 1000000" by simp
   have hc0: "(0 :: real) \<le> 1 / 5" by simp
@@ -135,11 +158,11 @@ proof -
     by (rule cpass_port_U_rim_positive(3)[OF hJs_raw hA hsc hc0 hc1 hts htl hxs hdm hb1 hb2])
 
   show "0 < out_oes_E_cpass OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def using hE_pos by simp
+    unfolding sel_E by (rule hE_pos)
   show "0 < out_oes_U_cpass OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def using hU_pos by simp
+    unfolding sel_U by (rule hU_pos)
   show "out_oes_E_cpass OUTPUT_CERT * (pi * (3 / 10)) \<le> out_oes_U_cpass OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def using hU_ge by simp
+    unfolding sel_E sel_U by (rule hU_ge)
 qed
 
 end
