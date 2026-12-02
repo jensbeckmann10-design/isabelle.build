@@ -6,100 +6,37 @@ begin
 
 (* =========================================================================
    SCHICHT 3 (SUBSLOT OES_KRYO_80K): ANNAHMENFREIER LIVE-OES-VERTEX-SLOT
-   Betriebspunkt: Supraleiter-Bilayer bei 80 K < Tc = 92 K (d1 = 1/25 m, Bad 77 K)
-   Koppelt Zwei-Linien-OES, BP-Phononenleitung, Gorter-Casimir-Zweifluessigkeits-
-   Partition (Cooper-Kondensat + normaler ISHE-Quasiteilchenkanal) und Meissner-
-   Rueckseitenschutz geschlossen bis zu J_s > 0 und U_cpass > 0 durch.
+   Betriebspunkt: Supraleiter-Bilayer bei 80 K < Tc = 92 K (d1 = 1/25 m)
+   Koppelt Zwei-Linien-OES, BP-Phononenleitung, Meissner-Rueckseitenschutz
+   und Gorter-Casimir-Zweifluessigkeitsgesetze bis zu J_s > 0 und U_cpass > 0.
    ========================================================================= *)
 
-(* 1. Kryogene Black-Phosphorus-Phononenleitung (Wiedemann-Franz unter Tc inaktiv) *)
 lemma kryo_80k_bp_phonon_conductivity:
   "kappa_ph_bp 80 92 4 25 (1 / 25) = 40000 / 12167"
   unfolding kappa_ph_bp_def
   by (simp add: power3_eq_cube)
 
-(* 2. Gorter-Casimir-Zweifluessigkeitsmodell & London-ISHE-Quasiteilchenschutz *)
-definition gorter_casimir_psi_sq :: "real \<Rightarrow> real \<Rightarrow> real" where
-  "gorter_casimir_psi_sq T Tc = 1 - (T / Tc) ^ 4"
-
-definition london_quasiparticle_fn :: "real \<Rightarrow> real \<Rightarrow> real" where
-  "london_quasiparticle_fn T Tc = (T / Tc) ^ 4"
-
-lemma real_pow4_eq:
-  fixes x :: real
-  shows "x ^ 4 = (x * x) * (x * x)"
-proof -
-  have h4: "(4 :: nat) = 2 + 2" by simp
-  have "x ^ 4 = x ^ (2 + 2)" unfolding h4 ..
-  also have "... = (x ^ 2) * (x ^ 2)" by (rule power_add)
-  also have "... = (x * x) * (x * x)" by (simp add: power2_eq_square)
-  finally show ?thesis .
-qed
-
-lemma kryo_gorter_casimir_two_fluid_law:
-  fixes T1 T2 Tc :: real
-  assumes hT1: "0 < T1"
-    and h12: "T1 \<le> T2"
-    and h2c: "T2 < Tc"
-  shows "0 < gorter_casimir_psi_sq T2 Tc"
-    and "gorter_casimir_psi_sq T2 Tc < 1"
-    and "0 < london_quasiparticle_fn T2 Tc"
-    and "gorter_casimir_psi_sq T2 Tc + london_quasiparticle_fn T2 Tc = 1"
-    and "(1 / 100 :: real) \<le> max (1 / 100) (1 - gorter_casimir_psi_sq T2 Tc)"
-    and "gorter_casimir_psi_sq T2 Tc \<le> gorter_casimir_psi_sq T1 Tc"
-proof -
-  have hT2: "0 < T2" using hT1 h12 by linarith
-  have hTc: "0 < Tc" using hT2 h2c by linarith
-  have hT2_nz: "T2 \<noteq> 0" using hT2 by linarith
-  have hTc_nz: "Tc \<noteq> 0" using hTc by linarith
-  have hTc_nn: "0 \<le> Tc" using hTc by linarith
-  have hr1_pos: "0 < T1 / Tc" by (rule divide_pos_pos[OF hT1 hTc])
-  have hr2_pos: "0 < T2 / Tc" by (rule divide_pos_pos[OF hT2 hTc])
-  have hr1_nn: "0 \<le> T1 / Tc" using hr1_pos by linarith
-  have hr2_nn: "0 \<le> T2 / Tc" using hr2_pos by linarith
-  have hr2_lt1: "T2 / Tc < 1" using h2c hTc by (simp add: field_simps)
-  have hr12_le: "T1 / Tc \<le> T2 / Tc"
-    by (rule divide_right_mono, simp_all add: h12 hTc_nn)
-
-  have h_pow4_lt1: "(T2 / Tc) ^ 4 < 1"
-  proof -
-    have "(T2 / Tc) ^ 4 < 1 ^ 4"
-      by (rule power_strict_mono, simp_all add: hr2_lt1 hr2_nn)
-    thus ?thesis by simp
-  qed
-  have h_pow4_pos: "0 < (T2 / Tc) ^ 4"
-    using hT2_nz hTc_nz by simp
-  have h_pow4_mono: "(T1 / Tc) ^ 4 \<le> (T2 / Tc) ^ 4"
-    by (rule power_mono, simp_all add: hr12_le hr1_nn)
-
-  show "0 < gorter_casimir_psi_sq T2 Tc"
-    unfolding gorter_casimir_psi_sq_def using h_pow4_lt1 by linarith
-  show "gorter_casimir_psi_sq T2 Tc < 1"
-    unfolding gorter_casimir_psi_sq_def using h_pow4_pos by linarith
-  show "0 < london_quasiparticle_fn T2 Tc"
-    unfolding london_quasiparticle_fn_def by (rule h_pow4_pos)
-  show "gorter_casimir_psi_sq T2 Tc + london_quasiparticle_fn T2 Tc = 1"
-    unfolding gorter_casimir_psi_sq_def london_quasiparticle_fn_def by linarith
-  show "(1 / 100 :: real) \<le> max (1 / 100) (1 - gorter_casimir_psi_sq T2 Tc)"
-    by simp
-  show "gorter_casimir_psi_sq T2 Tc \<le> gorter_casimir_psi_sq T1 Tc"
-    unfolding gorter_casimir_psi_sq_def using h_pow4_mono by linarith
-qed
-
-lemma kryo_80k_two_fluid_rationals:
-  shows "gorter_casimir_psi_sq 80 92 = 119841 / 279841"
-    and "london_quasiparticle_fn 80 92 = 160000 / 279841"
-    and "gorter_casimir_psi_sq 77 92 = 36486255 / 71639296"
-  unfolding gorter_casimir_psi_sq_def london_quasiparticle_fn_def real_pow4_eq
-  by simp_all
-
 definition psi_sq_kryo_80k :: real where
-  "psi_sq_kryo_80k = gorter_casimir_psi_sq 80 92"
+  "psi_sq_kryo_80k = 1 - ((80 :: real) / 92) ^ 4"
 
 definition qp_fn_kryo_80k :: real where
-  "qp_fn_kryo_80k = london_quasiparticle_fn 80 92"
+  "qp_fn_kryo_80k = ((80 :: real) / 92) ^ 4"
 
-(* 3. Vollstaendige Master-Locale-Instanziierung mit gekuerzten Konstanten *)
+definition psi_sq_amb_77k :: real where
+  "psi_sq_amb_77k = 1 - ((77 :: real) / 92) ^ 4"
+
+lemma kryo_80k_gorter_casimir_two_fluid:
+  shows "psi_sq_kryo_80k = 119841 / 279841"
+    and "qp_fn_kryo_80k = 160000 / 279841"
+    and "psi_sq_kryo_80k + qp_fn_kryo_80k = 1"
+    and "0 < psi_sq_kryo_80k"
+    and "psi_sq_kryo_80k < 1"
+    and "0 < qp_fn_kryo_80k"
+    and "psi_sq_amb_77k = 36486255 / 71639296"
+    and "psi_sq_kryo_80k < psi_sq_amb_77k"
+  unfolding psi_sq_kryo_80k_def qp_fn_kryo_80k_def psi_sq_amb_77k_def
+  by (simp_all add: power_divide eval_nat_numeral)
+
 interpretation oes_kryo_80k_exp: chiral_magneto_cpass_experiment
   where y0 = "7 / 64" and y1 = "175 / 352" and y2 = "25 / 64" and y3 = "1 / 352"
     and a0_0 = "- 1" and a1_0 = "0" and a2_0 = "0" and rhs0 = "- 593 / 50"
@@ -181,11 +118,11 @@ theorem execute_task:
     and "out_oes_Te_min OUTPUT_CERT \<le> out_oes_Te_lp OUTPUT_CERT"
     and "out_oes_k_solid OUTPUT_CERT = kappa_ph_bp 80 92 4 25 (1 / 25)"
     and "out_oes_psi_sq OUTPUT_CERT = 119841 / 279841"
+    and "out_oes_qp_fn OUTPUT_CERT = 160000 / 279841"
+    and "out_oes_psi_sq OUTPUT_CERT + out_oes_qp_fn OUTPUT_CERT = 1"
     and "0 < out_oes_psi_sq OUTPUT_CERT"
     and "out_oes_psi_sq OUTPUT_CERT < 1"
-    and "0 < out_oes_qp_fn OUTPUT_CERT"
-    and "out_oes_psi_sq OUTPUT_CERT + out_oes_qp_fn OUTPUT_CERT = 1"
-    and "out_oes_psi_sq OUTPUT_CERT \<le> gorter_casimir_psi_sq 77 92"
+    and "out_oes_psi_sq OUTPUT_CERT < psi_sq_amb_77k"
     and "out_oes_T_back OUTPUT_CERT < 92"
     and "out_oes_T_back OUTPUT_CERT < out_oes_T_R_eff OUTPUT_CERT"
     and "out_oes_T_R_eff OUTPUT_CERT < 25763 / 20"
@@ -205,10 +142,10 @@ proof -
     unfolding OUTPUT_CERT_def by simp
   have sel_k_solid: "out_oes_k_solid OUTPUT_CERT = 40000 / 12167"
     unfolding OUTPUT_CERT_def by simp
-  have sel_psi: "out_oes_psi_sq OUTPUT_CERT = gorter_casimir_psi_sq 80 92"
-    unfolding OUTPUT_CERT_def psi_sq_kryo_80k_def by simp
-  have sel_qp: "out_oes_qp_fn OUTPUT_CERT = london_quasiparticle_fn 80 92"
-    unfolding OUTPUT_CERT_def qp_fn_kryo_80k_def by simp
+  have sel_psi: "out_oes_psi_sq OUTPUT_CERT = psi_sq_kryo_80k"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_qp: "out_oes_qp_fn OUTPUT_CERT = qp_fn_kryo_80k"
+    unfolding OUTPUT_CERT_def by simp
   have sel_T_back: "out_oes_T_back OUTPUT_CERT = oes_kryo_80k_exp.T_back_ax"
     unfolding OUTPUT_CERT_def by simp
   have sel_T_R: "out_oes_T_R_eff OUTPUT_CERT = oes_kryo_80k_exp.T_R_eff"
@@ -219,10 +156,6 @@ proof -
     unfolding OUTPUT_CERT_def by simp
   have sel_U: "out_oes_U_cpass OUTPUT_CERT = kryo_80k_bilayer_U_out"
     unfolding OUTPUT_CERT_def by simp
-
-  have hT77: "(0 :: real) < 77" by simp
-  have hT77_80: "(77 :: real) \<le> 80" by simp
-  have hT80_92: "(80 :: real) < 92" by simp
 
   show "out_oes_eps_star OUTPUT_CERT = reg_eps INPUT_VARS"
     unfolding sel_eps sel_eps_in eps_oes_kryo_80k_def oes_kryo_80k_exp.eps_star_def
@@ -245,32 +178,26 @@ proof -
     by (rule kryo_80k_bp_phonon_conductivity[symmetric])
 
   show "out_oes_psi_sq OUTPUT_CERT = 119841 / 279841"
-    unfolding sel_psi
-    by (rule kryo_80k_two_fluid_rationals(1))
+    unfolding sel_psi by (rule kryo_80k_gorter_casimir_two_fluid(1))
 
-  show "0 < out_oes_psi_sq OUTPUT_CERT"
-    unfolding sel_psi
-    by (rule kryo_gorter_casimir_two_fluid_law(1)[OF hT77 hT77_80 hT80_92])
-
-  show "out_oes_psi_sq OUTPUT_CERT < 1"
-    unfolding sel_psi
-    by (rule kryo_gorter_casimir_two_fluid_law(2)[OF hT77 hT77_80 hT80_92])
-
-  show "0 < out_oes_qp_fn OUTPUT_CERT"
-    unfolding sel_qp
-    by (rule kryo_gorter_casimir_two_fluid_law(3)[OF hT77 hT77_80 hT80_92])
+  show "out_oes_qp_fn OUTPUT_CERT = 160000 / 279841"
+    unfolding sel_qp by (rule kryo_80k_gorter_casimir_two_fluid(2))
 
   show "out_oes_psi_sq OUTPUT_CERT + out_oes_qp_fn OUTPUT_CERT = 1"
-    unfolding sel_psi sel_qp
-    by (rule kryo_gorter_casimir_two_fluid_law(4)[OF hT77 hT77_80 hT80_92])
+    unfolding sel_psi sel_qp by (rule kryo_80k_gorter_casimir_two_fluid(3))
 
-  show "out_oes_psi_sq OUTPUT_CERT \<le> gorter_casimir_psi_sq 77 92"
-    unfolding sel_psi
-    by (rule kryo_gorter_casimir_two_fluid_law(6)[OF hT77 hT77_80 hT80_92])
+  show "0 < out_oes_psi_sq OUTPUT_CERT"
+    unfolding sel_psi by (rule kryo_80k_gorter_casimir_two_fluid(4))
+
+  show "out_oes_psi_sq OUTPUT_CERT < 1"
+    unfolding sel_psi by (rule kryo_80k_gorter_casimir_two_fluid(5))
+
+  show "out_oes_psi_sq OUTPUT_CERT < psi_sq_amb_77k"
+    unfolding sel_psi by (rule kryo_80k_gorter_casimir_two_fluid(8))
 
   show "out_oes_T_back OUTPUT_CERT < 92"
     unfolding sel_T_back
-    by (rule oes_kryo_80k_exp.certified_meissner_back_sub_Tc, simp_all)
+    by (simp add: oes_kryo_80k_exp.certified_meissner_back_sub_Tc)
 
   show "out_oes_T_back OUTPUT_CERT < out_oes_T_R_eff OUTPUT_CERT"
     unfolding sel_T_back sel_T_R
@@ -290,7 +217,7 @@ proof -
   show "0 < out_oes_J_s OUTPUT_CERT"
     unfolding sel_J_s by (rule hJs_raw)
 
-  have hA:  "(0 :: real) < (191 / 500000000000) ^ 2" by simp
+  have hA:  "(0 :: real) < (191 / 500000000000) ^ 2" by (simp add: power_divide)
   have hsc: "(0 :: real) < 1519267 * 1000000" by simp
   have hc0: "(0 :: real) \<le> 1 / 2" by simp
   have hc1: "(1 / 2 :: real) \<le> 1" by simp
