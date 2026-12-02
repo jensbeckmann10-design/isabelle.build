@@ -1,39 +1,55 @@
+[cpass_chiral_magneto_spintronic_verification_suite_readme.md](https://github.com/user-attachments/files/35765831/cpass_chiral_magneto_spintronic_verification_suite_readme.md)
 # CPASS Chiral-Magneto & Spintronic Verification Suite (Python -> Isabelle2026)
 
 Zweistufige Verifikations-Pipeline fuer spintronische Bilayer-Simulationen,
-Millikan-geeichte Zwei-Linien-OES und rationale Minimax-LP-Zertifikate.
+Millikan-geeichte Zwei-Linien-OES und rationale Minimax-LP-Zertifikate (Stand: `v5-main`).
 
 ## 1. Aktuelle System- & Pipeline-Architektur
 
+```text
 STUFEN-GATE (Python, vorab in CI & lokal)
-  Spinmodul.py  +  Spintronic.py  +  Planck.py  +  GDOES_LP_PLANCK.py
+  Spinmodul.py  +  Spintronic.py  +  Planck.py  +  GDOES_LP_PLANCK.py (optional)
   (SCBA-NEGF,      (Plasma, Helix,   (WKB-hbar,    (Millikan-h/e & Fowler-
-   Kapitza, SML)    Kryo, OES, ISHE)  Tinkham-G0)   Detektoreichung)
-         │                 │               │
-         ▼                 ▼               ▼
+   Kapitza, SML)    Kryo, OES, ISHE)  Tinkham-G0)   Detektoreichung / Fallback)
+         |                 |               |
+         v                 v               v
   Tensor_Rahmen_Check.py (11 deterministische Invarianten-Checks + --slot Generator)
-         │  schreibt gate_handover/cpass_gate_handover.json & prueft Stuetzstellen
-         ▼
+         |  + Lissajous_Hysterese_Pruefung.py (10 Dashboard-Checks + 4-Panel-PNG)
+         |  + slots/OES_Zwei_Linien_Subslot.py (--all-slots CSV & 3-Panel-PNGs)
+         |  schreibt gate_handover/cpass_gate_handover.json & CI-Artefakte
+         v
 SESSION 1: Chiral_Magneto_Suite (Hauptordner ".", gecachtes Isabelle2026-Heap-Image)
-  1. Optik_Drift_LP_Cert.thy       (29 Punkte / 37 Primal-Zeilen, 4-Punkt-Farkas, Hebelarm)
-  2. Encoder_Helix_LP_Cert.thy     (21 Lissajous-Stuetzstellen, 6-Punkt-Farkas-Ellipse)
-  3. Chiral_Magneto_CPASS.thy      (Bausteine 1, 2, 2B, 3A-3D, 4A-4D + Master-Locale)
-  4. Spintronic_Sammeltheorie.thy  (Register, Isomorphismen 1-7, Bloecke 5A-5F: Doppler,
-                                    Spin-Diode, Langevin-Metrik, Kryo, 5E Heydemann, 5F WKB/G0)
-  5. Heydemann_Inversion_Bridge.thy(Schicht-1 SOS-Ellipsen- & Referenzkreis-Inversion)
-  6. Toolbar_API_Core.thy          (AFP-freier Kern: Complex_Main + Number_Theory + Comp_Algebra)
-         │
-         ▼  erbt kompiliertes Heap-Image (~13-16 s Pruefzeit in GitHub Actions)
+  1. Optik_Drift_LP_Cert.thy        (29 Punkte / 37 Primal-Zeilen, 4-Punkt-Farkas, Hebelarm)
+  2. Encoder_Helix_LP_Cert.thy      (21 Lissajous-Stuetzstellen, 6-Punkt-Farkas-Ellipse)
+  3. Chiral_Magneto_CPASS.thy       (Bausteine 1, 2, 2B, 3A-3D, 4A-4D + Master-Locale)
+  4. Spintronic_Sammeltheorie.thy   (Register, Isomorphismen 1-7, Bloecke 5A-5F: Doppler,
+                                     Spin-Diode, Langevin-Metrik, Kryo, 5E Heydemann, 5F WKB/G0)
+  5. Heydemann_Inversion_Bridge.thy (Schicht-1 SOS-Ellipsen- & Referenzkreis-Inversion)
+  6. Toolbar_API_Core.thy           (AFP-freier Kern: Complex_Main + Number_Theory + Comp_Algebra)
+         |
+         v  erbt kompiliertes Heap-Image (~13-20 s Pruefzeit in GitHub Actions)
 SESSION 2: Toolbar_Tests (Unterordner "slots/" + registrierte Subslot-"directories")
-  ├── algebra_am_gm_01.thy
-  ├── Drehimpuls_Quantenport_Bridge.thy  (J_L [N/m] <-> j_spin [A/m^2] <-> G_0 <-> Millikan h/e)
-  ├── Werte_Uebergabe_<Slot>.thy  ──►  Vertex_Heydemann_Slot_<Slot>.thy
-  │     (Slots: Kobalt_50C | Kryo_80K | Dunkelfenster — execute_task ohne assumes)
-  └── oes_kobalt_50c/                    (Muster-Subslot: Python-Satellit + CSV + 2x .thy)
-        ├── OES_Zwei_Linien_Subslot.py   (liest Spintronic.py ueber Elternordner-Suche ..\..)
-        ├── OES_Zwei_Linien_Kobalt_50C.csv & OES_Zwei_Linien_Diagnose.png
-        ├── Werte_Uebergabe_OES_Kobalt_50C.thy  (Schicht 2: Brueche, 37 Primal, Intervall-Guards)
-        └── Vertex_OES_Slot_Kobalt_50C.thy      (Schicht 3: Locale-Instanz -> U_cpass > 0)
+  +-- algebra_am_gm_01.thy
+  +-- Drehimpuls_Quantenport_Bridge.thy  (J_L [N/m] <-> j_spin [A/m^2] <-> G_0 <-> Millikan h/e)
+  +-- OES_Zwei_Linien_Subslot.py         (Zentraler OES-Generator fuer alle 3 Betriebspunkte)
+  +-- Werte_Uebergabe_<Slot>.thy  -->  Vertex_Heydemann_Slot_<Slot>.thy
+  |     (Saeule A - Heydemann-Quadratur: Kobalt_50C | Kryo_80K | Dunkelfenster)
+  |
+  +-- oes_kobalt_50c/                    (Saeule B.1 - Ferromagnetischer Bilayer-Puls, 50 C)
+  |     +-- OES_Zwei_Linien_Subslot.csv & OES_Zwei_Linien_Diagnose.png
+  |     +-- Werte_Uebergabe_OES_Kobalt_50C.thy  (Schicht 2: 37 Primal-Zeilen, Te_min >= 6/19 eV)
+  |     +-- Vertex_OES_Slot_Kobalt_50C.thy      (Schicht 3: Kapitza-Schmelzschutz -> U_cpass > 0)
+  |
+  +-- oes_kryo_80K/                      (Saeule B.2 - Supraleiter-Bilayer unter Tc: 80 K < 92 K)
+  |     +-- OES_Zwei_Linien_Subslot_Kryo_80K.csv & OES_Zwei_Linien_Diagnose_Kryo_80K.png
+  |     +-- Werte_Uebergabe_OES_Kryo_80K.thy    (Schicht 2: 4-Punkt-Farkas, Te_min >= 8/25 eV)
+  |     +-- Vertex_OES_Slot_Kryo_80K.thy        (Schicht 3: kappa_ph_bp, Gorter-Casimir, T_back < 92 K)
+  |
+  +-- oes_dunkelfenster/                 (Saeule B.3 - Stromlose Ruhelage, E0 = 0)
+        +-- OES_Zwei_Linien_Subslot_Dunkelfenster.csv & OES_Zwei_Linien_Diagnose_Dunkelfenster.png
+        +-- Werte_Uebergabe_OES_Dunkelfenster.thy (Schicht 2: 8-Punkt zweiseitig, KMS-Nullstrom-Bruecke)
+        +-- Vertex_OES_Slot_Dunkelfenster.thy     (Schicht 3: Gamma_L > 0, |G^r|^2 > 0, J_s = U_cpass = 0)
+```
 
 ---
 
@@ -45,7 +61,7 @@ SESSION 2: Toolbar_Tests (Unterordner "slots/" + registrierte Subslot-"directori
   `lambda_val` [m], `theta_deg`, `theta_pol_deg`, `oam_ell`, `sam_sigma`,
   `ambient_temp` [C], `d_film_nm`, `d_ci_nm`, `material_typ`
   (`"Kobalt-Einkristall (hcp)"` | `"Supraleiter"` | `"Iridium"` | `"S235-Stahl"`),
-  `gas_typ` (`"Iridium-Staub"` | `"Argon"` | `"Helium"` | `"Vakuum"`),
+  `gas_typ` (`"Iridium-Staub"` | `"Argon"` | `"Stickstoff (N2)"` | `"Helium"` | `"Vakuum"`),
   `highz_active`, `eemd_active`, `platte_fest`
 * **Zeitreihen in `res["signals"]` (NumPy-Arrays, `dt = 0.01 s`, Skalar `T_FRONT`):**
   - Geometrie & Encoder : `zeit`, `T_FRONT`, `d1_eff`, `Vx`, `Vy`, `Vx_raw`, `Vy_raw`,
@@ -54,9 +70,9 @@ SESSION 2: Toolbar_Tests (Unterordner "slots/" + registrierte Subslot-"directori
                           `zeta_sml_sig`, `wkb_iso_sig`, `dT_junction_sig`, `ed_shift_sig`,
                           `cluster_cov_sig`
   - Plasma, Feld & Optik: `oes_raw` [Photonen/(m^3*s)], `oes_emission`, `temperatur_kelvin`,
-                          `b_tesla_sig`, `b_phi_sig`, `b_phonon_sig`, `db_sig`
+                          `temperatur_sig` [C], `b_tesla_sig`, `b_phi_sig`, `b_phonon_sig`, `db_sig`
   - Mechanik & Flug     : `geschwindigkeit_sig`, `beschleunigung_sig`, `drehzahl_rpm`,
-                          `drehmoment_sig`, `sigma_biegung`
+                          `drehmoment_sig`, `sigma_biegung`, `auslastung_sig`, `defekte_sig`
 
 ### B. Isabelle-Kernschnittstellen aus `Chiral_Magneto_Suite`
 * **Pflicht-Praefixe fuer Importe in `slots/`:**
@@ -73,26 +89,35 @@ SESSION 2: Toolbar_Tests (Unterordner "slots/" + registrierte Subslot-"directori
                        `.certified_oes_Te_bound`, `.certified_kapitza_gradient`,
                        `.certified_lattice_melt_safety`, `.certified_positive_cpass_current`,
                        `.certified_meissner_back_sub_Tc`)
+  - KMS & Kryo-Zweig : `cpass_detailed_balance_equilibrium`, `kappa_ph_bp`,
+                       `gorter_casimir_psi_sq`, `two_fluid_partition`, `london_screening`
   - Port & Barrieren : `cpass_port_E_field`, `cpass_port_U_rim`, `cpass_port_U_rim_positive`,
-                       `planck_wkb_tinkham_bilayer_monotonicity` (5F)
+                       `planck_wkb_tinkham_bilayer_monotonicity` (5F),
+                       `cpass_drehimpuls_landauer_port_isomorphism` (`Drehimpuls_Quantenport_Bridge`)
   - 6-Punkt-Heydemann: `heyd_lin_slack`, `farkas_6pt_heydemann_weak_duality`,
                        `eval_vertex_heydemann`, `vertex_heydemann_active_ellipse_cert`,
                        `vertex_heydemann_dark_circle_cert`
 
 ---
 
-## 3. Fuenf Architektur-Regeln fuer neue Subslots (vermeidet Build- & Token-Fehler)
+## 3. Sechs Architektur- & Beweis-Regeln fuer neue Subslots (vermeidet Build- & Token-Fehler)
 
 1. **Reines 7-Bit-ASCII in `.thy`:** Ausschliesslich `\<le>`, `\<ge>`, `\<noteq>`, `\<and>`,
    `\<longrightarrow>`, `\<Rightarrow>` und normales Minus `-` verwenden (keine Unicode-Symbole).
-2. **Gekuerzte Brueche in `interpretation`:** Rationale Zahlen in Locale-Instanzen vorab gekuerzt
-   eintragen (`1 / 20000000` statt `50 / 1000000000`) und Produkte ausmultiplizieren.
-3. **Selektoren vor `rule` entfalten:** Record-Felder von `OUTPUT_CERT` erst per `have sel_x: ... by simp`
-   aufloesen und Locale-Lemmata danach direkt per `by (rule ...)` statt `by (simp add: ...)` anwenden.
-4. **Satelliten-Skripte schlank & ortsunabhaengig halten (~150 Zeilen):** Hauptmodule ueber
+2. **Gekuerzte Brueche & Case-Sensitivity in `ROOT`:** Rationale Zahlen in `interpretation`-Bloecken
+   vorab gekuerzt und ausmultipliziert eintragen (`1 / 20000000` statt `50 / 1000000000`, `104904000`
+   statt `22560 * 4650`). Ordnernamen unter `directories` in `ROOT` exakt gross-/kleinschreibungstreu
+   zum Linux-Container halten (z. B. `"oes_kryo_80K"` vs. `"oes_kobalt_50c"`).
+3. **Selektoren entfalten & gerade Potenzen absichern:** Record-Felder von `OUTPUT_CERT` erst per
+   `have sel_x: ... by simp` aufloesen und Locale-Lemmata direkt per `by (rule ...)` anwenden. Bei
+   geraden Potenzen `0 < (a / b) ^ 4` explizit `a \<noteq> 0` und `b \<noteq> 0` bereitstellen sowie
+   rationale vierte Potenzen ueber `(x * x) * (x * x)` auswerten.
+4. **Satelliten-Skripte schlank & ortsunabhaengig halten (~150-250 Zeilen):** Hauptmodule ueber
    Elternordner-Suche (`basis`, `..`, `..\..`, `os.getcwd()`) rein lesend importieren; bestehende
-   verifizierte `.thy`-Dateien per `if not os.path.exists(...)` vor Ueberschreiben schuetzen.
-5. **Ein Artefakt pro Schritt in KI-Chats:** Erst das kompakte `.py`-Skript (CSV + Plot), danach
+   verifizierte `.thy`-Dateien niemals ungefragt ueberschreiben (`if not os.path.exists(...)`).
+5. **Kein `.py` oder `.csv` in `ROOT` eintragen:** In `ROOT` stehen ausschliesslich Unterordnernamen
+   (`directories`) und `.thy`-Theorienamen ohne Dateiendung.
+6. **Ein Artefakt pro Schritt in KI-Chats:** Erst das kompakte `.py`-Skript (CSV + Plot), danach
    getrennt Schicht 2 und Schicht 3 (`.thy`) erzeugen.
 
 ---
@@ -100,8 +125,47 @@ SESSION 2: Toolbar_Tests (Unterordner "slots/" + registrierte Subslot-"directori
 ## 4. Lokale Befehle & Minimales Startpaket fuer neue Chats (<= 5 Dateien)
 
 ```powershell
-# 1. 11-Checks-Gate + optional Heydemann-Slots pruefen:
+# 1. 11-Checks-Gate + optional alle 3 Heydemann-Slots pruefen/erzeugen:
 python -B Tensor_Rahmen_Check.py
+python -B Tensor_Rahmen_Check.py --all-slots --slots-dir slots
 
-# 2. Parallelen Zwei-Linien-OES-Subslot (CSV + PNG) aus beliebigem Arbeitsordner starten:
-python -B C:\Users\MeinPC\Desktop\isabelle.build-main\slots\oes_kobalt_50c\OES_Zwei_Linien_Subslot.py
+# 2. 4-Panel-Lissajous- & Spin-Dioden-Dashboard (headless) pruefen:
+python -B Lissajous_Hysterese_Pruefung.py --no-gui --out CPASS_Lissajous_Hysterese_Dashboard_v2.png
+
+# 3. 3-Skalen-Quantenbarrieren-Plot (Schelkunoff, Tinkham-G0, WKB-hbar):
+python -B Planck.py --no-gui --out Planck_Quanten_Bruecke-v2.png
+
+# 4. Zentralen Zwei-Linien-OES-Generator fuer einzelne oder alle 3 Subslots starten:
+python -B slots\OES_Zwei_Linien_Subslot.py --slot kobalt_50c
+python -B slots\OES_Zwei_Linien_Subslot.py --slot kryo_80K
+python -B slots\OES_Zwei_Linien_Subslot.py --slot dunkelfenster
+python -B slots\OES_Zwei_Linien_Subslot.py --all-slots
+```
+
+### Minimales Upload-Paket beim Start eines neuen Chats (spart >80 % Input-Tokens)
+1. `README.md` (bzw. `README.txt`) — Systemarchitektur, Signal-Keys & API-Spickzettel
+2. `ROOT` (als `ROOT.txt` Kopie beim Browser-Upload) — aktuelle Session- und Subslot-Reihenfolge
+3. `slots/OES_Zwei_Linien_Subslot.py` — Vorlage fuer Elternordner-Import, LP-Auswertung & CSV/PNG-Export
+4. Eine passende Schicht-3-Vorlage (`Vertex_OES_Slot_Kryo_80K.thy` oder `Vertex_OES_Slot_Dunkelfenster.thy`)
+5. *(Nur bei Bedarf)* die eine Kerntheorie, an die direkt angedockt wird
+
+---
+
+## 5. Umsetzungsstand (`v5-main`) & Offene Subslot-Roadmap
+
+### A. Abgeschlossen & in CI gruen verifiziert (`v5-main`)
+- [x] **11-Punkte-Tensor- & Quantenbarrieren-Gate** (`Tensor_Rahmen_Check.py`, Abschnitte 5E/5F + `Planck.py`)
+- [x] **Saeule A — Heydemann-Quadratur-Slots** (`Kobalt_50C`, `Kryo_80K`, `Dunkelfenster` in `slots/`)
+- [x] **Einheiten- & Quantenport-Bruecke** (`Drehimpuls_Quantenport_Bridge.thy`: $J_L \leftrightarrow j_{\text{spin}} \leftrightarrow G_0 \leftrightarrow h/e$)
+- [x] **Saeule B — Volle 3-Regime-Symmetrie der Live-Zwei-Linien-OES** (`oes_kobalt_50c/`, `oes_kryo_80K/`, `oes_dunkelfenster/` inkl. Gorter-Casimir-Zweifluessigkeitssatz, KMS-Ruhepunkt & `slots/OES_Zwei_Linien_Subslot.py`)
+
+### B. Offene Ausbaustufen (naechste Subslots)
+- [ ] `slots/talbot_sheath/` (`Talbot_Sheath_LP_Cert.py` + `.thy`-Paar fuer Randschicht-Interferenz)
+- [ ] `slots/grasp_dualpol/` (`Grasp_DualPol_LP_Cert.py` + `.thy`-Paar fuer Dual-Polarisations-Trennung)
+- [ ] `slots/membran_moden/` (`Membran_Moden_LP_Cert.py` + `.thy`-Paar fuer duenne Folien-/Membranmoden)
+- [ ] **Physik-Satelliten:** Bayes-PDV-Zeitbereichsanalyse (5A) | Zone-1 3D-Hologramm-Superposition & Ion-Drag | Vier-Magnonen-Transistor (`lambda_sd_eff` / `K_eff`)
+- [ ] **Freier Scheibenflug (`platte_fest = False`):** Subslot-Auswertung & GUI-Checkbox (Abschnitt 5A)
+
+### C. Vorgemerkte Modell-Pflegepunkte aus dem Systemaudit (bei Updates gegen 21 LP-Punkte pruefen!)
+* **Zertifikatsneutral sofort umsetzbar:** Stetiger Phononensockel $k_{\text{ph}}(T_c)$ in `k_solid(T)` oberhalb $92\text{ K}$; normale Quasiteilchen-Leitfaehigkeit statt Suprafluidgewicht in `tinkham_G0_trans`; Eigenzeit-Faktor $\sqrt{1-\beta_z^2}$ in `phase_helix` und $\gamma_z^3$-Traegheit fuer `platte_fest = False`; echtes Phononen-Gitterrandresiduum als Zusatzdiagnose.
+* **Stuetzstellensensitiv (nur mit Gate-Gegenpruefung):** Relative SCBA-Toleranz `tol`, Bereinigung der doppelten $(1 - |\psi|^2)$-Kuerzung im Kryo-Port sowie Abgleich der Supraleiter-Materialkonstanten.
