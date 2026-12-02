@@ -669,10 +669,12 @@ end
     assert all(ord(c) < 128 for c in thy_ueb) and all(ord(c) < 128 for c in thy_vtx)
     pfad_ueb = os.path.join(subslot_dir, "Werte_Uebergabe_OES_Kobalt_50C.thy")
     pfad_vtx = os.path.join(subslot_dir, "Vertex_OES_Slot_Kobalt_50C.thy")
-    with open(pfad_ueb, "w", encoding="utf-8") as fh:
-        fh.write(thy_ueb)
-    with open(pfad_vtx, "w", encoding="utf-8") as fh:
-        fh.write(thy_vtx)
+    if not os.path.exists(pfad_ueb):
+        with open(pfad_ueb, "w", encoding="utf-8") as fh:
+            fh.write(thy_ueb)
+    if not os.path.exists(pfad_vtx):
+        with open(pfad_vtx, "w", encoding="utf-8") as fh:
+            fh.write(thy_vtx)
 
     return {
         "csv": csv_pfad,
