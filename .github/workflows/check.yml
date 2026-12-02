@@ -55,6 +55,25 @@ jobs:
             echo "Hinweis: Lissajous_Hysterese_Pruefung.py nicht im Repo gefunden (uebersprungen)."
           fi
 
+      - name: Live-Zwei-Linien-OES Subslots (CSV & PNG) erzeugen
+        shell: bash
+        run: |
+          set -e
+          OES_SCRIPT=""
+          for candidate in slots/OES_Zwei_Linien_Subslot.py OES_Zwei_Linien_Subslot.py slots/oes_kobalt_50c/OES_Zwei_Linien_Subslot.py; do
+            if [ -f "$candidate" ]; then
+              OES_SCRIPT="$candidate"
+              break
+            fi
+          done
+          if [ -n "$OES_SCRIPT" ] && grep -q -- "--all-slots" "$OES_SCRIPT"; then
+            python -B "$OES_SCRIPT" --all-slots
+          elif [ -n "$OES_SCRIPT" ]; then
+            echo "Hinweis: $OES_SCRIPT hat noch kein --all-slots (wird uebersprungen)."
+          else
+            echo "Hinweis: OES_Zwei_Linien_Subslot.py nicht gefunden (uebersprungen)."
+          fi
+
       - name: Gate-Handover & Dashboard als Artefakt sichern
         if: always()
         uses: actions/upload-artifact@v4
@@ -63,6 +82,9 @@ jobs:
           path: |
             cpass_gate_handover.json
             CPASS_CI_Dashboard.png
+            OES_Zwei_Linien_Diagnose*.png
+            slots/oes_*/*.csv
+            slots/oes_*/*.png
           if-no-files-found: warn
 
   build:
