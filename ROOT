@@ -1,3 +1,35 @@
+(* =========================================================================
+   PROJEKT-ANKER & CHAT-HANDOVER-MANIFEST (ISABELLE2026, REINES 7-BIT-ASCII)
+   Hinweis: Im Repository zwingend als "ROOT" (ohne .txt-Endung) speichern!
+
+   1. ORDNER- & SESSION-STRUKTUR:
+      - Hauptordner "."       -> Session Chiral_Magneto_Suite (gecachtes Basis-Image)
+        Python-Kern im Root   : Spinmodul.py, Spintronic.py, Planck.py,
+                                Tensor_Rahmen_Check.py (11-Checks-Gate),
+                                Lissajous_Hysterese_Pruefung.py
+      - Unterordner "slots/"  -> Session Toolbar_Tests (schnelle Slot-Verifikation)
+      - Subslots "slots/<x>/" -> kapseln pro Thema: Satelliten-.py + .csv + 2x .thy
+
+   2. VERBINDLICHE PIPELINE-REGELN FUER NEUE CHATS:
+      - Strikte 7-Bit-ASCII-Pflicht in allen .thy-Dateien (\<le>, \<ge>, \<Rightarrow>,
+        \<noteq>, \<and>; keine rohen Unicode-Zeichen oder langen Gedankenstriche).
+      - Importe aus der Hauptsession innerhalb von "slots/" immer mit Praefix:
+          Chiral_Magneto_Suite.Toolbar_API_Core
+          Chiral_Magneto_Suite.Spintronic_Sammeltheorie
+          Chiral_Magneto_Suite.Heydemann_Inversion_Bridge
+      - 3-Schichten-Muster pro Steckplatz (in ROOT immer Schicht 2 vor Schicht 3):
+          Schicht 2: Werte_Uebergabe_<Name>.thy (exakte Brueche, Primal & Farkas)
+          Schicht 3: Vertex_<Typ>_Slot_<Name>.thy (theorem execute_task ohne assumes;
+                     Konstanten in locale-Interpretationen gekuerzt uebergeben)
+      - Python-Satelliten kompakt halten (~150 Zeilen, Elternordner-Suche bis ..\..,
+        rein lesend auf Spintronic.py/Spinmodul.py, Schreibschutz fuer vorhandene .thy).
+
+   3. OFFENE SUBSLOT-BAUSTEINE (ROADMAP):
+      - Neue LP-Zertifikate : talbot_sheath | grasp_dualpol | membran_moden
+      - Physik-Satelliten   : bayes_pdv_5a | zone1_hologramm_iondrag | magnon_transistor
+      - Flugdynamik / GUI   : platte_fest_flug (Abschnitt 5A)
+   ========================================================================= *)
+
 session Chiral_Magneto_Suite = HOL +
   options [timeout = 1800, document = false]
   sessions
@@ -15,14 +47,26 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
   options [timeout = 600, document = false]
   directories
     "oes_kobalt_50c"
+    (* Weitere Subslot-Ordner unterhalb von slots/ hier ergaenzen, z. B.:
+       "talbot_sheath"
+       "grasp_dualpol"
+       "membran_moden" *)
   theories
     algebra_am_gm_01
+
+    (* --- 1. Heydemann-Ellipsen- & Referenzkreis-Steckplaetze (slots/) --- *)
     Werte_Uebergabe_Kobalt_50C
     Vertex_Heydemann_Slot_Kobalt_50C
-    Drehimpuls_Quantenport_Bridge
-    Werte_Uebergabe_OES_Kobalt_50C
-    Vertex_OES_Slot_Kobalt_50C
     Werte_Uebergabe_Kryo_80K
     Vertex_Heydemann_Slot_Kryo_80K
     Werte_Uebergabe_Dunkelfenster
     Vertex_Heydemann_Slot_Dunkelfenster
+
+    (* --- 2. Einheiten-, Millikan- & Landauer-Quantenport-Bruecke (slots/) --- *)
+    Drehimpuls_Quantenport_Bridge
+
+    (* --- 3. Live-Zwei-Linien-OES Subslot (slots/oes_kobalt_50c/) --- *)
+    Werte_Uebergabe_OES_Kobalt_50C
+    Vertex_OES_Slot_Kobalt_50C
+
+    (* --- 4. Neue Subslot-Paare hier immer paarweise (Schicht 2 -> 3) anhaengen --- *)
