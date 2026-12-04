@@ -1310,7 +1310,8 @@ class ZirkulaererSchildSimuliert:
         amp_radial_map = {}
 
         ell_abs = abs(ell)
-        ell_bessel_sgn = (-1.0 if (ell < 0 and (ell_abs % 2 == 1)) else 1.0)
+        ell_bessel_sgn = -1.0 if (ell < 0 and (ell_abs % 2 == 1)) else 1.0
+        use_neg_bessel = (ell < 0) and hat_iridium_plasmonen
 
         for r_u in r_unique:
             e_lokal_r = E0_eff_gas * abs(float(jv(ell_abs, k_transversal * r_u)))
@@ -1322,6 +1323,8 @@ class ZirkulaererSchildSimuliert:
             amp_radial_map[r_u] = 1.0 + (plasma_amplification - 1.0) * ionisationsgrad
 
         n_winkel_ring = sum(1 for p in self.gitter if p["r"] == self.gitter[0]["r"])
+        jf_pos_list, jb_pos_list = [], []
+
         # B.3: Gitterschleife mit lokaler Born-Langevin-Dehnung sqrt_g_phi_lokal & Sagnac-omega_helix
         for idx_pt, pt in enumerate(self.gitter):
             r = pt["r"]
@@ -1337,19 +1340,25 @@ class ZirkulaererSchildSimuliert:
             spatial_ne.append(ne_lokal)
 
             if hat_iridium_plasmonen:
-                plasmon_mode = ell_bessel_sgn * float(jv(ell_abs, k_spp * 1e-7 * r))
+                plasmon_pos = float(jv(ell_abs, k_spp * 1e-7 * r))
             else:
-                plasmon_mode = 1.0
+                plasmon_pos = 1.0
 
             bessel_rad_amp = abs(float(jv(ell_abs, max(0.0, k_transversal * r))))
             beta_phi_lokal = min(0.95, abs(omega_rot_akt * r) / max(1e6, zylinder_metrik["c_eff"]))
             sqrt_g_phi_lokal = 1.0 / math.sqrt(1.0 - (beta_phi_lokal ** 2))
 
             d_f_d_tau = omega_helix * (E0_eff_gas * bessel_rad_amp) * math.cos(omega_helix * tau + spatial_phase)
-            induced_signal = -d_f_d_tau * kopplung_front * plasmon_mode * sqrt_g_phi_lokal
+            induced_pos = -d_f_d_tau * kopplung_front * plasmon_pos * sqrt_g_phi_lokal
+            induced_signal = ell_bessel_sgn * induced_pos if use_neg_bessel else induced_pos
 
-            spatial_jf.append(induced_signal * lokale_zuendung)
-            spatial_jb.append(induced_signal * d1_daempfung_back)
+            jf_pos_val = induced_pos * lokale_zuendung
+            jb_pos_val = induced_pos * d1_daempfung_back
+            jf_pos_list.append(jf_pos_val)
+            jb_pos_list.append(jb_pos_val)
+
+            spatial_jf.append(ell_bessel_sgn * jf_pos_val if use_neg_bessel else jf_pos_val)
+            spatial_jb.append(ell_bessel_sgn * jb_pos_val if use_neg_bessel else jb_pos_val)
             ind_list.append(induced_signal)
             spannung_list.append(
                 ((E0_eff_gas * bessel_rad_amp) * math.sin(omega_helix * tau - spatial_phase))
@@ -1359,16 +1368,18 @@ class ZirkulaererSchildSimuliert:
         if ell < 0 and n_winkel_ring > 0:
             n_ringe = len(self.gitter) // n_winkel_ring
             jf_sym = [
-                spatial_jf[r_i * n_winkel_ring + ((n_winkel_ring - w_i) % n_winkel_ring)]
+                jf_pos_list[r_i * n_winkel_ring + ((n_winkel_ring - w_i) % n_winkel_ring)]
                 for r_i in range(n_ringe)
                 for w_i in range(n_winkel_ring)
             ]
             jb_sym = [
-                spatial_jb[r_i * n_winkel_ring + ((n_winkel_ring - w_i) % n_winkel_ring)]
+                jb_pos_list[r_i * n_winkel_ring + ((n_winkel_ring - w_i) % n_winkel_ring)]
                 for r_i in range(n_ringe)
                 for w_i in range(n_winkel_ring)
             ]
-            j_f, j_b = np.mean(jf_sym), np.mean(jb_sym)
+            sgn_mean = ell_bessel_sgn if use_neg_bessel else 1.0
+            j_f = sgn_mean * float(np.mean(jf_sym))
+            j_b = sgn_mean * float(np.mean(jb_sym))
         else:
             j_f, j_b = np.mean(spatial_jf), np.mean(spatial_jb)
         self._last_jf = j_f
