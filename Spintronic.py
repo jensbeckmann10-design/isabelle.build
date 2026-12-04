@@ -1,9 +1,23 @@
+import argparse
+import hashlib
+import importlib.util
+import json
 import math
 import os
-import importlib.util
 import sys
-import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
+import tempfile
+
+try:
+    import tkinter as tk
+    from tkinter import ttk, messagebox, filedialog
+    HAS_TKINTER = True
+except ImportError:
+    tk = None
+    ttk = None
+    messagebox = None
+    filedialog = None
+    HAS_TKINTER = False
+
 import numpy as np
 from scipy.signal import hilbert
 from scipy.interpolate import CubicSpline
@@ -15,7 +29,7 @@ def _lade_kompatibles_spinmodul():
     basis_dir = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
     # Bevorzuge v4 mit Abschnitt-5F-Quantenbarrieren, sonst kompatibler Fallback auf v3/v2
     for pflicht in ("def berechne_wkb_ci_isolation", "def berechne_iridium_spin_memory_loss"):
-        for dateiname in ("Spinmodul-v4.py", "Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul.py", "Spinmodul_3.py"):
+        for dateiname in ("Spinmodul.py", "Spinmodul-v4.py", "Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul_3.py"):
             kandidat = os.path.join(basis_dir, dateiname)
             if os.path.isfile(kandidat):
                 with open(kandidat, "r", encoding="utf-8") as _fh:
@@ -37,6 +51,7 @@ def _lade_kompatibles_spinmodul():
 
 
 _SPINMODUL = _lade_kompatibles_spinmodul()
+SPINMODUL_PFAD = os.path.abspath(getattr(_SPINMODUL, "__file__", "")) if getattr(_SPINMODUL, "__file__", None) else ""
 CPASS_NEGF_Solver = _SPINMODUL.CPASS_NEGF_Solver
 berechne_effektives_alpha_aus_reglern = _SPINMODUL.berechne_effektives_alpha_aus_reglern
 berechne_spin_diffusions_skalierung = _SPINMODUL.berechne_spin_diffusions_skalierung
@@ -164,6 +179,206 @@ GAS_PROFILE = {
         "is_dust": True
     }
 }
+
+# =============================================================================
+# SELBSTBESCHREIBENDER SCHNITTSTELLEN-VERTRAG FÜR SATELLITEN- & SUBSLOT-MODULE
+# Erlaubt die eigenständige Erweiterung einzelner Auswerteprogramme (OES, PDV,
+# Talbot-Sheath, Dualpol, Membran-Moden, Magnon-Transistor, Flugdynamik 5A),
+# ohne internen Simulationscode aus Spintronic.py duplizieren zu müssen.
+# =============================================================================
+IRIDIUM_OES_LINIENPAAR = {
+    "L1": {
+        "name": "Ir I 322.08 nm (obere UV-Linie)",
+        "lambda_nm": 322.08,
+        "delta_e_ev": 4.20,
+        "A_ul": 5.20e7,
+        "f_lu": 0.097,
+        "g0": 10.0, "gu": 12.0, "gl": 10.0,
+        "low_frac": 0.80,
+    },
+    "L2": {
+        "name": "Ir I 459.25 nm (untere VIS-Linie)",
+        "lambda_nm": 459.25,
+        "delta_e_ev": 2.70,
+        "A_ul": 2.10e7,
+        "f_lu": 0.065,
+        "g0": 10.0, "gu": 10.0, "gl": 10.0,
+        "low_frac": 0.80,
+    },
+    "delta_E_boltzmann_eV": 1.50,
+}
+
+DEFAULT_REGLER = {
+    "d1_val": 0.1,
+    "diam_val": 0.3,
+    "gas_pressure_pa": 2.0,
+    "gas_distance": 0.1,
+    "E0_val": 50.0,
+    "lambda_val": 0.1,
+    "theta_deg": 45.0,
+    "theta_pol_deg": 45.0,
+    "cone_deg": 45.0,
+    "oam_ell": 1,
+    "ambient_temp": 50.0,
+    "sam_sigma": 1.0,
+    "d_film_nm": 10.0,
+    "d_ci_nm": 500.0,
+    "material_typ": "Kobalt-Einkristall (hcp)",
+    "gas_typ": "Iridium-Staub",
+    "highz_active": False,
+    "eemd_active": False,
+    "platte_fest": True,
+}
+
+REFERENCE_SLOT_PROFILES = {
+    "kobalt_50c": {
+        "title": "Kobalt/Iridium-Bilayer (50 C)",
+        "subslot_dir": "slots/oes_kobalt_50c",
+        "config": {
+            "d1_val": 0.1, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
+            "E0_val": 50.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
+            "ambient_temp": 50.0, "sam_sigma": 1.0, "d_film_nm": 10.0, "d_ci_nm": 500.0,
+            "material_typ": "Kobalt-Einkristall (hcp)", "gas_typ": "Iridium-Staub",
+            "highz_active": False, "eemd_active": False, "platte_fest": True,
+        },
+    },
+    "kryo_80K": {
+        "title": "Kryo-Supraleiter-Bilayer (80 K < T_c = 92 K)",
+        "subslot_dir": "slots/oes_kryo_80K",
+        "config": {
+            "d1_val": 0.04, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
+            "E0_val": 50.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
+            "ambient_temp": -193.15, "sam_sigma": 1.0, "d_film_nm": 10.0, "d_ci_nm": 500.0,
+            "material_typ": "Supraleiter", "gas_typ": "Iridium-Staub",
+            "highz_active": False, "eemd_active": False, "platte_fest": True,
+        },
+    },
+    "dunkelfenster": {
+        "title": "Heydemann-Dunkelfenster (Nachlauf tau > 10.1 s bei E0 = 50)",
+        "subslot_dir": "slots",
+        "config": {
+            "d1_val": 0.1, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
+            "E0_val": 50.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
+            "ambient_temp": 50.0, "sam_sigma": 1.0, "d_film_nm": 10.0, "d_ci_nm": 500.0,
+            "material_typ": "Kobalt-Einkristall (hcp)", "gas_typ": "Iridium-Staub",
+            "highz_active": False, "eemd_active": False, "platte_fest": True,
+        },
+    },
+    "oes_dunkelfenster": {
+        "title": "Stromloses OES-Dunkelfenster (E0 = 0, Null-Emission)",
+        "subslot_dir": "slots/oes_dunkelfenster",
+        "config": {
+            "d1_val": 0.1, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
+            "E0_val": 0.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
+            "ambient_temp": 50.0, "sam_sigma": 1.0, "d_film_nm": 10.0, "d_ci_nm": 500.0,
+            "material_typ": "Kobalt-Einkristall (hcp)", "gas_typ": "Iridium-Staub",
+            "highz_active": False, "eemd_active": False, "platte_fest": True,
+        },
+    },
+    "kobalt_monolith": {
+        "title": "Monolithisches Kobalt-Referenzsubstrat (ohne Bilayer-Film)",
+        "subslot_dir": "slots",
+        "config": {
+            "d1_val": 0.1, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
+            "E0_val": 50.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
+            "ambient_temp": 50.0, "sam_sigma": 1.0, "d_film_nm": 0.0, "d_ci_nm": 0.0,
+            "material_typ": "Kobalt-Einkristall (hcp)", "gas_typ": "Iridium-Staub",
+            "highz_active": False, "eemd_active": False, "platte_fest": True,
+        },
+    },
+}
+
+_SLOT_ALIAS_MAP = {
+    "kobalt_50c": "kobalt_50c",
+    "kryo_80k": "kryo_80K",
+    "kryo_80K": "kryo_80K",
+    "dunkelfenster": "dunkelfenster",
+    "oes_dunkelfenster": "oes_dunkelfenster",
+    "kobalt_monolith": "kobalt_monolith",
+}
+
+SIGNAL_SCHEMA = {
+    "zeit": ("s", "Zeitachse (dt = 0.01 s)"),
+    "T_FRONT": ("s", "Eintreffzeitpunkt der Wellenfront (Skalar)"),
+    "puls_envelope": ("1", "sin^2(pi * tau / 10 s) Puls-Einhuellende"),
+    "E0_eff_gas_sig": ("V/m", "Effektives elektrisches Feld im Gasspalt inkl. Stehwelle"),
+    "T_e_eV": ("eV", "Elektronentemperatur im Plasmaspalt (stufenfrei ab k_B*T_amb/e)"),
+    "n_e_m3": ("1/m^3", "Elektronendichte im Plasmaspalt (ab N_E_BODEN = 1e4)"),
+    "phi_sheath_sig": ("V", "Bohm-Randschichtpotenzial phi_sheath"),
+    "d_sheath_sig": ("m", "Magnetozentrifugal gepinchte Debye-/Child-Langmuir-Schichtdicke"),
+    "ion_flux_sig": ("1/(m^2*s)", "Bohm-Ionenfluss auf die Scheibenfront"),
+    "p_cluster_sig": ("Pa", "Kinetischer Impulsdruck der Iridium-Nanocluster (Zone 1)"),
+    "oes_raw": ("Photonen/(m^3*s)", "Ungeglaettete Emissionsrate Hauptlinie (Ir I 322.08 nm)"),
+    "oes_raw_459": ("Photonen/(m^3*s)", "Ungeglaettete Emissionsrate Zweitlinie (Ir I 459.25 nm)"),
+    "oes_k_atom_322": ("1", "Atomarer Boltzmann- & Mewe-Fluchtfaktor fuer Ir I 322.08 nm"),
+    "oes_k_atom_459": ("1", "Atomarer Boltzmann- & Mewe-Fluchtfaktor fuer Ir I 459.25 nm"),
+    "oes_emission": ("Photonen/(m^3*s)", "Geglaettete Emissionsrate im aktiven Pulsfenster"),
+    "temperatur_sig": ("degC", "Scheibentemperatur im Zentrum [C]"),
+    "temperatur_kelvin": ("K", "Scheibentemperatur im Zentrum [K]"),
+    "temp_front_kelvin": ("K", "Lokale Vorderseitentemperatur der Scheibe [K]"),
+    "temp_back_kelvin": ("K", "Lokale Rueckseitentemperatur der Scheibe [K]"),
+    "dT_junction_sig": ("K", "Kapitza-Temperatursprung T_R - T_L an der aktiven Grenzflaeche"),
+    "ed_shift_sig": ("meV", "Grenzflaechenpotenzial-Verschiebung epsilon_d"),
+    "cluster_cov_sig": ("1", "Bedeckungsgrad abgeschiedener Iridium-Nanocluster [0..1]"),
+    "j_L_sig": ("N/m", "Geglaettete chirale Drehimpulsstromdichte J_L"),
+    "j_L_raw": ("N/m", "Ungeglaettete chirale Drehimpulsstromdichte J_L"),
+    "e_cpass_sig": ("V/m", "Geglaettetes inverses Spin-Hall-Feld E_cpass"),
+    "e_cpass_raw": ("V/m", "Ungeglaettetes inverses Spin-Hall-Feld E_cpass"),
+    "u_cpass_sig": ("V", "Metrische Rand-Umfangsspannung U_cpass"),
+    "spin_phase_sig": ("rad", "Chirale NEGF-Streuphase am chemischen Potenzial"),
+    "zeta_sml_sig": ("1", "Iridium-Spin-Memory-Loss-Faktor zeta_sml in (0, 1]"),
+    "wkb_iso_sig": ("1", "Elektrische WKB-Substratisolation eta_iso in [0, 1]"),
+    "lissajous_I": ("V", "Heydemann-Cosinus-Kanal (sqrt(g_phiphi) + SMR-Modulation)"),
+    "lissajous_Q": ("V", "Heydemann-Sinus-Kanal (sqrt(g_rr))"),
+    "lissajous_ref": ("V", "Rechteck-Referenzpuls der 20-um-Encoder-Skala"),
+    "d1_eff": ("m", "Effektive Schilddicke inkl. Ausdehnung und Erosion"),
+    "b_tesla_sig": ("T", "Gesamte magnetische Flussdichte B_total"),
+    "b_phi_sig": ("T", "Azimutales Biermann-Nernst-Magnetfeld B_phi"),
+    "b_phonon_sig": ("T", "Chiral-phononisches Magnetfeld B_phonon"),
+    "db_sig": ("dB", "Gesamte elektromagnetische Schirmdaempfung"),
+    "p_treibend_sig": ("Pa", "Gesamter axialer Treibdruck auf die Scheibenfront"),
+    "sigma_biegung": ("Pa", "Von-Mises-Vergleichsspannung aus Biegung und Torsion"),
+    "auslastung_sig": ("1", "Mechanischer Auslastungsgrad sigma_v / Re(T)"),
+    "beschleunigung_sig": ("m/s^2", "Axiale Scheibenbeschleunigung (aktiv bei platte_fest=False)"),
+    "geschwindigkeit_sig": ("m/s", "Axiale Scheibengeschwindigkeit (aktiv bei platte_fest=False)"),
+    "s_path_sig": ("m", "Zurueckgelegter axialer Flugweg s_path"),
+    "doppler_axial_sig": ("1", "Relativistischer axialer Dopplerfaktor sqrt((1-beta)/(1+beta))"),
+    "drehzahl_rpm": ("1/min", "Rotationsdrehzahl der Scheibe"),
+    "drehmoment_sig": ("N*m", "Spontanes Gesamtdrehmoment (Lorentz + Biermann + Phonon)"),
+    "Vx": ("A/m^2", "Geglaettete radiale Oberflaechenstrom-Komponente"),
+    "Vy": ("A/m^2", "Geglaettete azimutale Oberflaechenstrom-Komponente"),
+    "Vx_raw": ("A/m^2", "Ungeglaettete radiale Oberflaechenstrom-Komponente"),
+    "Vy_raw": ("A/m^2", "Ungeglaettete azimutale Oberflaechenstrom-Komponente"),
+    "V_filt": ("m/s", "Effektive gekoppelte Gitter-/Stromschnelle vf"),
+    "joule": ("W/m^2", "Geglaettete Joulesche Verlustleistungsdichte"),
+    "j_front": ("A/m^2", "Geglaettete Vorderseiten-Wirbelstromdichte"),
+    "j_back": ("A/m^2", "Geglaettete Rueckseiten-Wirbelstromdichte"),
+    "induktion": ("V/m^2", "Geglaetteter elektromagnetischer Induktionsterm"),
+    "radial_strom": ("A/m^2", "Radialer Oszilloskop-Stromkanal"),
+    "tangential_strom": ("A/m^2", "Tangentialer Oszilloskop-Stromkanal"),
+    "radiale_spannung": ("V", "Thermoelektrische radiale Seebeck-Spannung"),
+    "tangenzialer_spannung": ("V", "Gesamte azimutale Induktions- & CPASS-Umfangsspannung"),
+    "rand_gegenstrom": ("A/m^2", "Rueckseitiger Abschirm-Gegenstrom"),
+    "defekte_sig": ("1", "Thermodynamische Frenkel-/Schottky-Leerstellenkonzentration"),
+    "max_temp": ("K", "Maximale Scheibentemperatur ueber das Radialgitter (Skalar)"),
+    "gitter_coords": ("dict", "2D-Kreisscheibengitter (20 x 32 Stuetzpunkte)"),
+    "gitter_jf": ("A/m^2", "2D-Peak-Snapshot der Vorderseiten-Stromdichte"),
+    "gitter_ne": ("1/m^3", "2D-Peak-Snapshot der Plasma-Elektronendichte"),
+    "gitter_temp_map": ("K", "2D-Peak-Snapshot der Scheibentemperatur"),
+}
+
+
+def hole_slot_regler(slot_key, force_oes_dark=False):
+    """Liefert eine frische Regler-Kopie fuer einen benannten Referenz-Betriebspunkt."""
+    norm_key = _SLOT_ALIAS_MAP.get(str(slot_key), _SLOT_ALIAS_MAP.get(str(slot_key).lower(), ""))
+    if norm_key == "dunkelfenster" and force_oes_dark:
+        norm_key = "oes_dunkelfenster"
+    if norm_key not in REFERENCE_SLOT_PROFILES:
+        raise ValueError(
+            f"Unbekannter Slot '{slot_key}'. Verfuegbar: {sorted(REFERENCE_SLOT_PROFILES.keys())}"
+        )
+    return dict(REFERENCE_SLOT_PROFILES[norm_key]["config"])
+
 
 def get_material_profile(material_typ):
     if material_typ not in MATERIAL_PROPERTIES:
@@ -305,6 +520,24 @@ def berechne_warmstreckgrenze_s235(temp_celsius):
     
     ky = float(np.interp(temp_celsius, t_tab, k_tab))
     return max(1e5, re_raumtemp * ky)
+
+def berechne_warmstreckgrenze_material(material_typ, temp_celsius):
+    """Materialspezifische Warmstreckgrenze Re(T) [Pa] fuer alle vier Referenzwerkstoffe."""
+    if material_typ == "S235-Stahl":
+        return berechne_warmstreckgrenze_s235(temp_celsius)
+    if material_typ == "Kobalt-Einkristall (hcp)":
+        t_tab = [-200.0, 20.0, 300.0, 422.0, 700.0, 1000.0, 1300.0, 1495.0]
+        k_tab = [1.15,   1.00, 0.76,  0.58,  0.34,  0.14,   0.04,   0.00]
+        return max(1e5, 450e6 * float(np.interp(temp_celsius, t_tab, k_tab)))
+    if material_typ == "Iridium":
+        t_tab = [-200.0, 20.0, 500.0, 1000.0, 1500.0, 2000.0, 2446.0]
+        k_tab = [1.12,   1.00, 0.82,  0.58,   0.32,   0.12,   0.00]
+        return max(1e5, 620e6 * float(np.interp(temp_celsius, t_tab, k_tab)))
+    if material_typ == "Supraleiter":
+        t_tab = [-270.0, -181.0, 20.0, 400.0, 700.0, 900.0, 1000.0]
+        k_tab = [1.18,   1.12,   1.00, 0.85,  0.42,  0.10,  0.00]
+        return max(1e5, 180e6 * float(np.interp(temp_celsius, t_tab, k_tab)))
+    return 235e6
 
 def get_dynamic_conductivity(material_typ, temp_celsius, b_field=0.0):
     if material_typ == "Supraleiter":
@@ -516,7 +749,8 @@ class ZylinderHelixMaterialKlasse:
         omega_helix = max(0.0, omega - float(ell) * omega_rot)
         k_eff_welle = omega / max(1e6, c_eff)
         helix_pitch = k_eff_welle * d1_eff
-        phase_helix = omega_helix * tau + helix_pitch
+        tau_eigen = tau if beta_z == 0.0 else (tau / gamma_z)
+        phase_helix = omega_helix * tau_eigen + helix_pitch
 
         euler_scalar_prod = (
             cos_theta_eff * math.cos(phase_helix)
@@ -593,10 +827,11 @@ def berechne_onsager_koeffizienten(material_typ, sigma_dyn, temp_kelvin):
 
 def berechne_festkoerper_waermeleitfaehigkeit(material_typ, temp_kelvin, L_22_val, d1_eff=0.04):
     if material_typ == "Supraleiter":
+        k_bp = 4.0 + 25.0 * max(0.0, float(d1_eff))
         if temp_kelvin < T_CRIT_KELVIN:
-            k_bp = 4.0 + 25.0 * max(0.0, float(d1_eff))
             return max(0.2, k_bp * ((max(0.0, temp_kelvin) / T_CRIT_KELVIN) ** 3))
-        return max(1.5, 1.0e4 * max(0.0, temp_kelvin) * 2.44e-8)
+        k_el_normal = 1.0e4 * max(0.0, temp_kelvin - T_CRIT_KELVIN) * 2.44e-8
+        return max(1.5, k_bp + k_el_normal)
     return max(1.5, float(L_22_val))
 
 def fast_emd_sift(signal, max_sift=3):
@@ -657,9 +892,10 @@ def berechne_hht_analyse(
         return envelope_full, inst_freq_full, 0.0
 
     if eemd_active:
+        rng_eemd = np.random.default_rng(1916)
         imf_ensemble = []
         for _ in range(n_ensembles):
-            noise = np.random.normal(0.0, noise_std * std_sig, size=len(ac_act))
+            noise = rng_eemd.normal(0.0, noise_std * std_sig, size=len(ac_act))
             imf1 = fast_emd_sift(ac_act + noise, max_sift=3)
             imf_ensemble.append(imf1)
         target_mode = np.mean(imf_ensemble, axis=0)
@@ -867,6 +1103,13 @@ class ZirkulaererSchildSimuliert:
         self.current_theta = 45.0   
         self.helix_material = ZylinderHelixMaterialKlasse(ambient_temp, material_typ)
         self.gitter = erzeuge_kreisscheiben_gitter(diameter, n_radial=20, n_winkel=32)
+        n_g = len(self.gitter)
+        self.last_grid_data = {
+            "spatial_jf": [0.0] * n_g,
+            "spatial_jb": [0.0] * n_g,
+            "spatial_ne": [N_E_BODEN] * n_g,
+            "spatial_T": [self.temp_center] * n_g,
+        }
 
     def berechne_aktuelle_masse(self, a_platte=None):
         delta_T = self.temp_center - (self.ambient_temp + 273.15)
@@ -912,8 +1155,7 @@ class ZirkulaererSchildSimuliert:
         sputter_yield = sheath_data.get("sputter_yield", 0.0)
         
         # Echte atomare Materialbasis mit Avogadro-Konstante und Molmasse
-        N_A = 6.02214076e23
-        atom_volume = self.molar_mass / (max(100.0, self.density) * N_A)
+        atom_volume = self.molar_mass / (max(100.0, self.density) * N_AVOGADRO)
 
         # --- MAGNETISCHER SPIEGEL: REFLEXION VOR DEM SUPRALEITER ---
         # B_total baut eine magnetische Barriere auf:
@@ -950,8 +1192,7 @@ class ZirkulaererSchildSimuliert:
             p_vap = 0.0
 
         # 2. Kontinuierlicher Massen- und Dickenabtrag ins Vakuum (Hertz-Knudsen-Gleichung)
-        N_A = 6.02214076e23
-        m_atom = self.molar_mass / N_A  # Masse eines einzelnen Atoms/Moleküls [kg]
+        m_atom = self.molar_mass / N_AVOGADRO  # Masse eines einzelnen Atoms/Moleküls [kg]
         
         if current_temp_kelvin > 0 and p_vap > 0:
             # Exakter Hertz-Knudsen-Massenfluss: m_dot = p_vap * sqrt(m_atom / (2 * pi * k_B * T))
@@ -1145,6 +1386,8 @@ class ZirkulaererSchildSimuliert:
             * math.cos(omega_helix * tau) * zylinder_metrik["interferenz_mod"]
         )
 
+        sheath_data["d_sheath_m"] = 0.0
+        sheath_data["p_cluster_pa"] = 0.0
         if tau > 0 and self.d1_eff > 0:
             # --- SCHRITT 1: GEOMETRISCHE OBERFLÄCHE DER KREISSCHEIBE ---
             radius = self.diameter / 2.0
@@ -1238,6 +1481,7 @@ class ZirkulaererSchildSimuliert:
 
             # Rotation, Biermann-Feld und London-Moment drücken die Randschicht zusammen:
             d_sheath = max(1e-10, (3.5 * lambda_debye * faktor_child) / pinch_faktor)
+            sheath_data["d_sheath_m"] = d_sheath
 
             # 2. Mittlere freie Weglänge lambda_mfp im Restgas
             d_mol = 3.6e-10
@@ -1323,6 +1567,7 @@ class ZirkulaererSchildSimuliert:
                 # 6. Kinetischer Impulsdruck und Einstromwärme der Nanopartikel
                 n_grain = max(1e10, n_e_curr * 1e-4)  # Cluster-Dichte im Plasma
                 p_cluster_druck = n_grain * m_cluster * (v_flux**2)
+                sheath_data["p_cluster_pa"] = p_cluster_druck
                 q_cluster_waerme = 0.5 * p_cluster_druck * v_flux
 
                 # 7. GRENZFLÄCHENPOTENZIAL epsilon_d FÜR SPINMODUL (H_dot = 2t + ed_shift)
@@ -1483,7 +1728,7 @@ class ZirkulaererSchildSimuliert:
 
         return vx_front, vy_tot, j_f, j_b, induktion_val, self.d1_eff, self.temp_center, zylinder_metrik["z_metrik"], zylinder_metrik, self.current_theta, 1.0, self.defect_center
 
-def fuehre_simulation_mit_option(regler):
+def _berechne_simulation_ungecacht(regler):
     v_s_rel = 0.0 
     d_atom_min = get_atomic_layer_thickness(regler.get("material_typ", "Supraleiter"))
     d1_val = max(d_atom_min, regler["d1_val"])
@@ -1534,7 +1779,7 @@ def fuehre_simulation_mit_option(regler):
             alpha_plasma = (2.0 * math.pi / max(1e-9, lambda_val)) * math.sqrt(max(0.0, term))
 
     alpha_total = alpha_plasma + alpha_townsend
-    E0_eff_gas = E0_val * math.exp(-alpha_total * L_gas)
+    E0_eff_gas = E0_si_eff * math.exp(-alpha_total * L_gas)
 
     T_FRONT = max(0.3, 0.4 + (d1_val / 0.6) * 0.4 + (v_s_rel * 1.0))
     T_MAX_DYN = T_FRONT + 12.0
@@ -1615,13 +1860,33 @@ def fuehre_simulation_mit_option(regler):
     u_cpass_list, zeta_sml_list, wkb_iso_list = [], [], []
     liss_I_list, liss_Q_list, liss_ref_list = [], [], []
 
+    # Neue erstklassige Diagnose- & Subslot-Zeitreihen (OES-Linienpaar, Randschicht, Kinematik)
+    t_cold_ev_amb = compute_T_e_eV(0.0, 0.0, aktives_gas=aktives_gas, ambient_temp_k=ambient_temp + 273.15)
+    te_ev_list, ne_m3_list = [], []
+    phi_sheath_list, d_sheath_list, ion_flux_list, p_cluster_list = [], [], [], []
+    env_list, e0_gas_list, p_treib_list = [], [], []
+    oes_459_list, oes_k322_list, oes_k459_list = [], [], []
+    temp_front_list, temp_back_list, spin_phase_list = [], [], []
+    s_path_list, doppler_ax_list = [], []
+
+    b_total_tesla = 0.0
+    vf = 0.0
+    sheath = {
+        "ion_flux": 0.0, "sputter_yield": 0.0, "eff_sputter_yield": 0.0,
+        "n_e_m3": N_E_BODEN, "T_e_eV": t_cold_ev_amb,
+        "phi_sheath_V": 0.0, "E_ion_eV": 0.0,
+        "v_Bohm_m_s": 0.0, "power_density_W_m2": 0.0,
+        "d_sheath_m": 0.0, "p_cluster_pa": 0.0,
+        "aktives_gas": aktives_gas,
+    }
+
     while t <= T_MAX_DYN:
         beta_rel = min(0.99, max(0.0, v_s_rel))
         rel_doppler_faktor = math.sqrt(max(1e-6, (1.0 - beta_rel) / (1.0 + beta_rel)))
         omega = omega_base * rel_doppler_faktor
 
         current_t_c = schild.temp_center - 273.15
-        b_feld_aktuell = b_total_tesla if "b_total_tesla" in locals() else 0.0
+        b_feld_aktuell = b_total_tesla
         delta_skin = get_dynamic_skin_depth(material_typ, current_t_c, omega, b_field=b_feld_aktuell)
 
         L_aktuell = max(1e-4, L_gas + s_path)
@@ -1639,7 +1904,7 @@ def fuehre_simulation_mit_option(regler):
         F_source = E0_si_eff * envelope
 
         # 1. Gedämpfte Plasma-Abschirmung im Schleifenkopf (verhindert Periode-2-Ping-Pong)
-        n_e_spalt = sheath.get("n_e_m3", N_E_BODEN) if "sheath" in locals() else N_E_BODEN
+        n_e_spalt = sheath.get("n_e_m3", N_E_BODEN)
         if aktives_gas != "Vakuum" and n_e_spalt > N_E_BODEN * 1.05:
             omega_p_spalt = math.sqrt((n_e_spalt * (E_CHARGE ** 2)) / (EPSILON_0 * M_ELEC))
             lambda_p_spalt = (2.0 * math.pi * C_LIGHT) / max(1e-6, omega_p_spalt)
@@ -1688,7 +1953,14 @@ def fuehre_simulation_mit_option(regler):
             drehmoment_list.append(0.0)
     
             tau = 0.0
-            sheath = {"ion_flux": 0.0, "sputter_yield": 0.0, "n_e_m3": 1.0e4, "v_Bohm_m_s": 0.0, "power_density_W_m2": 0.0, "aktives_gas": aktives_gas}
+            sheath = {
+                "ion_flux": 0.0, "sputter_yield": 0.0, "eff_sputter_yield": 0.0,
+                "n_e_m3": N_E_BODEN, "T_e_eV": t_cold_ev_amb,
+                "phi_sheath_V": 0.0, "E_ion_eV": 0.0,
+                "v_Bohm_m_s": 0.0, "power_density_W_m2": 0.0,
+                "d_sheath_m": 0.0, "p_cluster_pa": 0.0,
+                "aktives_gas": aktives_gas,
+            }
 
         else:
             tau = t - T_FRONT
@@ -1818,8 +2090,9 @@ def fuehre_simulation_mit_option(regler):
 
                 # 1. Mechanismus A: Feld-Transmission inkl. Schelkunoff-Mehrfachreflexion & Tinkham-G0-Film
                 sigma_back_akt = max(1e3, get_dynamic_conductivity(material_typ, current_temp_celsius, b_total_tesla))
+                sigma_tink_back = max(1e3, get_normal_state_conductivity(material_typ, current_temp_celsius, b_total_tesla))
                 _, m_mult_back = berechne_schelkunoff_mehrfachreflexion_db(d1_eff, delta_skin, sigma_back_akt)
-                tink_back = berechne_fuchs_sondheimer_tinkham_schirmung(d_film_m, sigma_back_akt)
+                tink_back = berechne_fuchs_sondheimer_tinkham_schirmung(d_film_m, sigma_tink_back)
                 transmissions_faktor = min(
                     1.0,
                     (math.exp(-d1_eff / max(d_atom, delta_skin)) / max(1e-3, m_mult_back))
@@ -1928,7 +2201,6 @@ def fuehre_simulation_mit_option(regler):
 
         # --- MODUS: FEST EINGESPANNTE SCHEIBE ---
         platte_fest = bool(regler.get("platte_fest", True))
-
         if platte_fest:
             v_s_rel = 0.0
             acceleration = 0.0
@@ -1937,14 +2209,6 @@ def fuehre_simulation_mit_option(regler):
             max_omega_rot = 0.0
             if drehzahl_rpm_list:
                 drehzahl_rpm_list[-1] = 0.0
-        else:
-            v_s_rel = min(0.95, max(0.0, v_s_rel + (acceleration / C_LIGHT) * dt))
-            s_path += v_s_rel * C_LIGHT * dt
-
-        max_accel_val = max(max_accel_val, acceleration)
-        max_v_s_rel = max(max_v_s_rel, v_s_rel)
-        accel_list.append(acceleration)
-        v_s_history.append(v_s_rel * C_LIGHT)
 
         sheath["omega_rot"] = omega_rot
         sheath["omega_vortex"] = max(abs(omega_rot), abs(sheath.get("omega_exb", 0.0)))
@@ -1957,34 +2221,46 @@ def fuehre_simulation_mit_option(regler):
             E0_eff_gas, theta_deg, omega, tau, delta_skin, dt, sheath_data=sheath, v_s_rel=v_s_rel, gas_pressure_pa=gas_pressure_pa, ell=ell_val
         )
 
+        # Synchronen Zone-1-Clusterdruck auf Gesamtdruck & relativistische 5A-Freiflugkinematik addieren
+        p_cluster_akt = float(sheath.get("p_cluster_pa", 0.0)) if t >= T_FRONT else 0.0
+        p_treibend_gesamt += p_cluster_akt
+
+        if not platte_fest:
+            if t >= T_FRONT and p_cluster_akt > 0.0:
+                a_pl_akt = math.pi * ((diam_val / 2.0) ** 2)
+                acceleration += (p_cluster_akt * a_pl_akt) / max(1.0, schild.berechne_aktuelle_masse(a_pl_akt))
+            gamma_z_akt = 1.0 / math.sqrt(max(1e-6, 1.0 - (min(0.99, max(0.0, v_s_rel)) ** 2)))
+            acceleration = acceleration / (gamma_z_akt ** 3)
+            v_s_rel = min(0.95, max(0.0, v_s_rel + (acceleration / C_LIGHT) * dt))
+            s_path += v_s_rel * C_LIGHT * dt
+
+        max_accel_val = max(max_accel_val, acceleration)
+        max_v_s_rel = max(max_v_s_rel, v_s_rel)
+        accel_list.append(acceleration)
+        v_s_history.append(v_s_rel * C_LIGHT)
+
         # --- MECHANISCHE SPANNUNG: FEST EINGESPANNTER RAND ---
         radius_scheibe = diam_val / 2.0
-        
-        # Maximale Biegung durch Axialdruck am Plattenrand
         sigma_b = 0.75 * p_treibend_gesamt * ((radius_scheibe / max(1e-4, d1_eff)) ** 2)
-
-        # Torsionsschubspannung am Außenrand durch das Drehmoment (Lorentz + Chiral Phonon)
         mantelflaeche = 2.0 * math.pi * radius_scheibe * max(1e-4, d1_eff)
         tau_torsion = tau_netto / max(1e-6, mantelflaeche * radius_scheibe)
-
-        # Von-Mises-Vergleichsspannung (Kombination aus Biegung und phononischer Scherung)
         sigma_vergleich = math.sqrt(sigma_b**2 + 3.0 * (tau_torsion**2))
-        
-        # Warmstreckgrenze abrufen und reale Auslastung berechnen
+
         current_temp_c = mean_t - 273.15
-        re_warm = berechne_warmstreckgrenze_s235(current_temp_c) if material_typ == "S235-Stahl" else 235e6
-        
+        re_warm = berechne_warmstreckgrenze_material(material_typ, current_temp_c)
+
         auslastung = sigma_vergleich / re_warm
         sigma_bieg_list.append(sigma_vergleich)
         auslastung_list.append(auslastung)
         re_warm_list.append(re_warm)
-            
+
         vf = 0.35 * math.sqrt(vx**2 + vy**2)
-        sigma_dyn_curr = get_dynamic_conductivity(material_typ, mean_t - 273.15)
-        skin_faktor = min(10.0, d1_eff / max(1e-6, delta_skin)) 
+        sigma_dyn_curr = get_dynamic_conductivity(material_typ, current_temp_c)
+        sigma_tink_curr = max(1e3, get_normal_state_conductivity(material_typ, current_temp_c, b_total_tesla))
+        skin_faktor = min(10.0, d1_eff / max(1e-6, delta_skin))
         p_joule = ((j_f**2) / max(1e3, sigma_dyn_curr)) * skin_faktor
         b_mult_db, _ = berechne_schelkunoff_mehrfachreflexion_db(d1_eff, delta_skin, sigma_dyn_curr)
-        tinkham_akt = berechne_fuchs_sondheimer_tinkham_schirmung(d_film_m, sigma_dyn_curr)
+        tinkham_akt = berechne_fuchs_sondheimer_tinkham_schirmung(d_film_m, sigma_tink_curr)
         absorption_db = (
             8.686 * (d1_eff / max(1e-6, delta_skin))
             + b_mult_db
@@ -2172,11 +2448,15 @@ def fuehre_simulation_mit_option(regler):
         u_tangential_list.append(u_tangential_dynamisch)
 
         # =================================================================
-        # PHYSIKALISCH ABSOLUTE OES-PHOTONENEMISSIONSRATE & MCWHIRTER-CHECK & FLUCHTFAKTOR
+        # PHYSIKALISCH ABSOLUTE OES-PHOTONENEMISSIONSRATE & ZWEI-LINIEN-PAAR
         # =================================================================
-        if t < T_FRONT or envelope <= 0.0:
+        ist_iridium_oes = ("Iridium" in aktives_gas) or (material_typ == "Iridium")
+        N_photons_459_eff = 0.0
+        k_atom_322_akt = 1.0
+        k_atom_459_akt = 1.0
+
+        if t < T_FRONT or envelope <= 0.0 or E0_eff_gas <= 0.0:
             N_photons_eff = 0.0
-            P_oes_vol = 0.0
             plte_aktiv = False
         else:
             t_e_ev = max(0.05, sheath.get("T_e_eV", 1.5))
@@ -2184,24 +2464,25 @@ def fuehre_simulation_mit_option(regler):
             ambient_k = ambient_temp + 273.15
 
             # 1. Alle atomaren & spektralen Parameter in EINEM gemeinsamen Block (inkl. Punkt E: Iridium):
-            if ("Iridium" in aktives_gas) or (material_typ == "Iridium"):
+            if ist_iridium_oes:
                 # Ir I UV-Resonanzlinie bei 322.08 nm (5d8 6s 4F_9/2 <- angeregtes 4.20 eV Niveau)
-                lambda_m = 322.08e-9
-                delta_e_ev = 4.20
-                A_ul = 5.20e7
-                f_lu = 0.097
-                g0, gu, gl = 10.0, 12.0, 10.0
+                l1_spec = IRIDIUM_OES_LINIENPAAR["L1"]
+                lambda_m = l1_spec["lambda_nm"] * 1e-9
+                delta_e_ev = l1_spec["delta_e_ev"]
+                A_ul = l1_spec["A_ul"]
+                f_lu = l1_spec["f_lu"]
+                g0, gu, gl = l1_spec["g0"], l1_spec["gu"], l1_spec["gl"]
                 m_atom_kg = 0.1922 / N_AVOGADRO
 
                 sputter_flux = sheath.get("ion_flux", 0.0) * sheath.get(
-                  "eff_sputter_yield", sheath.get("sputter_yield", 0.0)
-              )
+                    "eff_sputter_yield", sheath.get("sputter_yield", 0.0)
+                )
                 ir_oberflaechen_anteil = 1.0 if material_typ == "Iridium" else getattr(schild, "cluster_coverage", 0.0)
                 n_sputter_ir = (sputter_flux * ir_oberflaechen_anteil) / max(100.0, sheath.get("v_Bohm_m_s", 1.0))
                 n_aerosol_ir = (0.05 * gas_pressure_pa / (KB_BOLTZMANN * ambient_k)) if ("Iridium" in aktives_gas) else 0.0
 
                 n_emit = max(1e12, n_sputter_ir + n_aerosol_ir)
-                n_lower = n_emit * 0.80  # Stark besetztes 5d-Grund-/Metastabilniveau
+                n_lower = n_emit * l1_spec["low_frac"]  # Stark besetztes 5d-Grund-/Metastabilniveau
 
             elif is_cobalt:
                 # Co I bei 345.35 nm (Sputter-Dampf)
@@ -2212,8 +2493,8 @@ def fuehre_simulation_mit_option(regler):
                 g0, gu, gl = 10.0, 8.0, 10.0
                 m_atom_kg = 0.058933 / N_AVOGADRO
                 sputter_flux = sheath.get("ion_flux", 0.0) * sheath.get(
-                  "eff_sputter_yield", sheath.get("sputter_yield", 0.0)
-              )
+                    "eff_sputter_yield", sheath.get("sputter_yield", 0.0)
+                )
                 n_emit = max(1e12, sputter_flux / max(100.0, sheath.get("v_Bohm_m_s", 1.0)))
                 n_lower = n_emit * 0.85  # Hohe Grundzustandsdichte im Metalldampf
 
@@ -2250,43 +2531,80 @@ def fuehre_simulation_mit_option(regler):
                 n_emit = max(1e14, gas_pressure_pa / (KB_BOLTZMANN * ambient_k))
                 n_lower = max(1e12, n_emit * 0.001)
 
-            # 2. Photonenenergie h * nu [Joule]
-            h_planck = 6.62607015e-34
-            e_photon = h_planck * C_LIGHT / lambda_m
-
-            # 3. McWhirter-Kriterium prüfen (pLTE vs. Corona)
+            # 2. McWhirter-Kriterium prüfen (pLTE vs. Corona)
             ne_crit = 1.72e20 * math.sqrt(t_e_ev) * (delta_e_ev ** 3)
             plte_aktiv = (ne_curr >= ne_crit)
             exp_term = math.exp(-min(50.0, delta_e_ev / t_e_ev))
-            
+            gaunt_P = 0.15
+
             if plte_aktiv:
-                # Niveaubesetzung n_u im thermischen pLTE-Gleichgewicht [1/m^3]
                 n_u = n_emit * (gu / g0) * exp_term
                 N_photons_vol = n_u * A_ul
+                k_base_1 = (gu / g0) * A_ul
             else:
-                # Corona-Kinetik über Van-Regemorter Stoßanregung
-                gaunt_P = 0.15
                 sigma_v = 3.2e-13 * f_lu * (math.sqrt(t_e_ev) / delta_e_ev) * exp_term * gaunt_P
                 N_photons_vol = ne_curr * n_emit * sigma_v
+                k_base_1 = f_lu / delta_e_ev
 
-            # 4. Selbstabsorption & Fluchtfaktor theta_ul (Mewe / Holstein)
+            # 3. Selbstabsorption & Fluchtfaktor theta_ul (Mewe / Holstein)
             t_gas_k = max(ambient_k, float(np.mean(schild.T_radial)))
             k_ul_nenner = 8.0 * (math.pi ** 1.5)
             thermo_term = math.sqrt(m_atom_kg / max(1e-30, 2.0 * KB_BOLTZMANN * t_gas_k))
             k_ul = (lambda_m ** 3 / k_ul_nenner) * (gu / gl) * n_lower * A_ul * thermo_term
 
-            # Optische Weglänge im Plasma-Spalt
             r_char = max(1e-4, min(diam_val / 2.0, L_aktuell))
             tau_optisch = max(0.0, k_ul * r_char)
-
-            # Mewe-Fluchtfaktor (1967): dämpft bei hohem tau das Signal physikalisch ab
             theta_ul = (2.0 - math.exp(-min(50.0, tau_optisch / 1000.0))) / (1.0 + tau_optisch)
 
             # Reale, aus dem Plasma austretende Photonenrate [Photonen / (m^3 * s)]
             N_photons_eff = N_photons_vol * theta_ul
-            P_oes_vol = N_photons_eff * e_photon
+            k_atom_322_akt = k_base_1 * theta_ul
+
+            # 4. Parallele zweite Iridium-Linie (Ir I 459.25 nm, E_u2 = 2.70 eV) fuer Live-Boltzmann-OES
+            if ist_iridium_oes:
+                l2_spec = IRIDIUM_OES_LINIENPAAR["L2"]
+                lam2_m = l2_spec["lambda_nm"] * 1e-9
+                de2_ev = l2_spec["delta_e_ev"]
+                exp_term_2 = math.exp(-min(50.0, de2_ev / t_e_ev))
+                if plte_aktiv:
+                    N_phot_vol_2 = n_emit * (l2_spec["gu"] / l2_spec["g0"]) * exp_term_2 * l2_spec["A_ul"]
+                    k_base_2 = (l2_spec["gu"] / l2_spec["g0"]) * l2_spec["A_ul"]
+                else:
+                    sigma_v2 = 3.2e-13 * l2_spec["f_lu"] * (math.sqrt(t_e_ev) / de2_ev) * exp_term_2 * gaunt_P
+                    N_phot_vol_2 = ne_curr * n_emit * sigma_v2
+                    k_base_2 = l2_spec["f_lu"] / de2_ev
+                n_lower_2 = n_emit * l2_spec["low_frac"]
+                k_ul_2 = (
+                    ((lam2_m ** 3) / k_ul_nenner)
+                    * (l2_spec["gu"] / l2_spec["gl"])
+                    * n_lower_2
+                    * l2_spec["A_ul"]
+                    * thermo_term
+                )
+                tau_opt_2 = max(0.0, k_ul_2 * r_char)
+                theta_ul_2 = (2.0 - math.exp(-min(50.0, tau_opt_2 / 1000.0))) / (1.0 + tau_opt_2)
+                N_photons_459_eff = N_phot_vol_2 * theta_ul_2
+                k_atom_459_akt = k_base_2 * theta_ul_2
 
         oes_list.append(N_photons_eff)
+        oes_459_list.append(N_photons_459_eff)
+        oes_k322_list.append(k_atom_322_akt)
+        oes_k459_list.append(k_atom_459_akt)
+
+        te_ev_list.append(float(sheath.get("T_e_eV", t_cold_ev_amb)))
+        ne_m3_list.append(float(max(N_E_BODEN, sheath.get("n_e_m3", N_E_BODEN))))
+        phi_sheath_list.append(float(sheath.get("phi_sheath_V", 0.0)))
+        d_sheath_list.append(float(sheath.get("d_sheath_m", 0.0)))
+        ion_flux_list.append(float(sheath.get("ion_flux", 0.0)))
+        p_cluster_list.append(float(sheath.get("p_cluster_pa", 0.0)))
+        env_list.append(float(envelope))
+        e0_gas_list.append(float(E0_eff_gas))
+        p_treib_list.append(float(p_treibend_gesamt))
+        temp_front_list.append(float(schild.temp_front))
+        temp_back_list.append(float(schild.temp_back))
+        spin_phase_list.append(float(spin_ph_akt))
+        s_path_list.append(float(s_path))
+        doppler_ax_list.append(float(rel_doppler_faktor))
 
         t_list.append(t)
         vx_list.append(vx); vy_list.append(vy); vf_list.append(vf)
@@ -2398,6 +2716,25 @@ def fuehre_simulation_mit_option(regler):
         "zeta_sml_sig": np.array(zeta_sml_list),
         "wkb_iso_sig": np.array(wkb_iso_list),
         "oes_raw": np.where(puls_aktiv_mask, np.array(oes_list), 0.0),
+        "oes_raw_459": np.where(puls_aktiv_mask, np.array(oes_459_list), 0.0),
+        "oes_k_atom_322": np.where(puls_aktiv_mask, np.array(oes_k322_list), 1.0),
+        "oes_k_atom_459": np.where(puls_aktiv_mask, np.array(oes_k459_list), 1.0),
+        "T_e_eV": np.array(te_ev_list),
+        "n_e_m3": np.array(ne_m3_list),
+        "puls_envelope": np.array(env_list),
+        "E0_eff_gas_sig": np.array(e0_gas_list),
+        "phi_sheath_sig": np.array(phi_sheath_list),
+        "d_sheath_sig": np.array(d_sheath_list),
+        "ion_flux_sig": np.array(ion_flux_list),
+        "p_cluster_sig": np.array(p_cluster_list),
+        "p_treibend_sig": np.array(p_treib_list),
+        "temp_front_kelvin": np.array(temp_front_list),
+        "temp_back_kelvin": np.array(temp_back_list),
+        "j_L_raw": np.array(j_L_list),
+        "e_cpass_raw": np.array(e_cpass_list),
+        "spin_phase_sig": np.array(spin_phase_list),
+        "s_path_sig": np.array(s_path_list),
+        "doppler_axial_sig": np.array(doppler_ax_list),
     }
 
 
@@ -2447,6 +2784,247 @@ def fuehre_simulation_mit_option(regler):
         "aspect_ratio": aspect_ratio,
         "max_oes": float(np.max(oes_list)) if len(oes_list) > 0 else 0.0
     }
+
+
+# =============================================================================
+# 4A. HASH-GESICHERTER SIMULATIONS-ZWISCHENSPEICHER (TERMINAL, CI & GUI)
+# Speichert Zeitreihen pickle-frei (.npz + .json) unter .cache_spintronic/
+# mit automatischer SHA-256-Invalidierung ueber Spintronic.py + Spinmodul.py + regler.
+# =============================================================================
+_SIM_CACHE_FORMAT = "spintronic_sim_cache_v5_1"
+_GRID_LIST_KEYS = ("gitter_jf", "gitter_ne", "gitter_temp_map")
+_SCALAR_SIGNAL_KEYS = ("T_FRONT", "max_temp")
+
+
+def _ermittle_cache_verzeichnis(cache_dir=None):
+    if cache_dir:
+        return os.path.abspath(cache_dir)
+    env_dir = os.environ.get("SPINTRONIC_CACHE_DIR", "").strip()
+    if env_dir:
+        return os.path.abspath(env_dir)
+    basis = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
+    return os.path.join(basis, ".cache_spintronic")
+
+
+def _datei_sha256(pfad):
+    if not pfad or not os.path.isfile(pfad):
+        return "missing"
+    h = hashlib.sha256()
+    with open(pfad, "rb") as fb:
+        while True:
+            chunk = fb.read(65536)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def kanonisiere_regler(regler):
+    """Bringt ein beliebiges Regler-Woerterbuch in eine eindeutige, typstabile Normalform."""
+    theta_deg_val = float(regler["theta_deg"])
+    kanon = {
+        "d1_val": repr(float(regler["d1_val"])),
+        "diam_val": repr(float(regler["diam_val"])),
+        "gas_pressure_pa": repr(float(regler.get("gas_pressure_pa", 1.0))),
+        "gas_distance": repr(float(regler.get("gas_distance", 0.05))),
+        "E0_val": repr(float(regler["E0_val"])),
+        "lambda_val": repr(float(regler["lambda_val"])),
+        "theta_deg": repr(theta_deg_val),
+        "theta_pol_deg": repr(float(regler.get("theta_pol_deg", theta_deg_val))),
+        "cone_deg": repr(float(regler.get("cone_deg", 45.0))),
+        "oam_ell": int(regler.get("oam_ell", 1)),
+        "ambient_temp": repr(float(regler.get("ambient_temp", -196.0))),
+        "sam_sigma": repr(float(regler.get("sam_sigma", 1.0))),
+        "d_film_nm": repr(float(regler.get("d_film_nm", 10.0))),
+        "d_ci_nm": repr(float(regler.get("d_ci_nm", 500.0))),
+        "material_typ": str(regler.get("material_typ", "Supraleiter")),
+        "gas_typ": str(regler.get("gas_typ", "")),
+        "highz_active": bool(regler.get("highz_active", False)),
+        "eemd_active": bool(regler.get("eemd_active", False)),
+        "platte_fest": bool(regler.get("platte_fest", True)),
+        "is_dust": bool(regler.get("is_dust", False)),
+    }
+    ignoriere = set(kanon.keys()) | {"use_cache", "omega_rot"}
+    for zusatz_k in sorted(k for k in regler.keys() if k not in ignoriere):
+        val = regler[zusatz_k]
+        kanon[str(zusatz_k)] = repr(float(val)) if isinstance(val, float) else val
+    return kanon
+
+
+def berechne_simulations_cache_key(regler):
+    eigen_pfad = os.path.abspath(__file__) if "__file__" in globals() else ""
+    payload = {
+        "format": _SIM_CACHE_FORMAT,
+        "spintronic_sha256": _datei_sha256(eigen_pfad),
+        "spinmodul_sha256": _datei_sha256(SPINMODUL_PFAD),
+        "regler": kanonisiere_regler(regler),
+    }
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()[:24]
+
+
+def _speichere_simulation_im_cache(res, regler, cache_key, cache_dir=None):
+    ziel_dir = _ermittle_cache_verzeichnis(cache_dir)
+    os.makedirs(ziel_dir, exist_ok=True)
+    sig = res["signals"]
+
+    arrays_to_save = {}
+    for k, v in sig.items():
+        if k == "gitter_coords" or k in _SCALAR_SIGNAL_KEYS:
+            continue
+        if k in _GRID_LIST_KEYS:
+            arrays_to_save[k] = np.asarray(v, dtype=np.float64)
+        elif isinstance(v, np.ndarray):
+            arrays_to_save[k] = np.asarray(v, dtype=np.float64)
+
+    top_scalars = {
+        k: (v.item() if isinstance(v, np.generic) else v)
+        for k, v in res.items()
+        if k != "signals"
+    }
+    meta_doc = {
+        "format": _SIM_CACHE_FORMAT,
+        "cache_key": cache_key,
+        "regler_input": {
+            str(k): (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v)
+            for k, v in regler.items()
+            if k != "use_cache"
+        },
+        "regler_kanon": kanonisiere_regler(regler),
+        "diam_val": float(regler["diam_val"]),
+        "n_radial": 20,
+        "n_winkel": 32,
+        "scalar_signals": {k: float(sig[k]) for k in _SCALAR_SIGNAL_KEYS if k in sig},
+        "top_level": top_scalars,
+    }
+
+    npz_final = os.path.join(ziel_dir, f"sim_{cache_key}.npz")
+    json_final = os.path.join(ziel_dir, f"sim_{cache_key}.json")
+    latest_final = os.path.join(ziel_dir, "latest_run.json")
+
+    fd_npz, tmp_npz = tempfile.mkstemp(prefix=f"sim_{cache_key}_", suffix=".npz", dir=ziel_dir)
+    os.close(fd_npz)
+    try:
+        np.savez_compressed(tmp_npz, **arrays_to_save)
+        os.replace(tmp_npz, npz_final)
+    finally:
+        if os.path.exists(tmp_npz):
+            os.remove(tmp_npz)
+
+    fd_js, tmp_js = tempfile.mkstemp(prefix=f"sim_{cache_key}_", suffix=".json", dir=ziel_dir)
+    os.close(fd_js)
+    try:
+        with open(tmp_js, "w", encoding="utf-8") as fh:
+            json.dump(meta_doc, fh, indent=2, ensure_ascii=False)
+        os.replace(tmp_js, json_final)
+    finally:
+        if os.path.exists(tmp_js):
+            os.remove(tmp_js)
+
+    fd_lt, tmp_lt = tempfile.mkstemp(prefix="latest_", suffix=".json", dir=ziel_dir)
+    os.close(fd_lt)
+    try:
+        with open(tmp_lt, "w", encoding="utf-8") as fh:
+            json.dump({"cache_key": cache_key, "regler": meta_doc["regler_input"]}, fh, indent=2, ensure_ascii=False)
+        os.replace(tmp_lt, latest_final)
+    finally:
+        if os.path.exists(tmp_lt):
+            os.remove(tmp_lt)
+
+
+def _lade_simulation_aus_cache(cache_key, cache_dir=None):
+    ziel_dir = _ermittle_cache_verzeichnis(cache_dir)
+    npz_pfad = os.path.join(ziel_dir, f"sim_{cache_key}.npz")
+    json_pfad = os.path.join(ziel_dir, f"sim_{cache_key}.json")
+    if not (os.path.isfile(npz_pfad) and os.path.isfile(json_pfad)):
+        return None
+
+    with open(json_pfad, "r", encoding="utf-8") as fh:
+        meta_doc = json.load(fh)
+    if meta_doc.get("format") != _SIM_CACHE_FORMAT:
+        return None
+
+    signals_rebuilt = {}
+    with np.load(npz_pfad, allow_pickle=False) as dat_npz:
+        for k in dat_npz.files:
+            arr = np.array(dat_npz[k], dtype=np.float64, copy=True)
+            if k in _GRID_LIST_KEYS:
+                signals_rebuilt[k] = arr.tolist()
+            else:
+                signals_rebuilt[k] = arr
+
+    for sk, sv in meta_doc.get("scalar_signals", {}).items():
+        signals_rebuilt[sk] = float(sv)
+
+    signals_rebuilt["gitter_coords"] = erzeuge_kreisscheiben_gitter(
+        float(meta_doc["diam_val"]),
+        n_radial=int(meta_doc.get("n_radial", 20)),
+        n_winkel=int(meta_doc.get("n_winkel", 32)),
+    )
+
+    out = dict(meta_doc["top_level"])
+    out["signals"] = signals_rebuilt
+    return out
+
+
+def lade_oder_berechne_simulation(regler, use_cache=True, cache_dir=None):
+    """
+    Zentraler Einstiegspunkt fuer Terminal-Pruefskripte, Subslots und GUI:
+    Nutzt bei unveraendertem Code & Regler-Satz den schnellen .npz-Zwischenspeicher.
+    """
+    env_no_cache = os.environ.get("SPINTRONIC_NO_CACHE", "").strip() in ("1", "true", "TRUE", "yes")
+    cache_aktiv = bool(use_cache) and bool(regler.get("use_cache", True)) and (not env_no_cache)
+    if not cache_aktiv:
+        return _berechne_simulation_ungecacht(regler)
+
+    cache_key = berechne_simulations_cache_key(regler)
+    try:
+        treffer = _lade_simulation_aus_cache(cache_key, cache_dir=cache_dir)
+        if treffer is not None:
+            return treffer
+    except (OSError, ValueError, KeyError):
+        pass
+
+    res_frisch = _berechne_simulation_ungecacht(regler)
+    try:
+        _speichere_simulation_im_cache(res_frisch, regler, cache_key, cache_dir=cache_dir)
+    except OSError:
+        pass
+    return res_frisch
+
+
+def lade_letzte_simulation(cache_dir=None):
+    """Laedt den zuletzt ausgefuehrten Simulationslauf samt zugehoerigem Regler-Satz aus dem Cache."""
+    ziel_dir = _ermittle_cache_verzeichnis(cache_dir)
+    latest_pfad = os.path.join(ziel_dir, "latest_run.json")
+    if not os.path.isfile(latest_pfad):
+        return None, None
+    with open(latest_pfad, "r", encoding="utf-8") as fh:
+        info = json.load(fh)
+    ck = info.get("cache_key", "")
+    regler_last = info.get("regler", {})
+    if not ck or berechne_simulations_cache_key(regler_last) != ck:
+        return None, None
+    res = _lade_simulation_aus_cache(ck, cache_dir=cache_dir)
+    return res, regler_last
+
+
+def leere_simulations_cache(cache_dir=None):
+    """Entfernt alle zwischengespeicherten .npz/.json-Eintraege im Simulations-Cache."""
+    ziel_dir = _ermittle_cache_verzeichnis(cache_dir)
+    entfernt = 0
+    if os.path.isdir(ziel_dir):
+        for fn in os.listdir(ziel_dir):
+            if fn.endswith((".npz", ".json")):
+                os.remove(os.path.join(ziel_dir, fn))
+                entfernt += 1
+    return entfernt
+
+
+def fuehre_simulation_mit_option(regler, use_cache=None):
+    if use_cache is None:
+        use_cache = bool(regler.get("use_cache", True))
+    return lade_oder_berechne_simulation(regler, use_cache=use_cache)
 
 
 def berechne_vollstaendiges_system_dynamisch(regler):
@@ -2524,7 +3102,7 @@ def kalibriere_heydemann_ellipse(u_arr, v_arr):
 
     C_val = max(1e-9, -c1)
     gain_ratio = math.sqrt(C_val)
-    sin_skew = float(np.clip(-c2 / (2.0 * math.sqrt(C_val)), -0.99, 0.99))
+    sin_skew = float(np.clip(c2 / (2.0 * math.sqrt(C_val)), -0.99, 0.99))
     phase_skew_deg = math.degrees(math.asin(sin_skew))
 
     det_center = 4.0 * C_val - (c2 ** 2)
@@ -2535,7 +3113,8 @@ def kalibriere_heydemann_ellipse(u_arr, v_arr):
         u0, v0 = 0.0, 0.0
 
     r_eff_sq = max(1e-12, c0 + (u0 ** 2) + C_val * (v0 ** 2) - c2 * u0 * v0)
-    a_semi = math.sqrt(r_eff_sq)
+    cos_sq_skew = max(1e-12, 1.0 - (sin_skew ** 2))
+    a_semi = math.sqrt(r_eff_sq / cos_sq_skew)
     b_semi = a_semi / gain_ratio
 
     return {
@@ -2848,14 +3427,18 @@ class Controler:
         self.gas_combo = ttk.Combobox(regler_frame, textvariable=self.gas_var, values=list(GAS_PROFILE.keys()), width=14, state="readonly")
         self.gas_combo.grid(row=6, column=3, padx=8, pady=3, sticky="w")
 
-        # 3. Checkboxen in Zeile 7
+        # 3. Checkboxen in Zeile 7 (inkl. 5A-Flugdynamik-Freigabe platte_fest)
+        chk_bar = tk.Frame(regler_frame, bg="#1C2541")
+        chk_bar.grid(row=7, column=0, columnspan=4, padx=6, pady=4, sticky="w")
+
         self.highz_var = tk.BooleanVar(value=False)
-        chk_highz = ttk.Checkbutton(regler_frame, text="High-Z Empfänger (R_in / C_para)", variable=self.highz_var)
-        chk_highz.grid(row=7, column=0, columnspan=2, padx=8, pady=4, sticky="w")
+        ttk.Checkbutton(chk_bar, text="High-Z (R_in/C)", variable=self.highz_var).pack(side="left", padx=(2, 12))
 
         self.eemd_var = tk.BooleanVar(value=False)
-        chk_eemd = ttk.Checkbutton(regler_frame, text="EEMD + Hilbert Analyse", variable=self.eemd_var)
-        chk_eemd.grid(row=7, column=2, columnspan=2, padx=8, pady=4, sticky="w")
+        ttk.Checkbutton(chk_bar, text="EEMD + Hilbert", variable=self.eemd_var).pack(side="left", padx=(0, 12))
+
+        self.platte_fest_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(chk_bar, text="Platte fest (5A)", variable=self.platte_fest_var).pack(side="left")
 
         # 4. Die drei Kreis-Displays rechts neben den Reglern
         disk_frame = tk.Frame(regler_frame, bg="#1C2541")
@@ -3185,6 +3768,7 @@ class Controler:
         regler_werte["gas_typ"] = self.gas_var.get()
         regler_werte["highz_active"] = self.highz_var.get()
         regler_werte["eemd_active"] = self.eemd_var.get()
+        regler_werte["platte_fest"] = self.platte_fest_var.get()
         return regler_werte
 
     def run_analysis(self):
@@ -3360,7 +3944,52 @@ class Controler:
             traceback.print_exc()
             messagebox.showerror("Fehler im Lissajous-Dashboard", f"Analysefenster konnte nicht geöffnet werden:\n{str(e)}")
 
+def _starte_cli():
+    parser = argparse.ArgumentParser(
+        description="Spintronic.py — Physik-Hauptkern, Selbstbeschreibende Signals-API & Simulations-Cache"
+    )
+    parser.add_argument(
+        "--slot",
+        default="",
+        help="Headless-Lauf fuer Referenz-Profil (kobalt_50c | kryo_80K | dunkelfenster | oes_dunkelfenster | kobalt_monolith)",
+    )
+    parser.add_argument("--all-slots", action="store_true", help="Alle Referenz-Slots vorab berechnen und im Cache ablegen")
+    # ziel_slots = list(REFERENCE_SLOT_PROFILES.keys()) if args.all_slots else ([args.slot] if args.slot else [])
+    parser.add_argument("--no-cache", action="store_true", help="Erzwingt Neuberechnung ohne Simulations-Cache")
+    parser.add_argument("--clear-cache", action="store_true", help="Leert den lokalen Simulations-Cache (.cache_spintronic)")
+    parser.add_argument("--list-signals", action="store_true", help="Gibt das vollstaendige SIGNAL_SCHEMA im Terminal aus")
+    args = parser.parse_args()
+
+    if args.list_signals:
+        for k, (unit, desc) in SIGNAL_SCHEMA.items():
+            print(f"  {k:22s} [{unit:16s}] : {desc}")
+        return
+
+    if args.clear_cache:
+        n_del = leere_simulations_cache()
+        print(f"[Cache geleert] {n_del} Dateien entfernt.")
+        if not args.slot and not args.all_slots:
+            return
+
+    ziel_slots = ["kobalt_50c", "kryo_80K", "oes_dunkelfenster"] if args.all_slots else ([args.slot] if args.slot else [])
+    for sk in ziel_slots:
+        cfg = hole_slot_regler(sk)
+        res = lade_oder_berechne_simulation(cfg, use_cache=(not args.no_cache))
+        sig = res["signals"]
+        print(
+            f"[SPINTRONIC OK] {sk:18s} | Frames={len(sig['zeit']):4d} | "
+            f"Peak T_e={float(np.max(sig['T_e_eV'])):.4f} eV | "
+            f"Peak U_cpass={res['max_u_cpass'] * 1e6:.2f} uV | "
+            f"OES_322={float(np.max(sig['oes_raw'])):.3e} | OES_459={float(np.max(sig['oes_raw_459'])):.3e}"
+        )
+
+
 if __name__ == "__main__":
-    root = tk.Tk()
-    app = Controler(root)
-    root.mainloop()
+    if len(sys.argv) > 1:
+        _starte_cli()
+    else:
+        if not HAS_TKINTER:
+            raise RuntimeError("Tkinter ist in dieser Umgebung nicht verfuegbar. Nutze --slot oder --all-slots fuer Headless-Betrieb.")
+        root = tk.Tk()
+        app = Controler(root)
+        root.mainloop()
