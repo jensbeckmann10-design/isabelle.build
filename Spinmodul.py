@@ -448,9 +448,173 @@ class CPASS_NEGF_Solver:
         out_high = x >= 1.0
         real_part[out_high] = (E[out_high] - 2.0 * t) / 2.0 - t * np.sqrt(x[out_high] ** 2 - 1.0)
 
-        Sigma_L_r = real_part + 1j * (imag_part - 1e-6)
-        Gamma_L = -2.0 * np.imag(Sigma_L_r)  # Gl. (S35): Gamma_L = i(Sigma^r - Sigma^a)
+        Sigma_L_r = real_part + 1j * imag_part
+        Gamma_L = -2.0 * np.imag(Sigma_L_r)
         return Sigma_L_r, Gamma_L
+
+    def loese_selbstkonsistentes_system(self, T_L, T_R, mu_L=1.0, ed_shift=0.0,
+                                        max_iter=40, tol=1e-7, mix=0.4):
+        """
+        Löst die gekoppelten Gleichungen (5)-(10) bzw. (S23)-(S34) selbstkonsistent
+        und weist Kausalitäts-Klemmung (scba_clip_res) sowie Stromerhaltung aus.
+        """
+        if self.alpha <= 1e-12:
+            null_arr = np.zeros_like(self.energy_grid)
+            return {
+                "I_s_mev": 0.0, "I_s_dn_mev": 0.0, "I_ph_mev": 0.0, "xi_integral": 0.0,
+                "J_eff": null_arr, "J_s_spectrum": null_arr,
+                "energy_grid": self.energy_grid, "converged": True, "iterations": 0,
+                "scba_clip_res": 0.0, "conservation_res": 0.0,
+                "grid_conservation_res": 0.0, "fixed_point_diff": 0.0,
+                "spin_phase_rad": 0.0, "spin_scatter_phase_rad": 0.0,
+                "grid_n_pts": self.n_pts, "grid_e_max_mev": float(self.energy_grid[-1]),
+                "grid_expanded": False,
+            }
+
+        grid_expanded = self._sichere_energiegitter_abdeckung(T_L=T_L, mu_L=mu_L)
+
+        # 1. Linke elektronische Zuleitung (NM) inkl. auslöschungsfreiem (1 - f_L)
+        Sigma_L_r, Gamma_L = self._berechne_linke_zuleitung()
+        in_band = Gamma_L > 0.0
+        f_L = fermi_dirac(self.energy_grid, mu_L, T_L)
+        if T_L <= 1e-3:
+            one_minus_f_L = np.where(self.energy_grid <= mu_L, 0.0, 1.0)
+        else:
+            arg_f = np.clip((self.energy_grid - mu_L) / (KB_MEV_K * T_L), -500.0, 500.0)
+            one_minus_f_L = 1.0 / (1.0 + np.exp(-arg_f))
+
+        Sigma_L_lesser = 1j * f_L * Gamma_L
+        Sigma_L_greater = -1j * one_minus_f_L * Gamma_L
+
+        # 2. Rechtes chirales Phononen-Reservoir (CI) nach Gl. (S36)-(S37)
+        Gamma_R = super_ohmische_spektraldichte(self.omega_grid, self.cutoff_mev, self.alpha)
+        n_R = bose_einstein(self.omega_grid, T_R)
+        Sigma_R_lesser = -1j * n_R * Gamma_R
+        Sigma_R_greater = -1j * (n_R + 1.0) * Gamma_R
+        Sigma_R_r = -0.5j * Gamma_R
+        Sigma_R_a = +0.5j * Gamma_R
+
+        # 3. Vor-Ort-Hamiltonian H_dot = 2t + ed_shift (+/- Zeeman)
+        H_dot_up = 2.0 * self.t_mev + ed_shift - 0.5 * self.zeeman_mev
+        H_dot_dn = 2.0 * self.t_mev + ed_shift + 0.5 * self.zeeman_mev
+
+        # 4. Initialisierung mit wechselwirkungsfreien Green-Funktionen g^r, g^<, g^>
+        pole_guard = np.where(in_band, 0.0, 1j * 1e-6)
+        G_up_r = 1.0 / (self.energy_grid - H_dot_up - Sigma_L_r + pole_guard)
+        G_dn_r = 1.0 / (self.energy_grid - H_dot_dn - Sigma_L_r + pole_guard)
+
+        G_up_lesser = (np.abs(G_up_r) ** 2) * Sigma_L_lesser
+        G_up_greater = (np.abs(G_up_r) ** 2) * Sigma_L_greater
+        G_dn_lesser = (np.abs(G_dn_r) ** 2) * Sigma_L_lesser
+        G_dn_greater = (np.abs(G_dn_r) ** 2) * Sigma_L_greater
+
+        Bar_Sigma_up_lesser = np.zeros(self.n_pts, dtype=complex)
+        Bar_Sigma_up_greater = np.zeros(self.n_pts, dtype=complex)
+        Bar_Sigma_dn_lesser = np.zeros(self.n_pts, dtype=complex)
+        Bar_Sigma_dn_greater = np.zeros(self.n_pts, dtype=complex)
+        Bar_Sigma_up_r = np.zeros(self.n_pts, dtype=complex)
+        Bar_Sigma_dn_r = np.zeros(self.n_pts, dtype=complex)
+        im_up_r = np.zeros(self.n_pts, dtype=float)
+        im_dn_r = np.zeros(self.n_pts, dtype=float)
+
+        converged = False
+        iters_done = 0
+        diff = 0.0
+
+        # 5. Selbstkonsistente Bornsche Schleife (SCBA)
+        for it in range(1, max_iter + 1):
+            iters_done = it
+
+            Bar_Sigma_up_greater = 1j * self._faltung_shift(G_dn_greater, Sigma_R_greater, sign_shift=-1)
+            Bar_Sigma_up_lesser = 1j * self._faltung_shift(G_dn_lesser, Sigma_R_lesser, sign_shift=-1)
+            raw_up_r = 1j * (
+                self._faltung_shift(G_dn_r, Sigma_R_lesser, sign_shift=-1)
+                + self._faltung_shift(G_dn_greater, Sigma_R_r, sign_shift=-1)
+            )
+            im_up_r = np.real((Bar_Sigma_up_greater - Bar_Sigma_up_lesser) / 2j)
+            Bar_Sigma_up_r = np.real(raw_up_r) + 1j * np.minimum(0.0, im_up_r)
+
+            Bar_Sigma_dn_greater = 1j * self._faltung_shift(G_up_greater, Sigma_R_lesser, sign_shift=+1)
+            Bar_Sigma_dn_lesser = 1j * self._faltung_shift(G_up_lesser, Sigma_R_greater, sign_shift=+1)
+            raw_dn_r = 1j * (
+                self._faltung_shift(G_up_r, Sigma_R_lesser, sign_shift=+1)
+                + self._faltung_shift(G_up_lesser, Sigma_R_a, sign_shift=+1)
+            )
+            im_dn_r = np.real((Bar_Sigma_dn_greater - Bar_Sigma_dn_lesser) / 2j)
+            Bar_Sigma_dn_r = np.real(raw_dn_r) + 1j * np.minimum(0.0, im_dn_r)
+
+            G_up_r_new = 1.0 / (self.energy_grid - H_dot_up - Sigma_L_r - Bar_Sigma_up_r + pole_guard)
+            G_dn_r_new = 1.0 / (self.energy_grid - H_dot_dn - Sigma_L_r - Bar_Sigma_dn_r + pole_guard)
+
+            diff = max(
+                float(np.max(np.abs(G_up_r_new - G_up_r))),
+                float(np.max(np.abs(G_dn_r_new - G_dn_r))),
+            )
+
+            G_up_r = (1.0 - mix) * G_up_r + mix * G_up_r_new
+            G_dn_r = (1.0 - mix) * G_dn_r + mix * G_dn_r_new
+
+            abs_G_up_sq = np.abs(G_up_r) ** 2
+            abs_G_dn_sq = np.abs(G_dn_r) ** 2
+
+            G_up_lesser = abs_G_up_sq * (Sigma_L_lesser + Bar_Sigma_up_lesser)
+            G_up_greater = abs_G_up_sq * (Sigma_L_greater + Bar_Sigma_up_greater)
+            G_dn_lesser = abs_G_dn_sq * (Sigma_L_lesser + Bar_Sigma_dn_lesser)
+            G_dn_greater = abs_G_dn_sq * (Sigma_L_greater + Bar_Sigma_dn_greater)
+
+            if diff < tol:
+                converged = True
+                break
+
+        # 6. Effektive Spektraldichte J_eff(E) und Integral xi nach Gl. (13) & (14)
+        J_eff = np.real(1j * f_L * Bar_Sigma_up_greater + 1j * one_minus_f_L * Bar_Sigma_up_lesser)
+        xi_integral = trapz_integral(J_eff, self.dE)
+
+        # 7. Elektronischer Spinstrom I_s (up & dn) nach Gl. (12) bzw. (S38)
+        abs_G_up_sq = np.abs(G_up_r) ** 2
+        J_s_spectrum = abs_G_up_sq * J_eff * Gamma_L
+        I_s_mev = trapz_integral(J_s_spectrum, self.dE) / (2.0 * math.pi)
+
+        J_eff_dn = np.real(1j * f_L * Bar_Sigma_dn_greater + 1j * one_minus_f_L * Bar_Sigma_dn_lesser)
+        abs_G_dn_sq = np.abs(G_dn_r) ** 2
+        I_s_dn_mev = trapz_integral(abs_G_dn_sq * J_eff_dn * Gamma_L, self.dE) / (2.0 * math.pi)
+
+        # 8. Phononischer Drehimpulsstrom I_ph nach Gl. (S47) & Diagnose-Residuen
+        ph_bracket = np.real(2.0 * f_L * np.imag(Bar_Sigma_up_r) - 1j * Bar_Sigma_up_lesser)
+        J_ph_spectrum = -abs_G_up_sq * Gamma_L * ph_bracket
+        I_ph_mev = trapz_integral(J_ph_spectrum, self.dE) / (2.0 * math.pi)
+
+        scba_clip_res = float(max(0.0, float(np.max(im_up_r)), float(np.max(im_dn_r))))
+        conservation_res = float(abs(I_s_mev - I_ph_mev))
+        grid_conservation_res = float(abs(I_s_mev + I_s_dn_mev))
+
+        idx_mu = int(np.argmin(np.abs(self.energy_grid - mu_L)))
+        spin_phase_rad = float(np.angle(G_up_r[idx_mu] * np.conj(G_dn_r[idx_mu])))
+
+        ph_skew_raw = float(np.angle(Bar_Sigma_up_r[idx_mu] * np.conj(Bar_Sigma_dn_r[idx_mu])))
+        xi_weight = math.tanh(abs(xi_integral) / max(1e-6, self.cutoff_mev))
+        spin_scatter_phase_rad = ph_skew_raw * xi_weight
+
+        return {
+            "I_s_mev": float(I_s_mev),
+            "I_s_dn_mev": float(I_s_dn_mev),
+            "I_ph_mev": float(I_ph_mev),
+            "xi_integral": float(xi_integral),
+            "J_eff": J_eff,
+            "J_s_spectrum": J_s_spectrum,
+            "energy_grid": self.energy_grid,
+            "converged": converged,
+            "iterations": iters_done,
+            "scba_clip_res": scba_clip_res,
+            "conservation_res": conservation_res,
+            "grid_conservation_res": grid_conservation_res,
+            "fixed_point_diff": float(diff),
+            "spin_phase_rad": spin_phase_rad,
+            "spin_scatter_phase_rad": spin_scatter_phase_rad,
+            "grid_n_pts": self.n_pts,
+            "grid_e_max_mev": float(self.energy_grid[-1]),
+            "grid_expanded": bool(grid_expanded),
+        }
 
     def _faltung_shift(self, g_arr, weight_omega, sign_shift):
         """
@@ -479,154 +643,6 @@ class CPASS_NEGF_Solver:
         self.zeeman_mev = params["zeeman_split_mev"]
         if alpha_neu is not None:
             self.alpha = float(alpha_neu)
-
-    def loese_selbstkonsistentes_system(self, T_L, T_R, mu_L=1.0, ed_shift=0.0,
-                                        max_iter=40, tol=1e-7, mix=0.4):
-        """
-        Löst die gekoppelten Gleichungen (5)-(10) bzw. (S23)-(S34) selbstkonsistent
-        und weist Kausalitäts-Klemmung (scba_clip_res) sowie Stromerhaltung aus.
-        """
-        if self.alpha <= 1e-12:
-            null_arr = np.zeros_like(self.energy_grid)
-            return {
-                "I_s_mev": 0.0, "I_ph_mev": 0.0, "xi_integral": 0.0,
-                "J_eff": null_arr, "J_s_spectrum": null_arr,
-                "energy_grid": self.energy_grid, "converged": True, "iterations": 0,
-                "scba_clip_res": 0.0, "conservation_res": 0.0, "fixed_point_diff": 0.0,
-                "spin_phase_rad": 0.0, "spin_scatter_phase_rad": 0.0,
-                "grid_n_pts": self.n_pts, "grid_e_max_mev": float(self.energy_grid[-1]),
-                "grid_expanded": False,
-            }
-
-        grid_expanded = self._sichere_energiegitter_abdeckung(T_L=T_L, mu_L=mu_L)
-
-        # 1. Linke elektronische Zuleitung (NM)
-        Sigma_L_r, Gamma_L = self._berechne_linke_zuleitung()
-        f_L = fermi_dirac(self.energy_grid, mu_L, T_L)
-        Sigma_L_lesser = 1j * f_L * Gamma_L
-        Sigma_L_greater = 1j * (f_L - 1.0) * Gamma_L
-
-        # 2. Rechtes chirales Phononen-Reservoir (CI) nach Gl. (S36)-(S37)
-        Gamma_R = super_ohmische_spektraldichte(self.omega_grid, self.cutoff_mev, self.alpha)
-        n_R = bose_einstein(self.omega_grid, T_R)
-        Sigma_R_lesser = -1j * n_R * Gamma_R
-        Sigma_R_greater = -1j * (n_R + 1.0) * Gamma_R
-        Sigma_R_r = -0.5j * Gamma_R
-        Sigma_R_a = +0.5j * Gamma_R
-
-        # 3. Vor-Ort-Hamiltonian H_dot = 2t + ed_shift (+/- Zeeman)
-        H_dot_up = 2.0 * self.t_mev + ed_shift - 0.5 * self.zeeman_mev
-        H_dot_dn = 2.0 * self.t_mev + ed_shift + 0.5 * self.zeeman_mev
-
-        # 4. Initialisierung mit wechselwirkungsfreien Green-Funktionen g^r, g^<, g^>
-        G_up_r = 1.0 / (self.energy_grid - H_dot_up - Sigma_L_r)
-        G_dn_r = 1.0 / (self.energy_grid - H_dot_dn - Sigma_L_r)
-
-        G_up_lesser = (np.abs(G_up_r) ** 2) * Sigma_L_lesser
-        G_up_greater = (np.abs(G_up_r) ** 2) * Sigma_L_greater
-        G_dn_lesser = (np.abs(G_dn_r) ** 2) * Sigma_L_lesser
-        G_dn_greater = (np.abs(G_dn_r) ** 2) * Sigma_L_greater
-
-        Bar_Sigma_up_lesser = np.zeros(self.n_pts, dtype=complex)
-        Bar_Sigma_up_greater = np.zeros(self.n_pts, dtype=complex)
-        Bar_Sigma_up_r = np.zeros(self.n_pts, dtype=complex)
-        Bar_Sigma_dn_r = np.zeros(self.n_pts, dtype=complex)
-        im_up_r = np.zeros(self.n_pts, dtype=float)
-        im_dn_r = np.zeros(self.n_pts, dtype=float)
-
-        converged = False
-        iters_done = 0
-        diff = 0.0
-
-        # 5. Selbstkonsistente Bornsche Schleife (SCBA)
-        for it in range(1, max_iter + 1):
-            iters_done = it
-
-            Bar_Sigma_up_greater = 1j * self._faltung_shift(G_dn_greater, Sigma_R_greater, sign_shift=-1)
-            Bar_Sigma_up_lesser = 1j * self._faltung_shift(G_dn_lesser, Sigma_R_lesser, sign_shift=-1)
-            raw_up_r = 1j * (
-                self._faltung_shift(G_dn_r, Sigma_R_lesser, sign_shift=-1)
-                + self._faltung_shift(G_dn_greater, Sigma_R_r, sign_shift=-1)
-            )
-            im_up_r = np.real((Bar_Sigma_up_greater - Bar_Sigma_up_lesser) / 2j)
-            Bar_Sigma_up_r = np.real(raw_up_r) + 1j * np.minimum(-1e-9, im_up_r)
-
-            Bar_Sigma_dn_greater = 1j * self._faltung_shift(G_up_greater, Sigma_R_lesser, sign_shift=+1)
-            Bar_Sigma_dn_lesser = 1j * self._faltung_shift(G_up_lesser, Sigma_R_greater, sign_shift=+1)
-            raw_dn_r = 1j * (
-                self._faltung_shift(G_up_r, Sigma_R_lesser, sign_shift=+1)
-                + self._faltung_shift(G_up_lesser, Sigma_R_a, sign_shift=+1)
-            )
-            im_dn_r = np.real((Bar_Sigma_dn_greater - Bar_Sigma_dn_lesser) / 2j)
-            Bar_Sigma_dn_r = np.real(raw_dn_r) + 1j * np.minimum(-1e-9, im_dn_r)
-
-            G_up_r_new = 1.0 / (self.energy_grid - H_dot_up - Sigma_L_r - Bar_Sigma_up_r)
-            G_dn_r_new = 1.0 / (self.energy_grid - H_dot_dn - Sigma_L_r - Bar_Sigma_dn_r)
-
-            diff = max(
-                float(np.max(np.abs(G_up_r_new - G_up_r))),
-                float(np.max(np.abs(G_dn_r_new - G_dn_r))),
-            )
-
-            G_up_r = (1.0 - mix) * G_up_r + mix * G_up_r_new
-            G_dn_r = (1.0 - mix) * G_dn_r + mix * G_dn_r_new
-
-            abs_G_up_sq = np.abs(G_up_r) ** 2
-            abs_G_dn_sq = np.abs(G_dn_r) ** 2
-
-            G_up_lesser = abs_G_up_sq * (Sigma_L_lesser + Bar_Sigma_up_lesser)
-            G_up_greater = abs_G_up_sq * (Sigma_L_greater + Bar_Sigma_up_greater)
-            G_dn_lesser = abs_G_dn_sq * (Sigma_L_lesser + Bar_Sigma_dn_lesser)
-            G_dn_greater = abs_G_dn_sq * (Sigma_L_greater + Bar_Sigma_dn_greater)
-
-            if diff < tol:
-                converged = True
-                break
-
-        # 6. Effektive Spektraldichte J_eff(E) und Integral xi nach Gl. (13) & (14)
-        J_eff = np.real(1j * f_L * Bar_Sigma_up_greater + 1j * (1.0 - f_L) * Bar_Sigma_up_lesser)
-        xi_integral = trapz_integral(J_eff, self.dE)
-
-        # 7. Elektronischer Spinstrom I_s nach Gl. (12) bzw. (S38)
-        abs_G_up_sq = np.abs(G_up_r) ** 2
-        J_s_spectrum = abs_G_up_sq * J_eff * Gamma_L
-        I_s_mev = trapz_integral(J_s_spectrum, self.dE) / (2.0 * math.pi)
-
-        # 8. Phononischer Drehimpulsstrom I_ph nach Gl. (S47) & Diagnose-Residuen
-        ph_bracket = np.real(2.0 * f_L * np.imag(Bar_Sigma_up_r) - 1j * Bar_Sigma_up_lesser)
-        J_ph_spectrum = -abs_G_up_sq * Gamma_L * ph_bracket
-        I_ph_mev = trapz_integral(J_ph_spectrum, self.dE) / (2.0 * math.pi)
-
-        scba_clip_res = float(max(0.0, float(np.max(im_up_r)), float(np.max(im_dn_r))))
-        conservation_res = float(abs(I_s_mev - I_ph_mev))
-
-        # Mikroskopische Propagator- & Grenzflaechen-Streuphase am Niveau mu_L
-        idx_mu = int(np.argmin(np.abs(self.energy_grid - mu_L)))
-        spin_phase_rad = float(np.angle(G_up_r[idx_mu] * np.conj(G_dn_r[idx_mu])))
-
-        # Skaleninvariante chirale Selbstenergie-Phase, gewichtet mit Gl. (14) xi_integral
-        ph_skew_raw = float(np.angle(Bar_Sigma_up_r[idx_mu] * np.conj(Bar_Sigma_dn_r[idx_mu])))
-        xi_weight = math.tanh(abs(xi_integral) / max(1e-6, self.cutoff_mev))
-        spin_scatter_phase_rad = ph_skew_raw * xi_weight
-
-        return {
-            "I_s_mev": float(I_s_mev),
-            "I_ph_mev": float(I_ph_mev),
-            "xi_integral": float(xi_integral),
-            "J_eff": J_eff,
-            "J_s_spectrum": J_s_spectrum,
-            "energy_grid": self.energy_grid,
-            "converged": converged,
-            "iterations": iters_done,
-            "scba_clip_res": scba_clip_res,
-            "conservation_res": conservation_res,
-            "fixed_point_diff": float(diff),
-            "spin_phase_rad": spin_phase_rad,
-            "spin_scatter_phase_rad": spin_scatter_phase_rad,
-            "grid_n_pts": self.n_pts,
-            "grid_e_max_mev": float(self.energy_grid[-1]),
-            "grid_expanded": bool(grid_expanded),
-        }
 
     def berechne_dioden_kennlinie(self, T_0, delta_T_array, mu_L=1.0, ed_shift=0.0):
         """
