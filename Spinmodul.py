@@ -349,8 +349,7 @@ def fermi_dirac(energy_mev, mu_mev, temp_kelvin):
     """Fermi-Dirac-Verteilung f_L(E) nach Gl. (4) & (S35)."""
     if temp_kelvin <= 1e-3:
         return np.where(energy_mev <= mu_mev, 1.0, 0.0)
-    arg = np.clip((energy_mev - mu_mev) / (KB_MEV_K * temp_kelvin), -500.0, 100.0)
-    return 1.0 / (np.exp(arg) + 1.0)
+    arg = np.clip((energy_mev - mu_mev) / (KB_MEV_K * temp_kelvin), -500.0, 500.0)
 
 
 def bose_einstein(omega_mev, temp_kelvin):
