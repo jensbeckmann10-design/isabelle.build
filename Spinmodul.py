@@ -349,7 +349,7 @@ def fermi_dirac(energy_mev, mu_mev, temp_kelvin):
     """Fermi-Dirac-Verteilung f_L(E) nach Gl. (4) & (S35)."""
     if temp_kelvin <= 1e-3:
         return np.where(energy_mev <= mu_mev, 1.0, 0.0)
-    arg = np.clip((energy_mev - mu_mev) / (KB_MEV_K * temp_kelvin), -100.0, 100.0)
+    arg = np.clip((energy_mev - mu_mev) / (KB_MEV_K * temp_kelvin), -500.0, 100.0)
     return 1.0 / (np.exp(arg) + 1.0)
 
 
@@ -357,8 +357,8 @@ def bose_einstein(omega_mev, temp_kelvin):
     """Bose-Einstein-Verteilung n_R(omega) nach Gl. (10) & (S37)."""
     if temp_kelvin <= 1e-3:
         return np.zeros_like(omega_mev)
-    arg = np.clip(omega_mev / (KB_MEV_K * temp_kelvin), 1e-5, 100.0)
-    return 1.0 / (np.exp(arg) - 1.0)
+    arg = np.clip(omega_mev / (KB_MEV_K * temp_kelvin), 1e-5, 500.0)
+    return 1.0 / (np.exp(arg))
 
 
 def super_ohmische_spektraldichte(omega_mev, cutoff_mev, alpha_val):
@@ -786,6 +786,8 @@ def evaluiere_cpass_negf_aus_reglern(
         "cutoff_mev": solver.cutoff_mev,
         "scba_clip_res": res["scba_clip_res"],
         "conservation_res": res["conservation_res"],
+        "I_s_dn_mev": res["I_s_dn_mev"],
+        "grid_conservation_res": res["grid_conservation_res"],
         "fixed_point_diff": res["fixed_point_diff"],
         "spin_phase_rad": res["spin_phase_rad"],
         "spin_scatter_phase_rad": res["spin_scatter_phase_rad"],
@@ -844,4 +846,5 @@ if __name__ == "__main__":
     print(f"  SMR Lissajous-Modulation     : {bridge_test['cpass_mod']:.4e}")
     print(f"  SCBA-Klemmresiduum           : {bridge_test['scba_clip_res']:.3e} meV")
     print(f"  Kadanoff-Baym |I_s - I_ph|   : {bridge_test['conservation_res']:.3e} meV")
+    print(f"  Mehrphonon-Gitter |I_up+I_dn|: {bridge_test['grid_conservation_res']:.3e} meV")
     print("=" * 72)
