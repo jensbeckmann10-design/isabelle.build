@@ -68,12 +68,12 @@ def _lade_aktuelles_modul(basis_name, kandidaten, pflicht_marker):
 
 sm = _lade_aktuelles_modul(
     "Spinmodul",
-    ("Spinmodul-v4.py", "Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul.py", "Spinmodul_3.py"),
+    ("Spinmodul.py", "Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul-v4.py", "Spinmodul_3.py"),
     ("def berechne_wkb_ci_isolation", "def berechne_iridium_spin_memory_loss"),
 )
 sp = _lade_aktuelles_modul(
     "Spintronic",
-    ("Spintronic-v4.py", "Spintronic-v3.py", "Spintronic-v2.py", "Spintronic.py", "Spintronic_2.py"),
+    ("Spintronic.py", "Spintronic-v3.py", "Spintronic-v2.py", "Spintronic-v4.py", "Spintronic_2.py"),
     ("wkb_iso_sig", "u_cpass_sig", "zeta_sml_sig"),
 )
 
@@ -126,7 +126,7 @@ def kalibriere_heydemann_ellipse(u_arr, v_arr):
 
     C_val = max(1e-9, -c1)
     gain_ratio = math.sqrt(C_val)
-    sin_skew = float(np.clip(-c2 / (2.0 * math.sqrt(C_val)), -0.99, 0.99))
+    sin_skew = float(np.clip(c2 / (2.0 * math.sqrt(C_val)), -0.99, 0.99))
     phase_skew_deg = math.degrees(math.asin(sin_skew))
 
     det_center = 4.0 * C_val - (c2 ** 2)
@@ -137,7 +137,8 @@ def kalibriere_heydemann_ellipse(u_arr, v_arr):
         u0, v0 = 0.0, 0.0
 
     r_eff_sq = max(1e-12, c0 + (u0 ** 2) + C_val * (v0 ** 2) - c2 * u0 * v0)
-    a_semi = math.sqrt(r_eff_sq)
+    cos_sq_skew = max(1e-12, 1.0 - (sin_skew ** 2))
+    a_semi = math.sqrt(r_eff_sq / cos_sq_skew)
     b_semi = a_semi / gain_ratio
 
     return {
