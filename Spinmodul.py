@@ -358,7 +358,7 @@ def bose_einstein(omega_mev, temp_kelvin):
     if temp_kelvin <= 1e-3:
         return np.zeros_like(omega_mev)
     arg = np.clip(omega_mev / (KB_MEV_K * temp_kelvin), 1e-5, 500.0)
-    return 1.0 / (np.exp(arg))
+    return 1.0 / np.expm1(arg)
 
 
 def super_ohmische_spektraldichte(omega_mev, cutoff_mev, alpha_val):
