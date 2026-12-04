@@ -1852,7 +1852,7 @@ def _berechne_simulation_ungecacht(regler):
         aspect_ratio=aspect_ratio_negf,
         n_grid=201  # Kompakteres Gitter für Echtzeit-Performance in der GUI
     )
-    last_negf_state = (0.0, 0.0, 0.0, alpha_negf_init)  # (T_R, T_L, ed_shift, alpha)
+    last_negf_state = (0.0, 0.0, 0.0, alpha_negf_init, negf_solver.zeeman_mev)  # (T_R, T_L, ed_shift, alpha, zeeman_mev)
     cached_J_L = 0.0
     cached_spin_phase = 0.0
     alpha_plasma_smooth = 0.0
@@ -2308,20 +2308,25 @@ def _berechne_simulation_ungecacht(regler):
             dT_junction = T_R_negf - T_L_negf
             dT_last = last_negf_state[0] - last_negf_state[1]
             akt_ed_mev = getattr(schild, "ed_shift_mev", 0.0)
+            temp_junc_c = 0.5 * (T_L_negf + T_R_negf) - 273.15
+            akt_zeeman_mev = _SPINMODUL.berechne_native_negf_parameter(
+                props_mat, b_total_tesla, temp_junc_c, aspect_ratio_negf
+            )["zeeman_split_mev"]
             negf_schwelle = max(1e-5, 0.01 * abs(dT_junction))
             alpha_schwelle = max(1e-4, 0.02 * alpha_dyn)
+            zeeman_schwelle = max(0.05, 0.05 * negf_solver.cutoff_mev)
 
             if abs(dT_junction) <= 1e-9 or alpha_dyn <= 1e-12:
                 cached_J_L = 0.0
                 cached_spin_phase = 0.0
-                last_negf_state = (T_R_negf, T_L_negf, akt_ed_mev, alpha_dyn)
+                last_negf_state = (T_R_negf, T_L_negf, akt_ed_mev, alpha_dyn, akt_zeeman_mev)
             elif (
                 abs(dT_junction - dT_last) > negf_schwelle
                 or abs(T_L_negf - last_negf_state[1]) > 0.5
                 or abs(akt_ed_mev - last_negf_state[2]) > 0.15
                 or abs(alpha_dyn - last_negf_state[3]) > alpha_schwelle
+                or abs(akt_zeeman_mev - last_negf_state[4]) > zeeman_schwelle
             ):
-                temp_junc_c = 0.5 * (T_L_negf + T_R_negf) - 273.15
                 negf_solver.aktualisiere_betriebspunkt(
                     b_field_tesla=b_total_tesla,
                     temp_celsius=temp_junc_c,
@@ -2352,7 +2357,7 @@ def _berechne_simulation_ungecacht(regler):
                 cached_spin_phase = (
                     negf_out.get("spin_scatter_phase_rad", 0.0) * chiral_sign * helicity_sign
                 )
-                last_negf_state = (T_R_negf, T_L_negf, akt_ed_mev, alpha_dyn)
+                last_negf_state = (T_R_negf, T_L_negf, akt_ed_mev, alpha_dyn, negf_solver.zeeman_mev)
 
             J_L = cached_J_L
 
