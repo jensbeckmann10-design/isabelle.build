@@ -1491,4 +1491,467 @@ proof -
     by (rule inv_sq_strict_antimono_and_bounds(3)[OF hu1_gt1 hu_lt])
 qed
 
+(* =========================================================================
+   5G. SCBA-PORT-ORAKEL (SCHNITTSTELLEN-LOCALE) & DISKRETE SHIFT-ADJUNGIERTHEIT
+   1. Kapselt den konvergierten 40-Schritt-SCBA-Kern (Spinmodul.py) als
+      explizites Port-Orakel mit KMS-Gleichgewicht, Vorzeichenkonsistenz,
+      Kausalitaet und Schranken (ohne verfruehten Banach/Krawczyk-Zwang).
+   2. Beweist auf endlichen Vektoren {..<N} die exakte Index-Adjungiertheit
+      der abgeschnittenen Gitter-Shifts (E - k*dE <-> E + k*dE) aus
+      _faltung_shift als Fundament fuer spaetere diskrete Fixpunkt-Zertifikate.
+   ========================================================================= *)
+
+locale cpass_port_oracle =
+  fixes T_melt      :: real
+    and J_max       :: real
+    and eps_cons    :: real
+    and J_s_scba    :: "real \<Rightarrow> real \<Rightarrow> real"
+    and J_ph_scba   :: "real \<Rightarrow> real \<Rightarrow> real"
+    and xi_scba     :: "real \<Rightarrow> real \<Rightarrow> real"
+    and xi_w_scba   :: "real \<Rightarrow> real \<Rightarrow> real"
+    and Im_Sig_up   :: "real \<Rightarrow> real \<Rightarrow> real"
+    and Im_Sig_dn   :: "real \<Rightarrow> real \<Rightarrow> real"
+    and ph_skew_raw :: "real \<Rightarrow> real \<Rightarrow> real"
+  assumes hTmelt_pos: "0 < T_melt"
+    and hJmax_pos:    "0 < J_max"
+    and heps_nn:      "0 \<le> eps_cons"
+    (* 1. KMS-Gleichgewicht bei T_L = T_R = T *)
+    and kms_J_s:      "\<And>T. \<lbrakk>0 < T; T < T_melt\<rbrakk> \<Longrightarrow> J_s_scba T T = 0"
+    and kms_J_ph:     "\<And>T. \<lbrakk>0 < T; T < T_melt\<rbrakk> \<Longrightarrow> J_ph_scba T T = 0"
+    and kms_xi:       "\<And>T. \<lbrakk>0 < T; T < T_melt\<rbrakk> \<Longrightarrow> xi_scba T T = 0"
+    and kms_xi_w:     "\<And>T. \<lbrakk>0 < T; T < T_melt\<rbrakk> \<Longrightarrow> xi_w_scba T T = 0"
+    (* 2. Strikte thermische Vorzeichenkonsistenz (Vorwaertsstrom J_s = -I_s_mev) *)
+    and sign_fwd:     "\<And>T_L T_R. \<lbrakk>0 < T_L; T_L < T_R; T_R < T_melt\<rbrakk>
+                       \<Longrightarrow> 0 < J_s_scba T_L T_R"
+    and sign_rev:     "\<And>T_L T_R. \<lbrakk>0 < T_R; T_R < T_L; T_L < T_melt\<rbrakk>
+                       \<Longrightarrow> J_s_scba T_L T_R < 0"
+    (* 3. Kausalitaet ohne Klemmung, Erhaltungsresiduum & Beschraenktheit *)
+    and scba_causal_up:  "\<And>T_L T_R. \<lbrakk>0 < T_L; T_L < T_melt; 0 < T_R; T_R < T_melt\<rbrakk>
+                          \<Longrightarrow> Im_Sig_up T_L T_R \<le> 0"
+    and scba_causal_dn:  "\<And>T_L T_R. \<lbrakk>0 < T_L; T_L < T_melt; 0 < T_R; T_R < T_melt\<rbrakk>
+                          \<Longrightarrow> Im_Sig_dn T_L T_R \<le> 0"
+    and scba_cons_bound: "\<And>T_L T_R. \<lbrakk>0 < T_L; T_L < T_melt; 0 < T_R; T_R < T_melt\<rbrakk>
+                          \<Longrightarrow> abs (J_s_scba T_L T_R - J_ph_scba T_L T_R) \<le> eps_cons"
+    and scba_J_bound:    "\<And>T_L T_R. \<lbrakk>0 < T_L; T_L < T_melt; 0 < T_R; T_R < T_melt\<rbrakk>
+                          \<Longrightarrow> abs (J_s_scba T_L T_R) \<le> J_max"
+    and scba_ph_cone:    "\<And>T_L T_R. \<lbrakk>0 < T_L; T_L < T_melt; 0 < T_R; T_R < T_melt\<rbrakk>
+                          \<Longrightarrow> abs (ph_skew_raw T_L T_R) \<le> pi / 2"
+    and scba_xi_w_lo:    "\<And>T_L T_R. \<lbrakk>0 < T_L; T_L < T_melt; 0 < T_R; T_R < T_melt\<rbrakk>
+                          \<Longrightarrow> 0 \<le> xi_w_scba T_L T_R"
+    and scba_xi_w_hi:    "\<And>T_L T_R. \<lbrakk>0 < T_L; T_L < T_melt; 0 < T_R; T_R < T_melt\<rbrakk>
+                          \<Longrightarrow> xi_w_scba T_L T_R < 1"
+begin
+
+definition oracle_scatter_phase :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
+  "oracle_scatter_phase T_L T_R sgn =
+     ph_skew_raw T_L T_R * xi_w_scba T_L T_R * sgn"
+
+(* Thermisches Spin-Dioden-Verhaeltnis exakt nach Spinmodul.py Gl. (15) *)
+definition oracle_rectification_eta :: "real \<Rightarrow> real \<Rightarrow> real" where
+  "oracle_rectification_eta T_0 dT =
+     abs (J_s_scba (T_0 + dT / 2) (T_0 - dT / 2))
+     / abs (J_s_scba (T_0 - dT / 2) (T_0 + dT / 2))"
+
+lemma oracle_kms_and_dissipation:
+  fixes T_L T_R :: real
+  assumes hTL_pos: "0 < T_L" and hTL_lt: "T_L < T_melt"
+    and hTR_pos: "0 < T_R" and hTR_lt: "T_R < T_melt"
+  shows "(J_s_scba T_L T_R = 0) \<longleftrightarrow> (T_L = T_R)"
+    and "(0 < J_s_scba T_L T_R) \<longleftrightarrow> (T_L < T_R)"
+    and "(J_s_scba T_L T_R < 0) \<longleftrightarrow> (T_R < T_L)"
+    and "0 \<le> (T_R - T_L) * J_s_scba T_L T_R"
+    and "T_L \<noteq> T_R \<longrightarrow> 0 < (T_R - T_L) * J_s_scba T_L T_R"
+    and "abs (J_ph_scba T_L T_R) \<le> J_max + eps_cons"
+proof -
+  have eq_case: "T_L = T_R \<Longrightarrow> J_s_scba T_L T_R = 0"
+    using kms_J_s[OF hTR_pos hTR_lt] by simp
+  have lt_case: "T_L < T_R \<Longrightarrow> 0 < J_s_scba T_L T_R"
+    by (rule sign_fwd[OF hTL_pos _ hTR_lt])
+  have gt_case: "T_R < T_L \<Longrightarrow> J_s_scba T_L T_R < 0"
+    by (rule sign_rev[OF hTR_pos _ hTL_lt])
+
+  show "(J_s_scba T_L T_R = 0) \<longleftrightarrow> (T_L = T_R)"
+    using eq_case lt_case gt_case by linarith
+  show "(0 < J_s_scba T_L T_R) \<longleftrightarrow> (T_L < T_R)"
+    using eq_case lt_case gt_case by linarith
+  show "(J_s_scba T_L T_R < 0) \<longleftrightarrow> (T_R < T_L)"
+    using eq_case lt_case gt_case by linarith
+
+  have h_diss:
+    "(T_L = T_R \<and> (T_R - T_L) * J_s_scba T_L T_R = 0)
+     \<or> (T_L \<noteq> T_R \<and> 0 < (T_R - T_L) * J_s_scba T_L T_R)"
+  proof (cases "T_L = T_R")
+    case True
+    then show ?thesis by simp
+  next
+    case False
+    then have "T_L < T_R \<or> T_R < T_L" by linarith
+    then show ?thesis
+    proof
+      assume hlt: "T_L < T_R"
+      have hd_pos: "0 < T_R - T_L" using hlt by linarith
+      have hJ_pos: "0 < J_s_scba T_L T_R" by (rule lt_case[OF hlt])
+      have hp: "0 < (T_R - T_L) * J_s_scba T_L T_R"
+        by (rule mult_pos_pos[OF hd_pos hJ_pos])
+      show ?thesis using False hp by blast
+    next
+      assume hgt: "T_R < T_L"
+      have hd_pos: "0 < T_L - T_R" using hgt by linarith
+      have hJ_neg: "J_s_scba T_L T_R < 0" by (rule gt_case[OF hgt])
+      have hmJ_pos: "0 < - J_s_scba T_L T_R" using hJ_neg by linarith
+      have hp_neg: "0 < (T_L - T_R) * (- J_s_scba T_L T_R)"
+        by (rule mult_pos_pos[OF hd_pos hmJ_pos])
+      have eq_prod: "(T_L - T_R) * (- J_s_scba T_L T_R) = (T_R - T_L) * J_s_scba T_L T_R"
+        by (simp add: algebra_simps)
+      have hp: "0 < (T_R - T_L) * J_s_scba T_L T_R"
+        using hp_neg unfolding eq_prod .
+      show ?thesis using False hp by blast
+    qed
+  qed
+
+  show "0 \<le> (T_R - T_L) * J_s_scba T_L T_R"
+    using h_diss by linarith
+  show "T_L \<noteq> T_R \<longrightarrow> 0 < (T_R - T_L) * J_s_scba T_L T_R"
+    using h_diss by linarith
+
+  have hJ_b: "abs (J_s_scba T_L T_R) \<le> J_max"
+    by (rule scba_J_bound[OF hTL_pos hTL_lt hTR_pos hTR_lt])
+  have hC_b: "abs (J_s_scba T_L T_R - J_ph_scba T_L T_R) \<le> eps_cons"
+    by (rule scba_cons_bound[OF hTL_pos hTL_lt hTR_pos hTR_lt])
+  show "abs (J_ph_scba T_L T_R) \<le> J_max + eps_cons"
+    using hJ_b hC_b by linarith
+qed
+
+(* Bruecke zu 5B (Dyson-Propagator) und 5E (Heydemann-Streuphasenkegel) *)
+lemma oracle_dyson_and_phase_bridge:
+  fixes T_L T_R E_probe H_dot Re_SigL Gamma_L Re_Sig_u Re_Sig_d sgn :: real
+  assumes hTL_pos: "0 < T_L" and hTL_lt: "T_L < T_melt"
+    and hTR_pos: "0 < T_R" and hTR_lt: "T_R < T_melt"
+    and hGamL: "0 < Gamma_L"
+    and hsgn: "abs sgn \<le> 1"
+  shows "0 < (cmod (dyson_G_retarded E_probe H_dot Re_SigL Gamma_L
+                      Re_Sig_u (Im_Sig_up T_L T_R))) ^ 2"
+    and "0 < (cmod (dyson_G_retarded E_probe H_dot Re_SigL Gamma_L
+                      Re_Sig_d (Im_Sig_dn T_L T_R))) ^ 2"
+    and "- (pi / 2) < oracle_scatter_phase T_L T_R sgn"
+    and "oracle_scatter_phase T_L T_R sgn < pi / 2"
+    and "T_L = T_R \<longrightarrow> oracle_scatter_phase T_L T_R sgn = 0"
+proof -
+  have hIm_u: "Im_Sig_up T_L T_R \<le> 0"
+    by (rule scba_causal_up[OF hTL_pos hTL_lt hTR_pos hTR_lt])
+  have hIm_d: "Im_Sig_dn T_L T_R \<le> 0"
+    by (rule scba_causal_dn[OF hTL_pos hTL_lt hTR_pos hTR_lt])
+  show "0 < (cmod (dyson_G_retarded E_probe H_dot Re_SigL Gamma_L
+                     Re_Sig_u (Im_Sig_up T_L T_R))) ^ 2"
+    by (rule dyson_retarded_lorentzian(3)[OF hGamL hIm_u])
+  show "0 < (cmod (dyson_G_retarded E_probe H_dot Re_SigL Gamma_L
+                     Re_Sig_d (Im_Sig_dn T_L T_R))) ^ 2"
+    by (rule dyson_retarded_lorentzian(3)[OF hGamL hIm_d])
+
+  have h_raw: "abs (ph_skew_raw T_L T_R) \<le> pi / 2"
+    by (rule scba_ph_cone[OF hTL_pos hTL_lt hTR_pos hTR_lt])
+  have hw0: "0 \<le> xi_w_scba T_L T_R"
+    by (rule scba_xi_w_lo[OF hTL_pos hTL_lt hTR_pos hTR_lt])
+  have hw1: "xi_w_scba T_L T_R < 1"
+    by (rule scba_xi_w_hi[OF hTL_pos hTL_lt hTR_pos hTR_lt])
+
+  show "- (pi / 2) < oracle_scatter_phase T_L T_R sgn"
+    unfolding oracle_scatter_phase_def
+    by (rule cpass_spin_phase_kausalkegel(1)[OF h_raw hw0 hw1 hsgn])
+  show "oracle_scatter_phase T_L T_R sgn < pi / 2"
+    unfolding oracle_scatter_phase_def
+    by (rule cpass_spin_phase_kausalkegel(2)[OF h_raw hw0 hw1 hsgn])
+  show "T_L = T_R \<longrightarrow> oracle_scatter_phase T_L T_R sgn = 0"
+  proof
+    assume heq: "T_L = T_R"
+    have hw_z: "xi_w_scba T_R T_R = 0"
+      by (rule kms_xi_w[OF hTR_pos hTR_lt])
+    show "oracle_scatter_phase T_L T_R sgn = 0"
+      unfolding oracle_scatter_phase_def heq hw_z by simp
+  qed
+qed
+
+(* Bruecke zu 5D (Port-Randspannung U_cpass & KMS-Nullpunkt) sowie Spin-Diode Gl. (15) *)
+lemma oracle_port_rim_and_diode_well_posed:
+  fixes T_L T_R T_0 dT :: real
+    and A_chan hbar_e_scale cov theta_sh_sub theta_sh_ir sigma_qp x_sd psi_sq :: real
+    and diam beta_phi :: real
+  assumes hTL_pos: "0 < T_L" and hgrad: "T_L < T_R" and hTR_lt: "T_R < T_melt"
+    and hdT_pos: "0 < dT"
+    and hTlo_pos: "0 < T_0 - dT / 2"
+    and hThi_lt: "T_0 + dT / 2 < T_melt"
+    and hA: "0 < A_chan"
+    and hscale: "0 < hbar_e_scale"
+    and hcov0: "0 \<le> cov" and hcov1: "cov \<le> 1"
+    and hth_sub: "0 < theta_sh_sub" and hth_le: "theta_sh_sub \<le> theta_sh_ir"
+    and hxsd: "0 \<le> x_sd"
+    and hdiam: "0 < diam"
+    and hbp_gt: "- 1 < beta_phi" and hbp_lt: "beta_phi < 1"
+  defines "E_fwd \<equiv> cpass_port_E_field (J_s_scba T_L T_R) A_chan hbar_e_scale
+                      cov theta_sh_sub theta_sh_ir sigma_qp x_sd psi_sq"
+    and "E_kms \<equiv> cpass_port_E_field (J_s_scba T_L T_L) A_chan hbar_e_scale
+                      cov theta_sh_sub theta_sh_ir sigma_qp x_sd psi_sq"
+  shows "0 < E_fwd"
+    and "0 < cpass_port_U_rim E_fwd diam beta_phi"
+    and "E_fwd * (pi * diam) \<le> cpass_port_U_rim E_fwd diam beta_phi"
+    and "E_kms = 0"
+    and "cpass_port_U_rim E_kms diam beta_phi = 0"
+    and "0 < oracle_rectification_eta T_0 dT"
+proof -
+  have hJs_pos: "0 < J_s_scba T_L T_R"
+    by (rule sign_fwd[OF hTL_pos hgrad hTR_lt])
+  show "0 < E_fwd"
+    unfolding E_fwd_def
+    by (rule cpass_port_U_rim_positive(1)[OF
+          hJs_pos hA hscale hcov0 hcov1 hth_sub hth_le hxsd hdiam hbp_gt hbp_lt])
+  show "0 < cpass_port_U_rim E_fwd diam beta_phi"
+    unfolding E_fwd_def
+    by (rule cpass_port_U_rim_positive(2)[OF
+          hJs_pos hA hscale hcov0 hcov1 hth_sub hth_le hxsd hdiam hbp_gt hbp_lt])
+  show "E_fwd * (pi * diam) \<le> cpass_port_U_rim E_fwd diam beta_phi"
+    unfolding E_fwd_def
+    by (rule cpass_port_U_rim_positive(3)[OF
+          hJs_pos hA hscale hcov0 hcov1 hth_sub hth_le hxsd hdiam hbp_gt hbp_lt])
+
+  have hTL_lt: "T_L < T_melt" using hgrad hTR_lt by linarith
+  have hJs_kms: "J_s_scba T_L T_L = 0"
+    by (rule kms_J_s[OF hTL_pos hTL_lt])
+  show hEkms_z: "E_kms = 0"
+    unfolding E_kms_def hJs_kms cpass_port_E_field_def Let_def by simp
+  show "cpass_port_U_rim E_kms diam beta_phi = 0"
+    unfolding cpass_port_U_rim_def hEkms_z by simp
+
+  have hlo_lt_hi: "T_0 - dT / 2 < T_0 + dT / 2" using hdT_pos by linarith
+  have hnum_neg: "J_s_scba (T_0 + dT / 2) (T_0 - dT / 2) < 0"
+    by (rule sign_rev[OF hTlo_pos hlo_lt_hi hThi_lt])
+  have hden_pos: "0 < J_s_scba (T_0 - dT / 2) (T_0 + dT / 2)"
+    by (rule sign_fwd[OF hTlo_pos hlo_lt_hi hThi_lt])
+  have hnum_abs_pos: "0 < abs (J_s_scba (T_0 + dT / 2) (T_0 - dT / 2))"
+    using hnum_neg by linarith
+  have hden_abs_pos: "0 < abs (J_s_scba (T_0 - dT / 2) (T_0 + dT / 2))"
+    using hden_pos by linarith
+  show "0 < oracle_rectification_eta T_0 dT"
+    unfolding oracle_rectification_eta_def
+    by (rule divide_pos_pos[OF hnum_abs_pos hden_abs_pos])
+qed
+
+end
+
+(* Konsistenz-Nachweis (Non-Vacuity) fuer cpass_port_oracle & Vorlage fuer SymPy-Zertifikate *)
+interpretation cpass_linear_ref_oracle: cpass_port_oracle
+  where T_melt      = "25763 / 20"
+    and J_max       = "25763 / 20"
+    and eps_cons    = "0"
+    and J_s_scba    = "\<lambda>T_L T_R. T_R - T_L"
+    and J_ph_scba   = "\<lambda>T_L T_R. T_R - T_L"
+    and xi_scba     = "\<lambda>T_L T_R. T_R - T_L"
+    and xi_w_scba   = "\<lambda>T_L T_R. abs (T_R - T_L) / (25763 / 10)"
+    and Im_Sig_up   = "\<lambda>T_L T_R. - 1"
+    and Im_Sig_dn   = "\<lambda>T_L T_R. - 1"
+    and ph_skew_raw = "\<lambda>T_L T_R. pi / 4"
+proof (unfold_locales)
+  show "(0 :: real) < 25763 / 20" by simp
+  show "(0 :: real) < 25763 / 20" by simp
+  show "(0 :: real) \<le> 0" by simp
+  show "\<And>T :: real. \<lbrakk>0 < T; T < 25763 / 20\<rbrakk> \<Longrightarrow> T - T = 0" by simp
+  show "\<And>T :: real. \<lbrakk>0 < T; T < 25763 / 20\<rbrakk> \<Longrightarrow> T - T = 0" by simp
+  show "\<And>T :: real. \<lbrakk>0 < T; T < 25763 / 20\<rbrakk> \<Longrightarrow> T - T = 0" by simp
+  show "\<And>T :: real. \<lbrakk>0 < T; T < 25763 / 20\<rbrakk> \<Longrightarrow> abs (T - T) / (25763 / 10) = 0" by simp
+  show "\<And>T_L T_R :: real. \<lbrakk>0 < T_L; T_L < T_R; T_R < 25763 / 20\<rbrakk> \<Longrightarrow> 0 < T_R - T_L"
+    by linarith
+  show "\<And>T_L T_R :: real. \<lbrakk>0 < T_R; T_R < T_L; T_L < 25763 / 20\<rbrakk> \<Longrightarrow> T_R - T_L < 0"
+    by linarith
+  show "\<And>T_L T_R :: real. \<lbrakk>0 < T_L; T_L < 25763 / 20; 0 < T_R; T_R < 25763 / 20\<rbrakk>
+        \<Longrightarrow> (- 1 :: real) \<le> 0" by simp
+  show "\<And>T_L T_R :: real. \<lbrakk>0 < T_L; T_L < 25763 / 20; 0 < T_R; T_R < 25763 / 20\<rbrakk>
+        \<Longrightarrow> (- 1 :: real) \<le> 0" by simp
+  show "\<And>T_L T_R :: real. \<lbrakk>0 < T_L; T_L < 25763 / 20; 0 < T_R; T_R < 25763 / 20\<rbrakk>
+        \<Longrightarrow> abs ((T_R - T_L) - (T_R - T_L)) \<le> 0" by simp
+  show "\<And>T_L T_R :: real. \<lbrakk>0 < T_L; T_L < 25763 / 20; 0 < T_R; T_R < 25763 / 20\<rbrakk>
+        \<Longrightarrow> abs (T_R - T_L) \<le> 25763 / 20" by linarith
+  show "\<And>T_L T_R :: real. \<lbrakk>0 < T_L; T_L < 25763 / 20; 0 < T_R; T_R < 25763 / 20\<rbrakk>
+        \<Longrightarrow> abs (pi / 4) \<le> pi / 2"
+    using pi_gt_zero by linarith
+  show "\<And>T_L T_R :: real. \<lbrakk>0 < T_L; T_L < 25763 / 20; 0 < T_R; T_R < 25763 / 20\<rbrakk>
+        \<Longrightarrow> 0 \<le> abs (T_R - T_L) / (25763 / 10)" by linarith
+  show "\<And>T_L T_R :: real. \<lbrakk>0 < T_L; T_L < 25763 / 20; 0 < T_R; T_R < 25763 / 20\<rbrakk>
+        \<Longrightarrow> abs (T_R - T_L) / (25763 / 10) < 1" by linarith
+qed
+
+(* -------------------------------------------------------------------------
+   Teil 5G.2: Exakte Index-Adjungiertheit der endlichen Gitter-Shifts
+   Modelliere result[k:] += g[:-k] * w (sign_shift = -1, E - k*dE) und
+   result[:-k] += f[k:] * w (sign_shift = +1, E + k*dE) auf {..<N}.
+   ------------------------------------------------------------------------- *)
+
+definition grid_shift_minus ::
+  "nat \<Rightarrow> nat \<Rightarrow> (nat \<Rightarrow> 'a :: comm_ring_1) \<Rightarrow> nat \<Rightarrow> 'a"
+where
+  "grid_shift_minus N k g i = (if k \<le> i \<and> i < N then g (i - k) else 0)"
+
+definition grid_shift_plus ::
+  "nat \<Rightarrow> nat \<Rightarrow> (nat \<Rightarrow> 'a :: comm_ring_1) \<Rightarrow> nat \<Rightarrow> 'a"
+where
+  "grid_shift_plus N k f j = (if j + k < N then f (j + k) else 0)"
+
+lemma sum_lessThan_prefix_zero:
+  fixes m r :: nat
+    and h :: "nat \<Rightarrow> 'a :: comm_monoid_add"
+  shows "(\<Sum>j < m + r. (if j < m then h j else 0)) = (\<Sum>j < m. h j)"
+proof (induct r)
+  case 0
+  have eq_m: "m + 0 = m" by simp
+  show ?case
+    unfolding eq_m by (intro sum.cong refl) simp
+next
+  case (Suc r)
+  show ?case
+    using Suc.hyps by simp
+qed
+
+lemma grid_shift_minus_sum_eval:
+  fixes k m :: nat
+    and f g :: "nat \<Rightarrow> 'a :: comm_ring_1"
+  shows "(\<Sum>i < k + m. f i * grid_shift_minus (k + m) k g i)
+         = (\<Sum>j < m. f (j + k) * g j)"
+proof (induct m)
+  case 0
+  have eq_k: "k + 0 = k" by simp
+  have all_zero:
+    "\<And>i. i \<in> {..<k} \<Longrightarrow> f i * grid_shift_minus k k g i = 0"
+    unfolding grid_shift_minus_def by simp
+  have lhs_z: "(\<Sum>i < k. f i * grid_shift_minus k k g i) = (\<Sum>i < k. 0)"
+    by (intro sum.cong refl all_zero)
+  show ?case
+    unfolding eq_k lhs_z by simp
+next
+  case (Suc m)
+  have eq_suc: "k + Suc m = Suc (k + m)" by simp
+  have cong_prev:
+    "(\<Sum>i < k + m. f i * grid_shift_minus (Suc (k + m)) k g i)
+     = (\<Sum>i < k + m. f i * grid_shift_minus (k + m) k g i)"
+  proof (intro sum.cong refl)
+    fix i
+    assume "i \<in> {..<k + m}"
+    then have "i < k + m" by simp
+    then show "f i * grid_shift_minus (Suc (k + m)) k g i
+             = f i * grid_shift_minus (k + m) k g i"
+      unfolding grid_shift_minus_def by simp
+  qed
+  have last_term:
+    "f (k + m) * grid_shift_minus (Suc (k + m)) k g (k + m) = f (m + k) * g m"
+    unfolding grid_shift_minus_def by (simp add: add.commute)
+  show ?case
+    unfolding eq_suc sum.lessThan_Suc cong_prev Suc.hyps last_term by simp
+qed
+
+lemma grid_shift_plus_sum_eval:
+  fixes k m :: nat
+    and f g :: "nat \<Rightarrow> 'a :: comm_ring_1"
+  shows "(\<Sum>j < k + m. grid_shift_plus (k + m) k f j * g j)
+         = (\<Sum>j < m. f (j + k) * g j)"
+proof -
+  have eq_km: "k + m = m + k" by (rule add.commute)
+  have rew_sum:
+    "(\<Sum>j < m + k. grid_shift_plus (m + k) k f j * g j)
+     = (\<Sum>j < m + k. (if j < m then f (j + k) * g j else 0))"
+  proof (intro sum.cong refl)
+    fix j
+    assume "j \<in> {..<m + k}"
+    show "grid_shift_plus (m + k) k f j * g j
+          = (if j < m then f (j + k) * g j else 0)"
+    proof (cases "j < m")
+      case True
+      then show ?thesis unfolding grid_shift_plus_def by simp
+    next
+      case False
+      then show ?thesis unfolding grid_shift_plus_def by simp
+    qed
+  qed
+  show ?thesis
+    unfolding eq_km rew_sum
+    by (rule sum_lessThan_prefix_zero)
+qed
+
+theorem grid_shift_index_adjoint [spintronic_isomorphisms]:
+  fixes N k :: nat
+    and f g :: "nat \<Rightarrow> 'a :: comm_ring_1"
+  shows "(\<Sum>i < N. f i * grid_shift_minus N k g i)
+         = (\<Sum>j < N. grid_shift_plus N k f j * g j)"
+proof (cases "N \<le> k")
+  case True
+  have lhs_zero:
+    "(\<Sum>i < N. f i * grid_shift_minus N k g i) = (\<Sum>i < N. 0)"
+  proof (intro sum.cong refl)
+    fix i
+    assume "i \<in> {..<N}"
+    then have "i < N" by simp
+    then have "\<not> (k \<le> i)" using True by linarith
+    then show "f i * grid_shift_minus N k g i = 0"
+      unfolding grid_shift_minus_def by simp
+  qed
+  have rhs_zero:
+    "(\<Sum>j < N. grid_shift_plus N k f j * g j) = (\<Sum>j < N. 0)"
+  proof (intro sum.cong refl)
+    fix j
+    assume "j \<in> {..<N}"
+    have "\<not> (j + k < N)" using True by linarith
+    then show "grid_shift_plus N k f j * g j = 0"
+      unfolding grid_shift_plus_def by simp
+  qed
+  show ?thesis
+    unfolding lhs_zero rhs_zero by simp
+next
+  case False
+  define m where "m = N - k"
+  have eq_N: "N = k + m"
+    unfolding m_def using False by linarith
+  have lhs_ev:
+    "(\<Sum>i < k + m. f i * grid_shift_minus (k + m) k g i)
+     = (\<Sum>j < m. f (j + k) * g j)"
+    by (rule grid_shift_minus_sum_eval)
+  have rhs_ev:
+    "(\<Sum>j < k + m. grid_shift_plus (k + m) k f j * g j)
+     = (\<Sum>j < m. f (j + k) * g j)"
+    by (rule grid_shift_plus_sum_eval)
+  show ?thesis
+    unfolding eq_N lhs_ev rhs_ev ..
+qed
+
+corollary grid_shift_weighted_adjoint [spintronic_isomorphisms]:
+  fixes N k :: nat
+    and w :: "'a :: comm_ring_1"
+    and f g :: "nat \<Rightarrow> 'a"
+  shows "(\<Sum>i < N. f i * (grid_shift_minus N k g i * w))
+         = (\<Sum>j < N. (grid_shift_plus N k f j * w) * g j)"
+proof -
+  let ?fw = "\<lambda>i. f i * w"
+  have lhs_rearr:
+    "(\<Sum>i < N. f i * (grid_shift_minus N k g i * w))
+     = (\<Sum>i < N. ?fw i * grid_shift_minus N k g i)"
+    by (intro sum.cong refl) (simp add: mult.assoc mult.commute mult.left_commute)
+  have adj_step:
+    "(\<Sum>i < N. ?fw i * grid_shift_minus N k g i)
+     = (\<Sum>j < N. grid_shift_plus N k ?fw j * g j)"
+    by (rule grid_shift_index_adjoint)
+  have rhs_rearr:
+    "(\<Sum>j < N. grid_shift_plus N k ?fw j * g j)
+     = (\<Sum>j < N. (grid_shift_plus N k f j * w) * g j)"
+  proof (intro sum.cong refl)
+    fix j
+    assume "j \<in> {..<N}"
+    show "grid_shift_plus N k ?fw j * g j
+          = (grid_shift_plus N k f j * w) * g j"
+    proof (cases "j + k < N")
+      case True
+      then show ?thesis unfolding grid_shift_plus_def by simp
+    next
+      case False
+      then show ?thesis unfolding grid_shift_plus_def by simp
+    qed
+  qed
+  show ?thesis
+    unfolding lhs_rearr adj_step rhs_rearr ..
+qed
+
 end
