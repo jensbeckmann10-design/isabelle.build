@@ -1863,6 +1863,10 @@ def _berechne_simulation_ungecacht(regler):
         n_grid=201  # Kompakteres Gitter für Echtzeit-Performance in der GUI
     )
     last_negf_state = (0.0, 0.0, 0.0, alpha_negf_init, negf_solver.zeeman_mev)  # (T_R, T_L, ed_shift, alpha, zeeman_mev)
+    max_scba_clip_res = 0.0
+    max_conservation_res = 0.0
+    max_grid_cons_res = 0.0
+    max_fixed_point_diff = 0.0
     cached_J_L = 0.0
     cached_spin_phase = 0.0
     alpha_plasma_smooth = 0.0
@@ -2345,14 +2349,19 @@ def _berechne_simulation_ungecacht(regler):
                 seebeck_akt = get_seebeck_koeffizient(material_typ, temp_junc_c)
                 mu_L_dyn = float(np.clip(15.0 - seebeck_akt * dT_junction * 1000.0, 1.0, 60.0))
 
+                # Innerhalb des NEGF-Updates (Zeilen 1179-1195):
                 negf_out = negf_solver.loese_selbstkonsistentes_system(
                     T_L=T_L_negf,
                     T_R=T_R_negf,
                     mu_L=mu_L_dyn,
                     ed_shift=akt_ed_mev,
-                    max_iter=15,
-                    tol=1e-5,
+                    max_iter=40,
+                    tol=1e-6,
                 )
+                max_scba_clip_res = max(max_scba_clip_res, float(negf_out.get("scba_clip_res", 0.0)))
+                max_conservation_res = max(max_conservation_res, float(negf_out.get("conservation_res", 0.0)))
+                max_grid_cons_res = max(max_grid_cons_res, float(negf_out.get("grid_conservation_res", 0.0)))
+                max_fixed_point_diff = max(max_fixed_point_diff, float(negf_out.get("fixed_point_diff", 0.0)))
 
                 ell_cpass = float(regler.get("oam_ell", 1))
                 sam_cpass = float(regler.get("sam_sigma", 1.0))
@@ -2371,12 +2380,13 @@ def _berechne_simulation_ungecacht(regler):
 
             J_L = cached_J_L
 
+        t_back_kelvin = getattr(schild, "temp_back", mean_t)
         if material_typ == "Supraleiter":
-            psi_sq = berechne_suprastrom_dichte_ratio(schild.temp_front - 273.15, b_field=b_total_tesla)
+            psi_sq = berechne_suprastrom_dichte_ratio(t_back_kelvin - 273.15, b_field=b_total_tesla)
         else:
             psi_sq = 0.0
 
-        sigma_quasiparticles = sigma_normal * max(1e-4, (1.0 - psi_sq + 1e-4))
+        sigma_quasiparticles = max(1e3, sigma_normal)
 
         if ist_ir_staub:
             theta_sh_eff = (1.0 - cov_ir_akt) * theta_sh + cov_ir_akt * MATERIAL_PROPERTIES["Iridium"]["theta_sh"]
