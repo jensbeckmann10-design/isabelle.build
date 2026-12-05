@@ -2308,8 +2308,6 @@ proof -
   have h_ceil_eq:
     "1 / ((23023 / 25 :: real) - abs ((- 135) - (1 / 2) * (7 / 80))) ^ 2 = (800 / 628701) ^ 2"
     by (simp add: power_divide)
-  show "kobalt_iridium_puls.abs_G_sq_full (- 724 / 5) \<le> (800 / 628701) ^ 2"
-    unfolding h_ceil_eq[symmetric] by (rule h_ceil_raw)
 
   show "kobalt_iridium_puls.T_back_ax < kobalt_iridium_puls.T_R_eff"
     by (rule kobalt_iridium_puls.certified_kapitza_gradient)
