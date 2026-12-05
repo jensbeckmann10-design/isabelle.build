@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
+r"""
 =============================================================================
 MODULARER OES-SUBSLOT-GENERATOR (ALLE 3 BETRIEBSPUNKTE MIT SCHREIBSCHUTZ):
 Datei: OES_Zwei_Linien_Subslot.py
@@ -16,13 +16,11 @@ ueber Elternordner-Suche (..\..) und erzeugt fuer kobalt_50c | kryo_80k | dunkel
 import argparse
 import csv
 import importlib.util
-import itertools
 import math
 import os
 import sys
 import types
 from dataclasses import dataclass
-from fractions import Fraction
 import numpy as np
 from scipy.optimize import linprog
 
@@ -140,44 +138,59 @@ class MillikanFallbackEichung:
 def _lade_projektmodule():
     basis = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
     suchordner = []
-    for d in (
-        basis,
+    # Wenn das Skript in slots/ liegt, zuerst den Repo-Hauptordner pruefen
+    kandidaten_ordner = (
         os.path.dirname(basis),
-        os.path.dirname(os.path.dirname(basis)),
         os.getcwd(),
-    ):
+        basis,
+        os.path.dirname(os.path.dirname(basis)),
+    )
+    for d in kandidaten_ordner:
         ad = os.path.abspath(d)
         if os.path.isdir(ad) and ad not in suchordner:
             suchordner.append(ad)
 
-    def _lade(mod_name, kandidaten, marker):
+    def _lade(mod_name, datei, pflicht_marker):
+        geprueft = []
         for ordner in suchordner:
-            for datei in kandidaten:
-                pfad = os.path.join(ordner, datei)
-                if os.path.isfile(pfad):
-                    with open(pfad, "r", encoding="utf-8") as fh:
-                        if marker not in fh.read():
-                            continue
-                    spec = importlib.util.spec_from_file_location(mod_name, pfad)
-                    mod = importlib.util.module_from_spec(spec)
-                    sys.modules[mod_name] = mod
-                    spec.loader.exec_module(mod)
-                    return mod
-        raise ImportError(f"Modul {mod_name} ({kandidaten}) nicht gefunden in: {suchordner}")
+            pfad = os.path.join(ordner, datei)
+            if os.path.isfile(pfad):
+                geprueft.append(pfad)
+                with open(pfad, "r", encoding="utf-8") as fh:
+                    inhalt = fh.read()
+                if not all(m in inhalt for m in pflicht_marker):
+                    continue
+                spec = importlib.util.spec_from_file_location(mod_name, pfad)
+                mod = importlib.util.module_from_spec(spec)
+                sys.modules[mod_name] = mod
+                spec.loader.exec_module(mod)
+                print(f"[Modul geladen] {mod_name} <- {pfad}")
+                return mod
+        raise ImportError(
+            f"Kein aktuelles Modul {mod_name} ({datei}) mit {pflicht_marker} gefunden.\n"
+            f"Gepruefte Dateien: {geprueft}"
+        )
 
-    sm_mod = _lade("Spinmodul", ("Spinmodul.py", "Spinmodul-v4.py", "Spinmodul-v3.py"), "berechne_iridium_spin_memory_loss")
-    sp_mod = _lade("Spintronic", ("Spintronic.py", "Spintronic-v4.py", "Spintronic-v3.py"), "fuehre_simulation_mit_option")
+    sm_mod = _lade(
+        "Spinmodul",
+        "Spinmodul.py",
+        ("def berechne_wkb_ci_isolation", "def berechne_iridium_spin_memory_loss"),
+    )
+    sp_mod = _lade(
+        "Spintronic",
+        "Spintronic.py",
+        ("cluster_cov_sig", "wkb_iso_sig", "oes_raw_459"),
+    )
 
+    repo_dir = os.path.dirname(os.path.abspath(sp_mod.__file__))
     eichung = None
-    for ordner in suchordner:
-        gdoes_pfad = os.path.join(ordner, "GDOES_LP_PLANCK.py")
-        if os.path.isfile(gdoes_pfad):
-            spec_g = importlib.util.spec_from_file_location("GDOES_LP_PLANCK", gdoes_pfad)
-            mod_g = importlib.util.module_from_spec(spec_g)
-            sys.modules["GDOES_LP_PLANCK"] = mod_g
-            spec_g.loader.exec_module(mod_g)
-            eichung = mod_g.fuehre_millikan_detektoreichung_aus(seed=1916)
-            break
+    gdoes_pfad = os.path.join(repo_dir, "GDOES_LP_PLANCK.py")
+    if os.path.isfile(gdoes_pfad):
+        spec_g = importlib.util.spec_from_file_location("GDOES_LP_PLANCK", gdoes_pfad)
+        mod_g = importlib.util.module_from_spec(spec_g)
+        sys.modules["GDOES_LP_PLANCK"] = mod_g
+        spec_g.loader.exec_module(mod_g)
+        eichung = mod_g.fuehre_millikan_detektoreichung_aus(seed=1916)
 
     if eichung is None:
         eichung = MillikanFallbackEichung(
@@ -188,7 +201,6 @@ def _lade_projektmodule():
             fowler_b3=0.07994,
         )
     return sm_mod, sp_mod, eichung
-
 
 def _ermittle_standing_r_coeff(sp_mod, mat_typ, temp_k):
     if mat_typ == "Supraleiter":
@@ -273,7 +285,7 @@ def berechne_zwei_linien_aus_ausgangswerten(sp_mod, regler):
             E0_eff_gas, tau, gas_daten["m_ion"], p_pa, regler["gas_typ"], ambient_temp_k=ambient_k
         )
         n_e_prev = sh["n_e_m3"]
-        if env <= 0.0:
+        if env <= 0.0 or E0_eff_gas <= 0.0:
             continue
 
         te_ev = max(0.05, float(sh["T_e_eV"]))
@@ -321,7 +333,7 @@ def berechne_zwei_linien_aus_ausgangswerten(sp_mod, regler):
             k_arr[idx] = k_base * th_ul
 
     denom = float(np.max(oes_raw_sp))
-    rel_abw_l1 = 0.0 if denom == 0.0 else float(np.max(np.abs(phi_vol_1 - oes_raw_sp)) / denom)
+    rel_abw_l1 = 0.0 if denom < 1.0 else float(np.max(np.abs(phi_vol_1 - oes_raw_sp)) / denom)
     assert rel_abw_l1 < 1e-4, f"Abweichung zu Spintronic oes_raw zu gross: {rel_abw_l1:.3e}"
 
     return {
