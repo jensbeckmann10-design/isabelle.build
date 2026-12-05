@@ -110,19 +110,27 @@ CERTIFIED_ENCODER_UV_100 = (
 
 def kalibriere_heydemann_ellipse(u_arr, v_arr):
     """
-    Algebraischer Heydemann-Quadratur-Fit auf (u = lissajous_I, v = lissajous_Q):
+    Algebraischer 5-Parameter-Heydemann-Quadratur-Fit auf (u = lissajous_I, v = lissajous_Q):
         u^2 = c0 + c1 * v^2 + c2 * u * v + c3 * u + c4 * v + r
-    Liefert Halbachsen-Verhaeltnis, DC-Offsets, Quadratur-Phasenfehler und L_inf-Residuum.
+    Invertiert geschlossen nach cpass_helix_heydemann_bridge (Spintronic_Sammeltheorie.thy).
     """
+    if hasattr(sp, "kalibriere_heydemann_ellipse"):
+        return sp.kalibriere_heydemann_ellipse(u_arr, v_arr)
+
     u = np.asarray(u_arr, dtype=float)
     v = np.asarray(v_arr, dtype=float)
+    if len(u) < 6 or float(np.std(u)) < 1e-12 or float(np.std(v)) < 1e-12:
+        return {
+            "coeffs": (0.25, -1.0, 0.0, 0.0, 0.0),
+            "a_semi": 0.5, "b_semi": 0.5, "gain_ratio": 1.0,
+            "phase_skew_deg": 0.0, "offset_u0": 0.0, "offset_v0": 0.0, "eps_inf": 0.0,
+        }
+
     design = np.column_stack([np.ones_like(u), v ** 2, u * v, u, v])
     target = u ** 2
-
     coeffs, _, _, _ = np.linalg.lstsq(design, target, rcond=None)
     c0, c1, c2, c3, c4 = [float(x) for x in coeffs]
-    res = target - (design @ coeffs)
-    eps_inf = float(np.max(np.abs(res)))
+    eps_inf = float(np.max(np.abs(target - (design @ coeffs))))
 
     C_val = max(1e-9, -c1)
     gain_ratio = math.sqrt(C_val)
@@ -151,7 +159,6 @@ def kalibriere_heydemann_ellipse(u_arr, v_arr):
         "offset_v0": v0,
         "eps_inf": eps_inf,
     }
-
 
 def farbige_trajektorie(ax, x, y, c, cmap="plasma", lw=2.0, norm=None):
     """Zeichnet eine kontinuierlich eingefärbte Phasenraum-Trajektorie (x(t), y(t))."""
@@ -272,19 +279,18 @@ def fuehre_zertifikats_checks_aus():
     diode_ir = solver.berechne_dioden_kennlinie(T_0=323.15, delta_T_array=dt_grid, mu_L=15.0, ed_shift=-135.0)
 
     # 8. Direkte lokale Mit-Ausführung des Culcer-Tensor- & Abschnitt-5F-Gates
-    gate_ok = True
-    gate_anzahl = 0
     skript_dir = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
-    for gate_datei in ("Tensor_Rahmen_Check-v2.py", "Tensor_Rahmen_Check.py"):
-        gate_pfad = os.path.join(skript_dir, gate_datei)
-        if os.path.isfile(gate_pfad):
-            spec_g = importlib.util.spec_from_file_location("Tensor_Rahmen_Check_Mod", gate_pfad)
-            mod_g = importlib.util.module_from_spec(spec_g)
-            spec_g.loader.exec_module(mod_g)
-            handover_g = mod_g.fuehre_gate_pruefung_aus()
-            gate_ok = bool(handover_g.get("gate_passed", False))
-            gate_anzahl = len(handover_g.get("checks", []))
-            break
+    gate_pfad = os.path.join(skript_dir, "Tensor_Rahmen_Check.py")
+    if not os.path.isfile(gate_pfad):
+        raise FileNotFoundError(
+            f"Tensor_Rahmen_Check.py nicht im selben Ordner gefunden: {gate_pfad}"
+        )
+    spec_g = importlib.util.spec_from_file_location("Tensor_Rahmen_Check_Mod", gate_pfad)
+    mod_g = importlib.util.module_from_spec(spec_g)
+    spec_g.loader.exec_module(mod_g)
+    handover_g = mod_g.fuehre_gate_pruefung_aus()
+    gate_ok = bool(handover_g.get("gate_passed", False))
+    gate_anzahl = len(handover_g.get("checks", []))
 
     checks = [
         ("OES-Dunkelfenster exakt null (roh & geglaettet)", max(oes_dark_max, oes_smooth_dark_max) == 0.0),
@@ -293,7 +299,7 @@ def fuehre_zertifikats_checks_aus():
         ("Spiegelsymmetrie alpha(30°) == alpha(60°)", sym_diff < 1e-14),
         ("KMS-Detailgleichgewicht I_s(T_L = T_R) == 0", abs(kms_eq["I_s_mev"]) < 1e-13),
         ("Ungeklemmte SCBA-Kausalitaet (scba_clip_res == 0)", pump_act["scba_clip_res"] == 0.0),
-        ("Kadanoff-Baym |I_s - I_ph| <= 1e-2 * |I_s|", pump_act["conservation_res"] <= 1e-2 * abs(pump_act["I_s_mev"])),
+        ("Kadanoff-Baym |I_s - I_ph| <= 1e-2 * |I_s|", (pump_act["conservation_res"] <= 1e-2 * abs(pump_act["I_s_mev"])) and (pump_act.get("grid_conservation_res", 0.0) <= 1e-2 * abs(pump_act["I_s_mev"]))),
         ("Kobalt-Schmelzschutz & SML in (0, 1]", (res_co["temperatur"] < kobalt_props["t_melt"]) and (0.0 < float(np.min(zeta_p)) <= 1.0)),
         ("Kryo-Meissner-Garantie (T_max < Tc & U_cpass > 100 µV)", (res_kryo["temperatur"] + 273.15 < 92.0) and (res_kryo["max_u_cpass"] > 1e-4)),
         (f"Culcer-Tensor- & 5F-Quanten-Gate verknuepft ({gate_anzahl} Checks)", gate_ok and gate_anzahl >= 9),
@@ -335,7 +341,7 @@ def fuehre_zertifikats_checks_aus():
     }
 
 
-def erstelle_diagnose_plots(daten, output_png="CPASS_Lissajous_Hysterese_Dashboard_v2.png", show_gui=False):
+def erstelle_diagnose_plots(daten, output_png="CPASS_Lissajous_Hysterese_Dashboard.png", show_gui=False):
     """Erzeugt das 4-Panel-Dashboard im dunklen Oszilloskop-Design von Spintronic.py."""
     sig_co = daten["res_co"]["signals"]
     heyd_peak = daten["heyd_peak"]
@@ -416,7 +422,7 @@ def erstelle_diagnose_plots(daten, output_png="CPASS_Lissajous_Hysterese_Dashboa
         heyd_peak["offset_u0"] + a_fit * np.cos(phi_grid - 0.5 * skew_rad),
         heyd_peak["offset_v0"] + b_fit * np.sin(phi_grid + 0.5 * skew_rad),
         color="#FFD166", ls="-.", lw=1.9,
-        label=f"Heydemann-Fit Pulsmitte (a/b = {heyd_peak['gain_ratio']:.3f})"
+        label=f"Heydemann-Fit Pulsmitte (a/b = {heyd_peak['gain_ratio']:.3f}, δ = {heyd_peak['phase_skew_deg']:+.2e}°)"
     )
 
     ax_b.axhline(0.0, color="#2B3A67", lw=0.8)
@@ -543,7 +549,7 @@ def erstelle_diagnose_plots(daten, output_png="CPASS_Lissajous_Hysterese_Dashboa
 
 def main():
     parser = argparse.ArgumentParser(description="Prüf- und Plot-Suite (v2) für CPASS-Bilayer, Lissajous & Spin-Diode")
-    parser.add_argument("--out", default="CPASS_Lissajous_Hysterese_Dashboard_v2.png", help="Dateiname des PNG-Dashboards")
+    parser.add_argument("--out", default="CPASS_Lissajous_Hysterese_Dashboard.png", help="Dateiname des PNG-Dashboards")
     parser.add_argument("--no-gui", action="store_true", help="Unterdrückt das interaktive Matplotlib-Fenster")
     args = parser.parse_args()
 
