@@ -718,8 +718,10 @@ proof -
     using hx_le_m1 by linarith
   have h_prod_nn: "0 \<le> (- 1 - ?x) * (1 - ?x)"
     by (rule mult_nonneg_nonneg[OF hx_le_m1_diff h_1mx_nn])
-  have h_sq_id: "(- 1 - ?x) * (1 - ?x) = ?x ^ 2 - 1"
+  have h_poly_id: "\<And>u :: real. (- 1 - u) * (1 - u) = u ^ 2 - 1"
     by (simp add: power2_eq_square algebra_simps)
+  have h_sq_id: "(- 1 - ?x) * (1 - ?x) = ?x ^ 2 - 1"
+    by (rule h_poly_id)
   show h_rad_nn: "0 \<le> ?x ^ 2 - 1"
     unfolding h_sq_id[symmetric] by (rule h_prod_nn)
 
