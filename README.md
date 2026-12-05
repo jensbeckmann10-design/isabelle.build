@@ -201,6 +201,7 @@ beide unabhängige Messsäulen (jeweils abgeschlossen durch `theorem execute_tas
   * `CPASS_NEGF_Solver(material_prop, alpha_kopplung, b_field_tesla, temp_celsius, aspect_ratio, n_grid)`
     * `.loese_selbstkonsistentes_system(T_L, T_R, mu_L, ed_shift, max_iter, tol, mix)`
     * `.berechne_dioden_kennlinie(T_0, delta_T_array, mu_L, ed_shift)`
+    * `evaluiere_cpass_negf_aus_reglern(...)` -> `dict(..., I_s_mev, I_s_dn_mev, I_ph_mev, scba_clip_res, conservation_res, grid_conservation_res, spin_scatter_phase_rad)`
   * `berechne_effektives_alpha_aus_reglern(regler_werte, material_prop, basis_alpha=5.0)`
   * `berechne_spin_diffusions_skalierung(material_prop, d1_eff, sigma_aktuell, sigma_ref, d_film, cluster_coverage, ...)` -> `(eta_spin, lambda_sd_eff)`
   * `berechne_iridium_spin_memory_loss(cluster_coverage, delta_sml=0.35)` -> `zeta_sml`
