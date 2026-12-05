@@ -480,6 +480,431 @@ proof -
     by (rule cpass_dyson_abs_G_sq_positive[OF hGam hW hw hkT_R])
 qed
 
+(* 5. Stueckweise Aussenband-Fortsetzung, Bandkanten-Guard & globale Polfreiheit
+      auf ganz R (1:1 zu tight_binding_1d_lead_and_dyson & im_sigma_ph_born) *)
+
+definition in_open_band_1d :: "real \<Rightarrow> real \<Rightarrow> bool" where
+  "in_open_band_1d E t_hop \<longleftrightarrow> (0 < E \<and> E < 4 * t_hop)"
+
+definition Re_Sigma_L_1d_full :: "real \<Rightarrow> real \<Rightarrow> real" where
+  "Re_Sigma_L_1d_full E t_hop =
+     (let x = (E - 2 * t_hop) / (2 * t_hop);
+          rad_out = sqrt (max 0 (x ^ 2 - 1))
+      in if in_open_band_1d E t_hop
+         then (E - 2 * t_hop) / 2
+         else (E - 2 * t_hop) / 2 - (if 1 \<le> x then (1 :: real) else - 1) * t_hop * rad_out)"
+
+definition Gamma_L_1d_full :: "real \<Rightarrow> real \<Rightarrow> real" where
+  "Gamma_L_1d_full E t_hop =
+     (let x = (E - 2 * t_hop) / (2 * t_hop)
+      in if in_open_band_1d E t_hop
+         then 2 * t_hop * sqrt (max 0 (1 - x ^ 2))
+         else 0)"
+
+definition kb_sigma_ph_born_guarded ::
+  "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> complex"
+where
+  "kb_sigma_ph_born_guarded E t_hop re_part re_lt re_gt W omega mu kT_L kT_R =
+     (if in_open_band_1d E t_hop \<and> 0 < W \<and> 0 < omega \<and> 0 < kT_R
+      then kb_sigma_retarded re_part
+             (kb_born_sigma_lt re_lt W (fermi_dirac (E - omega) mu kT_L) (bose_einstein omega kT_R))
+             (kb_born_sigma_gt re_gt W (fermi_dirac (E - omega) mu kT_L) (bose_einstein omega kT_R))
+      else 0)"
+
+lemma Re_Sigma_L_1d_full_in_band:
+  fixes E t_hop :: real
+  assumes hE_gt: "0 < E"
+    and hE_lt: "E < 4 * t_hop"
+  shows "Re_Sigma_L_1d_full E t_hop = Re_Sigma_L_1d E t_hop"
+  using hE_gt hE_lt
+  unfolding Re_Sigma_L_1d_full_def Re_Sigma_L_1d_def in_open_band_1d_def Let_def
+  by simp
+
+lemma Gamma_L_1d_full_in_band:
+  fixes E t_hop :: real
+  assumes hE_gt: "0 < E"
+    and hE_lt: "E < 4 * t_hop"
+  shows "Gamma_L_1d_full E t_hop = Gamma_L_1d E t_hop"
+proof -
+  let ?x = "(E - 2 * t_hop) / (2 * t_hop)"
+  have ht2_pos: "0 < 2 * t_hop"
+    using hE_gt hE_lt by linarith
+  have ht2_neq: "2 * t_hop \<noteq> 0"
+    using ht2_pos by linarith
+  have h_up_pos: "0 < 4 * t_hop - E"
+    using hE_lt by linarith
+  have eq_1mx: "1 - ?x = (4 * t_hop - E) / (2 * t_hop)"
+    using ht2_neq by (simp add: field_simps)
+  have eq_1px: "1 + ?x = E / (2 * t_hop)"
+    using ht2_neq by (simp add: field_simps)
+  have h_1mx_pos: "0 < 1 - ?x"
+    unfolding eq_1mx by (rule divide_pos_pos[OF h_up_pos ht2_pos])
+  have h_1px_pos: "0 < 1 + ?x"
+    unfolding eq_1px by (rule divide_pos_pos[OF hE_gt ht2_pos])
+  have h_prod_pos: "0 < (1 - ?x) * (1 + ?x)"
+    by (rule mult_pos_pos[OF h_1mx_pos h_1px_pos])
+  have h_sq_id: "(1 - ?x) * (1 + ?x) = 1 - ?x ^ 2"
+    by (simp add: power2_eq_square algebra_simps)
+  have h_rad_pos: "0 < 1 - ?x ^ 2"
+    unfolding h_sq_id[symmetric] by (rule h_prod_pos)
+  have h_rad_nn: "0 \<le> 1 - ?x ^ 2"
+    using h_rad_pos by linarith
+  have h_max_eq: "max 0 (1 - ?x ^ 2) = 1 - ?x ^ 2"
+    using h_rad_nn by (simp add: max_def)
+  show ?thesis
+    unfolding Gamma_L_1d_full_def Gamma_L_1d_def in_open_band_1d_def Let_def h_max_eq
+    using hE_gt hE_lt by simp
+qed
+
+lemma Gamma_L_1d_full_props:
+  fixes E t_hop :: real
+  shows "\<not> in_open_band_1d E t_hop \<Longrightarrow> Gamma_L_1d_full E t_hop = 0"
+    and "0 \<le> Gamma_L_1d_full E t_hop"
+proof -
+  show "\<not> in_open_band_1d E t_hop \<Longrightarrow> Gamma_L_1d_full E t_hop = 0"
+  proof -
+    assume h_out: "\<not> in_open_band_1d E t_hop"
+    show "Gamma_L_1d_full E t_hop = 0"
+      unfolding Gamma_L_1d_full_def Let_def
+      by (rule if_not_P[OF h_out])
+  qed
+  show "0 \<le> Gamma_L_1d_full E t_hop"
+  proof (cases "in_open_band_1d E t_hop")
+    case True
+    have hE_gt: "0 < E" and hE_lt: "E < 4 * t_hop"
+      using True unfolding in_open_band_1d_def by simp_all
+    have h_eq: "Gamma_L_1d_full E t_hop = Gamma_L_1d E t_hop"
+      by (rule Gamma_L_1d_full_in_band[OF hE_gt hE_lt])
+    have h_pos: "0 < Gamma_L_1d E t_hop"
+      by (rule tight_binding_Gamma_L_1d_pos[OF hE_gt hE_lt])
+    show ?thesis
+      unfolding h_eq using h_pos by linarith
+  next
+    case False
+    have h_zero: "Gamma_L_1d_full E t_hop = 0"
+      unfolding Gamma_L_1d_full_def Let_def
+      by (rule if_not_P[OF False])
+    show ?thesis
+      unfolding h_zero by simp
+  qed
+qed
+
+lemma kb_sigma_ph_born_guarded_causality:
+  fixes E t_hop re_part re_lt re_gt W omega mu kT_L kT_R :: real
+  shows "Im (kb_sigma_ph_born_guarded E t_hop re_part re_lt re_gt W omega mu kT_L kT_R) \<le> 0"
+proof (cases "in_open_band_1d E t_hop \<and> 0 < W \<and> 0 < omega \<and> 0 < kT_R")
+  case True
+  have hW: "0 < W" and hw: "0 < omega" and hkT_R: "0 < kT_R"
+    using True by simp_all
+  have h_eq:
+    "kb_sigma_ph_born_guarded E t_hop re_part re_lt re_gt W omega mu kT_L kT_R
+     = kb_sigma_retarded re_part
+         (kb_born_sigma_lt re_lt W (fermi_dirac (E - omega) mu kT_L) (bose_einstein omega kT_R))
+         (kb_born_sigma_gt re_gt W (fermi_dirac (E - omega) mu kT_L) (bose_einstein omega kT_R))"
+    unfolding kb_sigma_ph_born_guarded_def by (rule if_P[OF True])
+  have h_neg:
+    "Im (kb_sigma_retarded re_part
+           (kb_born_sigma_lt re_lt W (fermi_dirac (E - omega) mu kT_L) (bose_einstein omega kT_R))
+           (kb_born_sigma_gt re_gt W (fermi_dirac (E - omega) mu kT_L) (bose_einstein omega kT_R))) < 0"
+    by (rule kb_born_retarded_causality_strict[OF hW hw hkT_R])
+  show ?thesis
+    unfolding h_eq using h_neg by linarith
+next
+  case False
+  have h_eq: "kb_sigma_ph_born_guarded E t_hop re_part re_lt re_gt W omega mu kT_L kT_R = 0"
+    unfolding kb_sigma_ph_born_guarded_def by (rule if_not_P[OF False])
+  show ?thesis
+    unfolding h_eq by simp
+qed
+
+lemma Re_Sigma_L_1d_full_upper_ext:
+  fixes E t_hop :: real
+  assumes ht: "0 < t_hop"
+    and hE_ge: "4 * t_hop \<le> E"
+  shows "\<not> in_open_band_1d E t_hop"
+    and "0 \<le> ((E - 2 * t_hop) / (2 * t_hop)) ^ 2 - 1"
+    and "Re_Sigma_L_1d_full E t_hop
+         = (E - 2 * t_hop) / 2 - t_hop * sqrt (((E - 2 * t_hop) / (2 * t_hop)) ^ 2 - 1)"
+proof -
+  let ?x = "(E - 2 * t_hop) / (2 * t_hop)"
+  show h_out: "\<not> in_open_band_1d E t_hop"
+    unfolding in_open_band_1d_def using hE_ge by linarith
+
+  have ht2_pos: "0 < 2 * t_hop"
+    using ht by linarith
+  have ht2_neq: "2 * t_hop \<noteq> 0"
+    using ht2_pos by linarith
+  have hx_diff_eq: "?x - 1 = (E - 4 * t_hop) / (2 * t_hop)"
+    using ht2_neq by (simp add: field_simps)
+  have h_num4_nn: "0 \<le> E - 4 * t_hop"
+    using hE_ge by linarith
+  have hx_m1_nn: "0 \<le> ?x - 1"
+    unfolding hx_diff_eq by (rule divide_nonneg_pos[OF h_num4_nn ht2_pos])
+  have hx_ge1: "1 \<le> ?x"
+    using hx_m1_nn by linarith
+  have hx_p1_nn: "0 \<le> ?x + 1"
+    using hx_ge1 by linarith
+  have h_prod_nn: "0 \<le> (?x - 1) * (?x + 1)"
+    by (rule mult_nonneg_nonneg[OF hx_m1_nn hx_p1_nn])
+  have h_sq_id: "(?x - 1) * (?x + 1) = ?x ^ 2 - 1"
+    by (simp add: power2_eq_square algebra_simps)
+  show h_rad_nn: "0 \<le> ?x ^ 2 - 1"
+    unfolding h_sq_id[symmetric] by (rule h_prod_nn)
+
+  have h_max_eq: "max 0 (?x ^ 2 - 1) = ?x ^ 2 - 1"
+    using h_rad_nn by (simp add: max_def)
+  have h_if_band:
+    "(if in_open_band_1d E t_hop
+      then (E - 2 * t_hop) / 2
+      else (E - 2 * t_hop) / 2 - (if 1 \<le> ?x then (1 :: real) else - 1) * t_hop * sqrt (max 0 (?x ^ 2 - 1)))
+     = (E - 2 * t_hop) / 2 - (if 1 \<le> ?x then (1 :: real) else - 1) * t_hop * sqrt (max 0 (?x ^ 2 - 1))"
+    by (rule if_not_P[OF h_out])
+  have h_if_x: "(if 1 \<le> ?x then (1 :: real) else - 1) = 1"
+    by (rule if_P[OF hx_ge1])
+  show "Re_Sigma_L_1d_full E t_hop = (E - 2 * t_hop) / 2 - t_hop * sqrt (?x ^ 2 - 1)"
+    unfolding Re_Sigma_L_1d_full_def Let_def h_if_band h_if_x h_max_eq
+    by simp
+qed
+
+lemma Re_Sigma_L_1d_full_lower_ext:
+  fixes E t_hop :: real
+  assumes ht: "0 < t_hop"
+    and hE_le: "E \<le> 0"
+  shows "\<not> in_open_band_1d E t_hop"
+    and "0 \<le> ((E - 2 * t_hop) / (2 * t_hop)) ^ 2 - 1"
+    and "Re_Sigma_L_1d_full E t_hop
+         = (E - 2 * t_hop) / 2 + t_hop * sqrt (((E - 2 * t_hop) / (2 * t_hop)) ^ 2 - 1)"
+proof -
+  let ?x = "(E - 2 * t_hop) / (2 * t_hop)"
+  show h_out: "\<not> in_open_band_1d E t_hop"
+    unfolding in_open_band_1d_def using hE_le by linarith
+
+  have ht2_pos: "0 < 2 * t_hop"
+    using ht by linarith
+  have ht2_neq: "2 * t_hop \<noteq> 0"
+    using ht2_pos by linarith
+  have hx_sum_eq: "- 1 - ?x = (- E) / (2 * t_hop)"
+    using ht2_neq by (simp add: field_simps)
+  have h_negE_nn: "0 \<le> - E"
+    using hE_le by linarith
+  have hx_le_m1_diff: "0 \<le> - 1 - ?x"
+    unfolding hx_sum_eq by (rule divide_nonneg_pos[OF h_negE_nn ht2_pos])
+  have hx_le_m1: "?x \<le> - 1"
+    using hx_le_m1_diff by linarith
+  have hx_not_ge1: "\<not> (1 \<le> ?x)"
+    using hx_le_m1 by linarith
+  have h_1mx_nn: "0 \<le> 1 - ?x"
+    using hx_le_m1 by linarith
+  have h_prod_nn: "0 \<le> (- 1 - ?x) * (1 - ?x)"
+    by (rule mult_nonneg_nonneg[OF hx_le_m1_diff h_1mx_nn])
+  have h_sq_id: "(- 1 - ?x) * (1 - ?x) = ?x ^ 2 - 1"
+    by (simp add: power2_eq_square algebra_simps)
+  show h_rad_nn: "0 \<le> ?x ^ 2 - 1"
+    unfolding h_sq_id[symmetric] by (rule h_prod_nn)
+
+  have h_max_eq: "max 0 (?x ^ 2 - 1) = ?x ^ 2 - 1"
+    using h_rad_nn by (simp add: max_def)
+  have h_if_band:
+    "(if in_open_band_1d E t_hop
+      then (E - 2 * t_hop) / 2
+      else (E - 2 * t_hop) / 2 - (if 1 \<le> ?x then (1 :: real) else - 1) * t_hop * sqrt (max 0 (?x ^ 2 - 1)))
+     = (E - 2 * t_hop) / 2 - (if 1 \<le> ?x then (1 :: real) else - 1) * t_hop * sqrt (max 0 (?x ^ 2 - 1))"
+    by (rule if_not_P[OF h_out])
+  have h_if_x: "(if 1 \<le> ?x then (1 :: real) else - 1) = - 1"
+    by (rule if_not_P[OF hx_not_ge1])
+  show "Re_Sigma_L_1d_full E t_hop = (E - 2 * t_hop) / 2 + t_hop * sqrt (?x ^ 2 - 1)"
+    unfolding Re_Sigma_L_1d_full_def Let_def h_if_band h_if_x h_max_eq
+    by simp
+qed
+
+lemma tight_binding_out_of_band_detuning_gap:
+  fixes E t_hop ed_shift zeeman :: real
+  assumes ht: "0 < t_hop"
+    and h_out: "\<not> in_open_band_1d E t_hop"
+    and h_nobound: "abs (ed_shift - (1 / 2) * zeeman) < t_hop"
+  defines "dE \<equiv> E - H_dot_up t_hop ed_shift zeeman - Re_Sigma_L_1d_full E t_hop"
+    and "gap \<equiv> t_hop - abs (ed_shift - (1 / 2) * zeeman)"
+  shows "gap \<le> abs dE"
+    and "gap ^ 2 \<le> dE ^ 2"
+    and "0 < dE ^ 2"
+proof -
+  let ?x = "(E - 2 * t_hop) / (2 * t_hop)"
+  let ?R = "t_hop * sqrt (?x ^ 2 - 1)"
+  have ht_nn: "0 \<le> t_hop"
+    using ht by linarith
+  have h_gap_pos: "0 < gap"
+    unfolding gap_def using h_nobound by linarith
+  have h_gap_nn: "0 \<le> gap"
+    using h_gap_pos by linarith
+
+  have h_cases: "E \<le> 0 \<or> 4 * t_hop \<le> E"
+    using h_out unfolding in_open_band_1d_def by linarith
+
+  show h_abs_ge: "gap \<le> abs dE"
+  proof (cases "4 * t_hop \<le> E")
+    case True
+    have h_rad_nn: "0 \<le> ?x ^ 2 - 1"
+      by (rule Re_Sigma_L_1d_full_upper_ext(2)[OF ht True])
+    have h_re_hi: "Re_Sigma_L_1d_full E t_hop = (E - 2 * t_hop) / 2 - ?R"
+      by (rule Re_Sigma_L_1d_full_upper_ext(3)[OF ht True])
+    have h_sqrt_nn: "0 \<le> sqrt (?x ^ 2 - 1)"
+      using h_rad_nn by simp
+    have h_R_nn: "0 \<le> ?R"
+      by (rule mult_nonneg_nonneg[OF ht_nn h_sqrt_nn])
+    have h_dE_hi: "dE = (E - 2 * t_hop) / 2 + ?R - (ed_shift - (1 / 2) * zeeman)"
+      unfolding dE_def H_dot_up_def h_re_hi by linarith
+    show ?thesis
+      unfolding gap_def using True h_R_nn h_nobound h_dE_hi by linarith
+  next
+    case False
+    hence hE_le: "E \<le> 0"
+      using h_cases by linarith
+    have h_rad_nn: "0 \<le> ?x ^ 2 - 1"
+      by (rule Re_Sigma_L_1d_full_lower_ext(2)[OF ht hE_le])
+    have h_re_lo: "Re_Sigma_L_1d_full E t_hop = (E - 2 * t_hop) / 2 + ?R"
+      by (rule Re_Sigma_L_1d_full_lower_ext(3)[OF ht hE_le])
+    have h_sqrt_nn: "0 \<le> sqrt (?x ^ 2 - 1)"
+      using h_rad_nn by simp
+    have h_R_nn: "0 \<le> ?R"
+      by (rule mult_nonneg_nonneg[OF ht_nn h_sqrt_nn])
+    have h_dE_lo: "dE = (E - 2 * t_hop) / 2 - ?R - (ed_shift - (1 / 2) * zeeman)"
+      unfolding dE_def H_dot_up_def h_re_lo by linarith
+    show ?thesis
+      unfolding gap_def using hE_le h_R_nn h_nobound h_dE_lo by linarith
+  qed
+
+  have h_abs_nn: "0 \<le> abs dE"
+    by simp
+  have h_mul_le: "gap * gap \<le> abs dE * abs dE"
+    by (rule mult_mono[OF h_abs_ge h_abs_ge h_abs_nn h_gap_nn])
+  have h_sq_abs: "gap ^ 2 \<le> (abs dE) ^ 2"
+    unfolding power2_eq_square by (rule h_mul_le)
+  have h_abs_sq_id: "(abs dE) ^ 2 = dE ^ 2"
+    by (cases "0 \<le> dE") (simp_all add: power2_eq_square)
+  show h_sq_ge: "gap ^ 2 \<le> dE ^ 2"
+    using h_sq_abs unfolding h_abs_sq_id .
+
+  have h_gap_sq_pos: "0 < gap ^ 2"
+    using h_gap_pos by simp
+  show "0 < dE ^ 2"
+    using h_gap_sq_pos h_sq_ge by linarith
+qed
+
+lemma cpass_dyson_out_of_band_bounded:
+  fixes E t_hop ed_shift zeeman re_part re_lt re_gt W omega mu kT_L kT_R :: real
+  assumes ht: "0 < t_hop"
+    and h_out: "\<not> in_open_band_1d E t_hop"
+    and h_nobound: "abs (ed_shift - (1 / 2) * zeeman) < t_hop"
+  defines "Sig_ph_r \<equiv> kb_sigma_ph_born_guarded E t_hop re_part re_lt re_gt W omega mu kT_L kT_R"
+    and "gap \<equiv> t_hop - abs (ed_shift - (1 / 2) * zeeman)"
+  shows "Sig_ph_r = 0"
+    and "Gamma_L_1d_full E t_hop = 0"
+    and "0 < (cmod (dyson_G_up_r E (H_dot_up t_hop ed_shift zeeman)
+                      (Re_Sigma_L_1d_full E t_hop) (Gamma_L_1d_full E t_hop) Sig_ph_r)) ^ 2"
+    and "(cmod (dyson_G_up_r E (H_dot_up t_hop ed_shift zeeman)
+                  (Re_Sigma_L_1d_full E t_hop) (Gamma_L_1d_full E t_hop) Sig_ph_r)) ^ 2
+         \<le> 1 / (gap ^ 2)"
+proof -
+  have h_not_cond: "\<not> (in_open_band_1d E t_hop \<and> 0 < W \<and> 0 < omega \<and> 0 < kT_R)"
+    using h_out by simp
+  show h_sig0: "Sig_ph_r = 0"
+    unfolding Sig_ph_r_def kb_sigma_ph_born_guarded_def
+    by (rule if_not_P[OF h_not_cond])
+  show h_gam0: "Gamma_L_1d_full E t_hop = 0"
+    by (rule Gamma_L_1d_full_props(1)[OF h_out])
+
+  let ?dE0 = "E - H_dot_up t_hop ed_shift zeeman - Re_Sigma_L_1d_full E t_hop"
+  let ?dE = "?dE0 - Re Sig_ph_r"
+  let ?gam = "(Gamma_L_1d_full E t_hop / 2) - Im Sig_ph_r"
+
+  have h_gap_pos: "0 < gap"
+    unfolding gap_def using h_nobound by linarith
+  have h_gap_sq_pos: "0 < gap ^ 2"
+    using h_gap_pos by simp
+  have h_gap_sq_le0: "gap ^ 2 \<le> ?dE0 ^ 2"
+    unfolding gap_def
+    by (rule tight_binding_out_of_band_detuning_gap(2)[OF ht h_out h_nobound])
+  have h_dE0_sq_pos: "0 < ?dE0 ^ 2"
+    by (rule tight_binding_out_of_band_detuning_gap(3)[OF ht h_out h_nobound])
+
+  have h_dE_eq: "?dE = ?dE0"
+    unfolding h_sig0 by simp
+  have h_gam_eq: "?gam = 0"
+    unfolding h_sig0 h_gam0 by simp
+  have h_den_eq: "?dE ^ 2 + ?gam ^ 2 = ?dE0 ^ 2"
+    unfolding h_dE_eq h_gam_eq by simp
+  have h_den_pos: "0 < ?dE ^ 2 + ?gam ^ 2"
+    unfolding h_den_eq by (rule h_dE0_sq_pos)
+  have h_den_nn: "0 \<le> ?dE ^ 2 + ?gam ^ 2"
+    using h_den_pos by linarith
+  have h_gap_le_den: "gap ^ 2 \<le> ?dE ^ 2 + ?gam ^ 2"
+    unfolding h_den_eq by (rule h_gap_sq_le0)
+
+  have hcmod_sq: "(cmod (Complex ?dE ?gam)) ^ 2 = ?dE ^ 2 + ?gam ^ 2"
+    unfolding cmod_def using h_den_nn by simp
+  have hdiv: "(cmod (1 / Complex ?dE ?gam)) ^ 2 = 1 / (?dE ^ 2 + ?gam ^ 2)"
+    unfolding norm_divide power_divide hcmod_sq by simp
+
+  show "0 < (cmod (dyson_G_up_r E (H_dot_up t_hop ed_shift zeeman)
+                     (Re_Sigma_L_1d_full E t_hop) (Gamma_L_1d_full E t_hop) Sig_ph_r)) ^ 2"
+    unfolding dyson_G_up_r_def hdiv using h_den_pos by simp
+
+  have h_inv_le: "\<And>a b :: real. 0 < a \<Longrightarrow> 0 < b \<Longrightarrow> a \<le> b \<Longrightarrow> 1 / b \<le> 1 / a"
+    by (simp add: field_simps)
+  have h_bound: "1 / (?dE ^ 2 + ?gam ^ 2) \<le> 1 / (gap ^ 2)"
+    by (rule h_inv_le[OF h_gap_sq_pos h_den_pos h_gap_le_den])
+  show "(cmod (dyson_G_up_r E (H_dot_up t_hop ed_shift zeeman)
+                (Re_Sigma_L_1d_full E t_hop) (Gamma_L_1d_full E t_hop) Sig_ph_r)) ^ 2
+        \<le> 1 / (gap ^ 2)"
+    unfolding dyson_G_up_r_def hdiv by (rule h_bound)
+qed
+
+theorem cpass_dyson_full_axis_abs_G_sq_positive:
+  fixes E t_hop ed_shift zeeman re_part re_lt re_gt W omega mu kT_L kT_R :: real
+  assumes ht: "0 < t_hop"
+    and h_nobound: "abs (ed_shift - (1 / 2) * zeeman) < t_hop"
+  defines "Sig_ph_r \<equiv> kb_sigma_ph_born_guarded E t_hop re_part re_lt re_gt W omega mu kT_L kT_R"
+  shows "0 < (cmod (dyson_G_up_r E (H_dot_up t_hop ed_shift zeeman)
+                      (Re_Sigma_L_1d_full E t_hop) (Gamma_L_1d_full E t_hop) Sig_ph_r)) ^ 2"
+proof (cases "in_open_band_1d E t_hop")
+  case True
+  let ?dE = "E - H_dot_up t_hop ed_shift zeeman - Re_Sigma_L_1d_full E t_hop - Re Sig_ph_r"
+  let ?gam = "(Gamma_L_1d_full E t_hop / 2) - Im Sig_ph_r"
+
+  have hE_gt: "0 < E" and hE_lt: "E < 4 * t_hop"
+    using True unfolding in_open_band_1d_def by simp_all
+  have hGam_eq: "Gamma_L_1d_full E t_hop = Gamma_L_1d E t_hop"
+    by (rule Gamma_L_1d_full_in_band[OF hE_gt hE_lt])
+  have hGam_pos: "0 < Gamma_L_1d_full E t_hop"
+    unfolding hGam_eq by (rule tight_binding_Gamma_L_1d_pos[OF hE_gt hE_lt])
+  have hIm_np: "Im Sig_ph_r \<le> 0"
+    unfolding Sig_ph_r_def by (rule kb_sigma_ph_born_guarded_causality)
+
+  have hgam_pos: "0 < ?gam"
+    using hGam_pos hIm_np by linarith
+  have hgam_sq: "0 < ?gam ^ 2"
+    using hgam_pos by simp
+  have hdE_nn: "0 \<le> ?dE ^ 2"
+    by simp
+  have hden_pos: "0 < ?dE ^ 2 + ?gam ^ 2"
+    using hdE_nn hgam_sq by linarith
+  have hden_nn: "0 \<le> ?dE ^ 2 + ?gam ^ 2"
+    using hden_pos by linarith
+
+  have hcmod_sq: "(cmod (Complex ?dE ?gam)) ^ 2 = ?dE ^ 2 + ?gam ^ 2"
+    unfolding cmod_def using hden_nn by simp
+  have hdiv: "(cmod (1 / Complex ?dE ?gam)) ^ 2 = 1 / (?dE ^ 2 + ?gam ^ 2)"
+    unfolding norm_divide power_divide hcmod_sq by simp
+
+  show ?thesis
+    unfolding dyson_G_up_r_def hdiv using hden_pos by simp
+next
+  case False
+  show ?thesis
+    unfolding Sig_ph_r_def
+    by (rule cpass_dyson_out_of_band_bounded(3)[OF ht False h_nobound])
+qed
+
 (* =========================================================================
    BAUSTEIN 3: WINKELABHAENGIGER HARTMANN-PINCH, MAGNETO-VORTEX-DREHFELD
    UND KAPITZA-TEMPERATURTEILER AN DER 5-nm-IRIDIUM-CLUSTERSCHICHT
@@ -1456,6 +1881,7 @@ locale chiral_magneto_cpass_experiment =
     and hT_melt: "T_center < T_melt"
     and hE_gt: "0 < E"
     and hE_lt: "E < 4 * t_hop"
+    and h_nobound: "abs (ed_shift - (1 / 2) * zeeman) < t_hop"
     and hW_base: "0 < W_base"
     and hth_gt: "0 < theta"
     and hth_lt: "theta < pi / 2"
@@ -1631,6 +2057,66 @@ proof -
           hW_pos hkB certified_T_back_pos certified_kapitza_gradient hw])
 qed
 
+definition Sig_ph_r_full :: "real \<Rightarrow> complex" where
+  "Sig_ph_r_full E_probe =
+     kb_sigma_ph_born_guarded E_probe t_hop re_part re_lt re_gt W_eff
+       omega mu (kB * T_back_ax) (kB * T_R_eff)"
+
+definition abs_G_sq_full :: "real \<Rightarrow> real" where
+  "abs_G_sq_full E_probe =
+     (cmod (dyson_G_up_r E_probe H_dot_eff
+              (Re_Sigma_L_1d_full E_probe t_hop)
+              (Gamma_L_1d_full E_probe t_hop)
+              (Sig_ph_r_full E_probe))) ^ 2"
+
+lemma certified_t_hop_pos: "0 < t_hop"
+  using hE_gt hE_lt by linarith
+
+lemma certified_full_axis_matches_born_in_band:
+  "abs_G_sq_full E = abs_G_sq_born"
+proof -
+  have h_in: "in_open_band_1d E t_hop"
+    unfolding in_open_band_1d_def using hE_gt hE_lt by simp
+  have hW_pos: "0 < W_eff"
+    unfolding W_eff_def
+    by (rule magneto_vortex_weight_positive[OF hW_base hth_gt hth_lt hp])
+  have hTR_pos: "0 < T_R_eff"
+    using certified_T_back_pos certified_kapitza_gradient by linarith
+  have hkTR_pos: "0 < kB * T_R_eff"
+    by (rule mult_pos_pos[OF hkB hTR_pos])
+  have h_cond: "in_open_band_1d E t_hop \<and> 0 < W_eff \<and> 0 < omega \<and> 0 < kB * T_R_eff"
+    using h_in hW_pos hw hkTR_pos by simp
+  have h_sig_eq: "Sig_ph_r_full E = Sig_ph_r_born"
+    unfolding Sig_ph_r_full_def Sig_ph_r_born_def kb_sigma_ph_born_guarded_def
+    by (rule if_P[OF h_cond])
+  have h_re_eq: "Re_Sigma_L_1d_full E t_hop = Re_SigL_eff"
+    unfolding Re_SigL_eff_def by (rule Re_Sigma_L_1d_full_in_band[OF hE_gt hE_lt])
+  have h_gam_eq: "Gamma_L_1d_full E t_hop = Gamma_L_eff"
+    unfolding Gamma_L_eff_def by (rule Gamma_L_1d_full_in_band[OF hE_gt hE_lt])
+  show ?thesis
+    unfolding abs_G_sq_full_def abs_G_sq_born_def h_sig_eq h_re_eq h_gam_eq ..
+qed
+
+lemma certified_full_axis_abs_G_sq_pos:
+  fixes E_probe :: real
+  shows "0 < abs_G_sq_full E_probe"
+  unfolding abs_G_sq_full_def H_dot_eff_def Sig_ph_r_full_def
+  by (rule cpass_dyson_full_axis_abs_G_sq_positive[OF certified_t_hop_pos h_nobound])
+
+lemma certified_out_of_band_guard_and_ceiling:
+  fixes E_probe :: real
+  assumes h_out: "\<not> in_open_band_1d E_probe t_hop"
+  shows "Sig_ph_r_full E_probe = 0"
+    and "abs_G_sq_full E_probe \<le> 1 / (t_hop - abs (ed_shift - (1 / 2) * zeeman)) ^ 2"
+proof -
+  show "Sig_ph_r_full E_probe = 0"
+    unfolding Sig_ph_r_full_def
+    by (rule cpass_dyson_out_of_band_bounded(1)[OF certified_t_hop_pos h_out h_nobound])
+  show "abs_G_sq_full E_probe \<le> 1 / (t_hop - abs (ed_shift - (1 / 2) * zeeman)) ^ 2"
+    unfolding abs_G_sq_full_def H_dot_eff_def Sig_ph_r_full_def
+    by (rule cpass_dyson_out_of_band_bounded(4)[OF certified_t_hop_pos h_out h_nobound])
+qed
+
 end
 
 lemma kobalt_iridium_oes_sheath_hot:
@@ -1674,7 +2160,7 @@ interpretation kobalt_iridium_puls: chiral_magneto_cpass_experiment
     and t_hop = "23023 / 25" and ed_shift = "- 135" and zeeman = "7 / 80"
     and W_base = "5" and theta = "pi / 4" and p_gas = "2"
     and re_part = "0" and re_lt = "0" and re_gt = "0"
-    and kB = "86173 / 1000000" and omega = "36" and E = "20" and mu = "15"
+    and kB = "86173 / 1000000" and omega = "181 / 5" and E = "20" and mu = "15"
   by (unfold_locales,
       simp_all add: lp_row_slack_def
                     kobalt_iridium_oes_sheath_hot[simplified]
@@ -1686,6 +2172,11 @@ corollary kobalt_iridium_puls_zertifikat:
     and "kobalt_iridium_puls.Re_SigL_eff = - 22773 / 25"
     and "0 < kobalt_iridium_puls.Gamma_L_eff"
     and "0 < kobalt_iridium_puls.abs_G_sq_born"
+    and "\<And>E_probe. 0 < kobalt_iridium_puls.abs_G_sq_full E_probe"
+    and "kobalt_iridium_puls.Sig_ph_r_full 0 = 0"
+    and "kobalt_iridium_puls.Sig_ph_r_full (- 20) = 0"
+    and "kobalt_iridium_puls.Sig_ph_r_full (- 724 / 5) = 0"
+    and "kobalt_iridium_puls.abs_G_sq_full (- 724 / 5) \<le> (800 / 628701) ^ 2"
     and "kobalt_iridium_puls.T_back_ax < kobalt_iridium_puls.T_R_eff"
     and "kobalt_iridium_puls.T_R_eff < 35363 / 20"
     and "kobalt_iridium_puls.J_ph_forward = kobalt_iridium_puls.J_s_forward"
@@ -1702,6 +2193,30 @@ proof -
     by (rule kobalt_iridium_puls.certified_in_band_Gamma_L_pos)
   show "0 < kobalt_iridium_puls.abs_G_sq_born"
     by (rule kobalt_iridium_puls.certified_born_abs_G_sq_pos)
+  show "\<And>E_probe. 0 < kobalt_iridium_puls.abs_G_sq_full E_probe"
+    by (rule kobalt_iridium_puls.certified_full_axis_abs_G_sq_pos)
+
+  have h_out_0: "\<not> in_open_band_1d 0 (23023 / 25)"
+    unfolding in_open_band_1d_def by simp
+  have h_out_m20: "\<not> in_open_band_1d (- 20) (23023 / 25)"
+    unfolding in_open_band_1d_def by simp
+  have h_out_m144: "\<not> in_open_band_1d (- 724 / 5) (23023 / 25)"
+    unfolding in_open_band_1d_def by simp
+
+  show "kobalt_iridium_puls.Sig_ph_r_full 0 = 0"
+    by (rule kobalt_iridium_puls.certified_out_of_band_guard_and_ceiling(1)[OF h_out_0])
+  show "kobalt_iridium_puls.Sig_ph_r_full (- 20) = 0"
+    by (rule kobalt_iridium_puls.certified_out_of_band_guard_and_ceiling(1)[OF h_out_m20])
+  show "kobalt_iridium_puls.Sig_ph_r_full (- 724 / 5) = 0"
+    by (rule kobalt_iridium_puls.certified_out_of_band_guard_and_ceiling(1)[OF h_out_m144])
+
+  have h_ceil_raw:
+    "kobalt_iridium_puls.abs_G_sq_full (- 724 / 5)
+     \<le> 1 / ((23023 / 25 :: real) - abs ((- 135) - (1 / 2) * (7 / 80))) ^ 2"
+    by (rule kobalt_iridium_puls.certified_out_of_band_guard_and_ceiling(2)[OF h_out_m144])
+  show "kobalt_iridium_puls.abs_G_sq_full (- 724 / 5) \<le> (800 / 628701) ^ 2"
+    using h_ceil_raw by simp
+
   show "kobalt_iridium_puls.T_back_ax < kobalt_iridium_puls.T_R_eff"
     by (rule kobalt_iridium_puls.certified_kapitza_gradient)
   show "kobalt_iridium_puls.T_R_eff < 35363 / 20"
