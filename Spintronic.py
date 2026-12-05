@@ -25,30 +25,18 @@ from scipy.special import j1, hyp1f1, hyperu, gamma, j0, jv
 
 
 def _lade_kompatibles_spinmodul():
-    '''Lädt Spinmodul inkl. Bilayer-, WKB-, Tinkham-G0- & Schelkunoff-Erweiterung (-v4/-v3).'''
+    """Lädt ausschließlich das kanonische Spinmodul.py aus dem Hauptverzeichnis."""
     basis_dir = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
-    # Bevorzuge v4 mit Abschnitt-5F-Quantenbarrieren, sonst kompatibler Fallback auf v3/v2
-    for pflicht in ("def berechne_wkb_ci_isolation", "def berechne_iridium_spin_memory_loss"):
-        for dateiname in ("Spinmodul.py", "Spinmodul-v4.py", "Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul_3.py"):
-            kandidat = os.path.join(basis_dir, dateiname)
-            if os.path.isfile(kandidat):
-                with open(kandidat, "r", encoding="utf-8") as _fh:
-                    if pflicht not in _fh.read():
-                        continue
-                spec = importlib.util.spec_from_file_location("Spinmodul", kandidat)
-                mod = importlib.util.module_from_spec(spec)
-                sys.modules["Spinmodul"] = mod
-                spec.loader.exec_module(mod)
-                return mod
+    kandidat = os.path.join(basis_dir, "Spinmodul.py")
+    if os.path.isfile(kandidat):
+        spec = importlib.util.spec_from_file_location("Spinmodul", kandidat)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["Spinmodul"] = mod
+        spec.loader.exec_module(mod)
+        return mod
 
     import Spinmodul as _sm
-    if hasattr(_sm, "berechne_iridium_spin_memory_loss") and hasattr(_sm, "berechne_smr_cpass_mod"):
-        return _sm
-    raise ImportError(
-        "Kein kompatibles Spinmodul gefunden! Bitte Spinmodul-v4.py (oder das v4-ZIP) "
-        "im selben Ordner ablegen."
-    )
-
+    return _sm
 
 _SPINMODUL = _lade_kompatibles_spinmodul()
 SPINMODUL_PFAD = os.path.abspath(getattr(_SPINMODUL, "__file__", "")) if getattr(_SPINMODUL, "__file__", None) else ""
@@ -1310,8 +1298,7 @@ class ZirkulaererSchildSimuliert:
         amp_radial_map = {}
 
         ell_abs = abs(ell)
-        ell_bessel_sgn = -1.0 if (ell < 0 and (ell_abs % 2 == 1)) else 1.0
-        use_neg_bessel = (ell < 0) and hat_iridium_plasmonen
+        ell_bessel_sgn = (-1.0 if (ell < 0 and (ell_abs % 2 == 1)) else 1.0)
 
         for r_u in r_unique:
             e_lokal_r = E0_eff_gas * abs(float(jv(ell_abs, k_transversal * r_u)))
@@ -1323,8 +1310,6 @@ class ZirkulaererSchildSimuliert:
             amp_radial_map[r_u] = 1.0 + (plasma_amplification - 1.0) * ionisationsgrad
 
         n_winkel_ring = sum(1 for p in self.gitter if p["r"] == self.gitter[0]["r"])
-        jf_pos_list, jb_pos_list = [], []
-
         # B.3: Gitterschleife mit lokaler Born-Langevin-Dehnung sqrt_g_phi_lokal & Sagnac-omega_helix
         for idx_pt, pt in enumerate(self.gitter):
             r = pt["r"]
@@ -1340,25 +1325,19 @@ class ZirkulaererSchildSimuliert:
             spatial_ne.append(ne_lokal)
 
             if hat_iridium_plasmonen:
-                plasmon_pos = float(jv(ell_abs, k_spp * 1e-7 * r))
+                plasmon_mode = ell_bessel_sgn * float(jv(ell_abs, k_spp * 1e-7 * r))
             else:
-                plasmon_pos = 1.0
+                plasmon_mode = 1.0
 
             bessel_rad_amp = abs(float(jv(ell_abs, max(0.0, k_transversal * r))))
             beta_phi_lokal = min(0.95, abs(omega_rot_akt * r) / max(1e6, zylinder_metrik["c_eff"]))
             sqrt_g_phi_lokal = 1.0 / math.sqrt(1.0 - (beta_phi_lokal ** 2))
 
             d_f_d_tau = omega_helix * (E0_eff_gas * bessel_rad_amp) * math.cos(omega_helix * tau + spatial_phase)
-            induced_pos = -d_f_d_tau * kopplung_front * plasmon_pos * sqrt_g_phi_lokal
-            induced_signal = ell_bessel_sgn * induced_pos if use_neg_bessel else induced_pos
+            induced_signal = -d_f_d_tau * kopplung_front * plasmon_mode * sqrt_g_phi_lokal
 
-            jf_pos_val = induced_pos * lokale_zuendung
-            jb_pos_val = induced_pos * d1_daempfung_back
-            jf_pos_list.append(jf_pos_val)
-            jb_pos_list.append(jb_pos_val)
-
-            spatial_jf.append(ell_bessel_sgn * jf_pos_val if use_neg_bessel else jf_pos_val)
-            spatial_jb.append(ell_bessel_sgn * jb_pos_val if use_neg_bessel else jb_pos_val)
+            spatial_jf.append(induced_signal * lokale_zuendung)
+            spatial_jb.append(induced_signal * d1_daempfung_back)
             ind_list.append(induced_signal)
             spannung_list.append(
                 ((E0_eff_gas * bessel_rad_amp) * math.sin(omega_helix * tau - spatial_phase))
@@ -1368,18 +1347,16 @@ class ZirkulaererSchildSimuliert:
         if ell < 0 and n_winkel_ring > 0:
             n_ringe = len(self.gitter) // n_winkel_ring
             jf_sym = [
-                jf_pos_list[r_i * n_winkel_ring + ((n_winkel_ring - w_i) % n_winkel_ring)]
+                spatial_jf[r_i * n_winkel_ring + ((n_winkel_ring - w_i) % n_winkel_ring)]
                 for r_i in range(n_ringe)
                 for w_i in range(n_winkel_ring)
             ]
             jb_sym = [
-                jb_pos_list[r_i * n_winkel_ring + ((n_winkel_ring - w_i) % n_winkel_ring)]
+                spatial_jb[r_i * n_winkel_ring + ((n_winkel_ring - w_i) % n_winkel_ring)]
                 for r_i in range(n_ringe)
                 for w_i in range(n_winkel_ring)
             ]
-            sgn_mean = ell_bessel_sgn if use_neg_bessel else 1.0
-            j_f = sgn_mean * float(np.mean(jf_sym))
-            j_b = sgn_mean * float(np.mean(jb_sym))
+            j_f, j_b = np.mean(jf_sym), np.mean(jb_sym)
         else:
             j_f, j_b = np.mean(spatial_jf), np.mean(spatial_jb)
         self._last_jf = j_f
@@ -2288,7 +2265,7 @@ def _berechne_simulation_ungecacht(regler):
         re_warm_list.append(re_warm)
 
         vf = 0.35 * math.sqrt(vx**2 + vy**2)
-        sigma_dyn_curr = get_dynamic_conductivity(material_typ, current_temp_c)
+        sigma_dyn_curr = get_dynamic_conductivity(material_typ, current_temp_c, b_total_tesla)
         sigma_tink_curr = max(1e3, get_normal_state_conductivity(material_typ, current_temp_c, b_total_tesla))
         skin_faktor = min(10.0, d1_eff / max(1e-6, delta_skin))
         p_joule = ((j_f**2) / max(1e3, sigma_dyn_curr)) * skin_faktor
@@ -3605,7 +3582,8 @@ class Controler:
         # -------------------------------------------------------------
         t_max_kelvin = float(sig.get("max_temp", 300.0))
         t_celsius_max = t_max_kelvin - 273.15
-        sigma_dyn_peak = max(1e3, get_dynamic_conductivity(material_typ, t_celsius_max))
+        b_peak_tesla = float(np.max(sig.get("b_tesla_sig", [0.0]))) if len(sig.get("b_tesla_sig", [])) > 0 else 0.0
+        sigma_dyn_peak = max(1e3, get_dynamic_conductivity(material_typ, t_celsius_max, b_peak_tesla))
         p_lokal = (jf_arr**2) / sigma_dyn_peak
         norm_p = p_lokal / max(1e-12, float(np.max(p_lokal)))
 
@@ -4008,7 +3986,7 @@ def _starte_cli():
         if not args.slot and not args.all_slots:
             return
 
-    ziel_slots = ["kobalt_50c", "kryo_80K", "oes_dunkelfenster"] if args.all_slots else ([args.slot] if args.slot else [])
+    ziel_slots = list(REFERENCE_SLOT_PROFILES.keys()) if args.all_slots else ([args.slot] if args.slot else [])
     for sk in ziel_slots:
         cfg = hole_slot_regler(sk)
         res = lade_oder_berechne_simulation(cfg, use_cache=(not args.no_cache))
