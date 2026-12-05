@@ -462,7 +462,7 @@ class CPASS_NEGF_Solver:
             null_arr = np.zeros_like(self.energy_grid)
             return {
                 "I_s_mev": 0.0, "I_s_dn_mev": 0.0, "I_ph_mev": 0.0, "xi_integral": 0.0,
-                "J_eff": null_arr, "J_s_spectrum": null_arr,
+                "J_eff": null_arr, "J_s_spectrum": null_arr, "J_s_dn_spectrum": null_arr,
                 "energy_grid": self.energy_grid, "converged": True, "iterations": 0,
                 "scba_clip_res": 0.0, "conservation_res": 0.0,
                 "grid_conservation_res": 0.0, "fixed_point_diff": 0.0,
@@ -577,7 +577,8 @@ class CPASS_NEGF_Solver:
 
         J_eff_dn = np.real(1j * f_L * Bar_Sigma_dn_greater + 1j * one_minus_f_L * Bar_Sigma_dn_lesser)
         abs_G_dn_sq = np.abs(G_dn_r) ** 2
-        I_s_dn_mev = trapz_integral(abs_G_dn_sq * J_eff_dn * Gamma_L, self.dE) / (2.0 * math.pi)
+        J_s_dn_spectrum = abs_G_dn_sq * J_eff_dn * Gamma_L
+        I_s_dn_mev = trapz_integral(J_s_dn_spectrum, self.dE) / (2.0 * math.pi)
 
         # 8. Phononischer Drehimpulsstrom I_ph nach Gl. (S47) & Diagnose-Residuen
         ph_bracket = np.real(2.0 * f_L * np.imag(Bar_Sigma_up_r) - 1j * Bar_Sigma_up_lesser)
@@ -602,6 +603,7 @@ class CPASS_NEGF_Solver:
             "xi_integral": float(xi_integral),
             "J_eff": J_eff,
             "J_s_spectrum": J_s_spectrum,
+            "J_s_dn_spectrum": J_s_dn_spectrum,
             "energy_grid": self.energy_grid,
             "converged": converged,
             "iterations": iters_done,
@@ -791,8 +793,85 @@ def evaluiere_cpass_negf_aus_reglern(
         "fixed_point_diff": res["fixed_point_diff"],
         "spin_phase_rad": res["spin_phase_rad"],
         "spin_scatter_phase_rad": res["spin_scatter_phase_rad"],
+        "J_s_dn_spectrum": res["J_s_dn_spectrum"],
     }
 
+def berechne_quantenport_landauer_bruecke(
+    I_s_mev, d_atomic, chiral_sign=1.0, helicity_sign=1.0, ist_hexagonal=True
+):
+    """
+    Wertet alle drei in Drehimpuls_Quantenport_Bridge.thy bewiesenen Pfade aus:
+      Pfad 1 (explizit): N_dot -> n_dot -> J_L = hbar * n_dot, j_spin = e * n_dot
+      Pfad 2 (Python)  : J_L_py -> j_spin_py = (J_L_py / hbar) * e
+      Pfad 3 (Landauer): j_spin_G0 = (G_0 / 2) * (I_V / A_chan) mit G_0 = 2*e^2/h
+    """
+    geom_faktor = (3.0 * math.sqrt(3.0) / 4.0) if ist_hexagonal else 1.0
+    a_chan = geom_faktor * (float(d_atomic) ** 2)
+    vorzeichen = float(chiral_sign) * float(helicity_sign)
+
+    # Spektrales Transportintegral I_V in Volt-Aequivalent vor der 1/(2*pi)-Division
+    i_v_volt = (-float(I_s_mev) * 1e-3) * (2.0 * math.pi) * vorzeichen
+
+    # Pfad 1: Explizite Quantenraten (h = 2*pi*hbar)
+    n_dot_kanal = (E_CHARGE * i_v_volt) / H_PLANCK
+    n_dot_flaeche = n_dot_kanal / a_chan
+    j_l_explizit = HBAR_SI * n_dot_flaeche
+    j_spin_explizit = E_CHARGE * n_dot_flaeche
+
+    # Pfad 2: Kurzform aus Spinmodul.py / Spintronic.py
+    j_l_py = ((-float(I_s_mev) * 1e-3) * E_CHARGE * vorzeichen) / a_chan
+    j_spin_py = (j_l_py / HBAR_SI) * E_CHARGE
+
+    # Pfad 3: Landauer-Quantenleitwert G_0 = 2*e^2/h
+    j_spin_g0 = (0.5 * G_0_QUANTUM) * (i_v_volt / a_chan)
+
+    # Schutz-Invariante gegen fehlerhafte doppelte 1/hbar-Division
+    j_spin_doppel_hbar_falsch = ((j_l_py / HBAR_SI) / HBAR_SI) * E_CHARGE
+    skalenfehler_faktor = abs(j_spin_doppel_hbar_falsch) / max(1e-30, abs(j_spin_explizit))
+
+    return {
+        "I_V_volt": float(i_v_volt),
+        "A_chan_m2": float(a_chan),
+        "N_dot_hz": float(n_dot_kanal),
+        "J_L_explizit": float(j_l_explizit),
+        "J_L_py": float(j_l_py),
+        "j_spin_explizit": float(j_spin_explizit),
+        "j_spin_py": float(j_spin_py),
+        "j_spin_landauer_G0": float(j_spin_g0),
+        "rel_port_abw": abs(j_spin_py - j_spin_g0) / max(1e-30, abs(j_spin_py)),
+        "doppel_hbar_faktor": float(skalenfehler_faktor),
+    }
+
+
+def pruefe_gitter_shift_adjungiertheit_5g(
+    solver, T_L=323.15, T_R=443.15, mu_L=15.0, ed_shift=-135.0, max_iter=80, tol=1e-16
+):
+    """
+    Prüft Abschnitt 5G.2 (grid_shift_weighted_adjoint):
+    Vergleicht die gleichförmige Rechtecksumme über beide Spinkanäle (verschwindet am
+    SCBA-Fixpunkt bis auf Maschinengenauigkeit) mit dem Trapez-Randresiduum O(1/N).
+    """
+    res = solver.loese_selbstkonsistentes_system(
+        T_L=T_L, T_R=T_R, mu_L=mu_L, ed_shift=ed_shift, max_iter=max_iter, tol=tol
+    )
+    rect_spin_res = abs(
+        float(np.sum(res["J_s_spectrum"] + res["J_s_dn_spectrum"])) * solver.dE / (2.0 * math.pi)
+    )
+    return {
+        "n_pts": res["grid_n_pts"],
+        "dE_mev": float(solver.dE),
+        "iterations": res["iterations"],
+        "converged": res["converged"],
+        "I_s_up_mev": res["I_s_mev"],
+        "I_s_dn_mev": res["I_s_dn_mev"],
+        "rect_adjoint_res_mev": float(rect_spin_res),
+        "trapz_rand_res_mev": float(res["grid_conservation_res"]),
+        "scba_clip_res_mev": float(res["scba_clip_res"]),
+        "spin_scatter_phase_deg": math.degrees(res["spin_scatter_phase_rad"]),
+        "energy_grid": res["energy_grid"],
+        "J_s_spectrum": res["J_s_spectrum"],
+        "J_s_dn_spectrum": res["J_s_dn_spectrum"],
+    }
 
 # =============================================================================
 # 5. TERMINAL-SELBSTTEST MIT DEINEN KOBALT-PARAMETERN AUS SPINTRONIC.py
