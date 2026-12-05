@@ -1326,10 +1326,6 @@ corollary cpass_born_kms_equilibrium:
     and hw: "0 < omega"
   shows "cpass_born_J_s abs_G_sq Gamma_L W re_lt re_gt kB T T omega E mu = 0"
     and "cpass_born_J_ph abs_G_sq Gamma_L W re_part re_lt re_gt kB T T omega E mu = 0"
-    and "\<And>abs_G_sq_eq Gamma_L_eq E_probe.
-           kobalt_iridium_puls.J_s_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
-    and "\<And>abs_G_sq_eq Gamma_L_eq E_probe.
-           kobalt_iridium_puls.J_ph_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
 proof -
   have hkT: "0 < kB * T"
     by (rule mult_pos_pos[OF hkB hT])
@@ -1342,12 +1338,6 @@ proof -
   show h_js_zero: "cpass_born_J_s abs_G_sq Gamma_L W re_lt re_gt kB T T omega E mu = 0"
     unfolding cpass_born_J_s_def kb_J_s_spec_def kb_J_eff_from_born_mode h_kern_zero
     by simp
-  show "\<And>abs_G_sq_eq Gamma_L_eq E_probe.
-          kobalt_iridium_puls.J_s_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
-    by (rule kobalt_iridium_puls.certified_kms_equilibrium_zero(1))
-  show "\<And>abs_G_sq_eq Gamma_L_eq E_probe.
-          kobalt_iridium_puls.J_ph_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
-    by (rule kobalt_iridium_puls.certified_kms_equilibrium_zero(2))  
   have h_cons:
     "cpass_born_J_ph abs_G_sq Gamma_L W re_part re_lt re_gt kB T T omega E mu
      = cpass_born_J_s abs_G_sq Gamma_L W re_lt re_gt kB T T omega E mu"
@@ -2245,6 +2235,35 @@ proof -
     by (rule cpass_dyson_out_of_band_bounded(4)[OF certified_t_hop_pos h_out h_nobound])
 qed
 
+definition J_s_kms_eq :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
+  "J_s_kms_eq abs_G_sq_eq Gamma_L_eq E_probe =
+     - cpass_born_J_s abs_G_sq_eq Gamma_L_eq W_eff re_lt re_gt
+         kB T_back_ax T_back_ax omega E_probe mu"
+
+definition J_ph_kms_eq :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
+  "J_ph_kms_eq abs_G_sq_eq Gamma_L_eq E_probe =
+     - cpass_born_J_ph abs_G_sq_eq Gamma_L_eq W_eff re_part re_lt re_gt
+         kB T_back_ax T_back_ax omega E_probe mu"
+
+lemma certified_kms_equilibrium_zero:
+  fixes abs_G_sq_eq Gamma_L_eq E_probe :: real
+  shows "J_s_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
+    and "J_ph_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
+proof -
+  have h_js:
+    "cpass_born_J_s abs_G_sq_eq Gamma_L_eq W_eff re_lt re_gt
+       kB T_back_ax T_back_ax omega E_probe mu = 0"
+    by (rule cpass_born_kms_equilibrium(1)[OF hkB certified_T_back_pos hw])
+  have h_jph:
+    "cpass_born_J_ph abs_G_sq_eq Gamma_L_eq W_eff re_part re_lt re_gt
+       kB T_back_ax T_back_ax omega E_probe mu = 0"
+    by (rule cpass_born_kms_equilibrium(2)[OF hkB certified_T_back_pos hw])
+  show "J_s_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
+    unfolding J_s_kms_eq_def h_js by simp
+  show "J_ph_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
+    unfolding J_ph_kms_eq_def h_jph by simp
+qed
+
 end
 
 lemma kobalt_iridium_oes_sheath_hot:
@@ -2271,7 +2290,7 @@ lemma tilt_45deg_bounds:
     and "pi / 4 < pi / 2"
   using pi_gt_zero by (simp_all add: field_simps, (linarith+)?)
 
-intRe_Sigma_L_1d_full_upper_ext chiral_magneto_cpass_experiment
+interpretation kobalt_iridium_puls: chiral_magneto_cpass_experiment
   where y0 = "7 / 64" and y1 = "175 / 352" and y2 = "25 / 64" and y3 = "1 / 352"
     and a0_0 = "- 1" and a1_0 = "0" and a2_0 = "0" and rhs0 = "- 593 / 50"
     and a0_1 = "1" and a1_1 = "3 / 2" and a2_1 = "9 / 4" and rhs1 = "53 / 4"
@@ -2309,6 +2328,10 @@ corollary kobalt_iridium_puls_zertifikat:
     and "kobalt_iridium_puls.T_R_eff < 35363 / 20"
     and "kobalt_iridium_puls.J_ph_forward = kobalt_iridium_puls.J_s_forward"
     and "0 < kobalt_iridium_puls.J_s_forward"
+    and "\<And>abs_G_sq_eq Gamma_L_eq E_probe.
+           kobalt_iridium_puls.J_s_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
+    and "\<And>abs_G_sq_eq Gamma_L_eq E_probe.
+           kobalt_iridium_puls.J_ph_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
 proof -
   show "kobalt_iridium_puls.eps_star = 1579 / 12800"
     unfolding kobalt_iridium_puls.eps_star_def by simp
@@ -2338,11 +2361,12 @@ proof -
   show "kobalt_iridium_puls.Sig_ph_r_full (- 724 / 5) = 0"
     by (rule kobalt_iridium_puls.certified_out_of_band_guard_and_ceiling(1)[OF h_out_m144])
 
-  have h_ceil_eq:
-    "1 / ((23023 / 25 :: real) - abs ((- 135) - (1 / 2) * (7 / 80))) ^ 2 = (800 / 628701) ^ 2"
+  have "kobalt_iridium_puls.abs_G_sq_full (- 724 / 5)
+        \<le> 1 / ((23023 / 25 :: real) - abs ((- 135) - (1 / 2) * (7 / 80))) ^ 2"
+    by (rule kobalt_iridium_puls.certified_out_of_band_guard_and_ceiling(2)[OF h_out_m144])
+  also have "... = (800 / 628701) ^ 2"
     by (simp add: power_divide)
-  show "kobalt_iridium_puls.abs_G_sq_full (- 724 / 5) \<le> (800 / 628701) ^ 2"
-    unfolding h_ceil_eq[symmetric] by (rule h_ceil_raw)
+  finally show "kobalt_iridium_puls.abs_G_sq_full (- 724 / 5) \<le> (800 / 628701) ^ 2" .
 
   show "kobalt_iridium_puls.T_back_ax < kobalt_iridium_puls.T_R_eff"
     by (rule kobalt_iridium_puls.certified_kapitza_gradient)
@@ -2352,35 +2376,12 @@ proof -
     by (rule kobalt_iridium_puls.certified_spin_phonon_conservation)
   show "0 < kobalt_iridium_puls.J_s_forward"
     by (rule kobalt_iridium_puls.certified_positive_cpass_current)
-qed
-
-definition J_s_kms_eq :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
-  "J_s_kms_eq abs_G_sq_eq Gamma_L_eq E_probe =
-     - cpass_born_J_s abs_G_sq_eq Gamma_L_eq W_eff re_lt re_gt
-         kB T_back_ax T_back_ax omega E_probe mu"
-
-definition J_ph_kms_eq :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
-  "J_ph_kms_eq abs_G_sq_eq Gamma_L_eq E_probe =
-     - cpass_born_J_ph abs_G_sq_eq Gamma_L_eq W_eff re_part re_lt re_gt
-         kB T_back_ax T_back_ax omega E_probe mu"
-
-lemma certified_kms_equilibrium_zero:
-  fixes abs_G_sq_eq Gamma_L_eq E_probe :: real
-  shows "J_s_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
-    and "J_ph_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
-proof -
-  have h_js:
-    "cpass_born_J_s abs_G_sq_eq Gamma_L_eq W_eff re_lt re_gt
-       kB T_back_ax T_back_ax omega E_probe mu = 0"
-    by (rule cpass_born_kms_equilibrium(1)[OF hkB certified_T_back_pos hw])
-  have h_jph:
-    "cpass_born_J_ph abs_G_sq_eq Gamma_L_eq W_eff re_part re_lt re_gt
-       kB T_back_ax T_back_ax omega E_probe mu = 0"
-    by (rule cpass_born_kms_equilibrium(2)[OF hkB certified_T_back_pos hw])
-  show "J_s_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
-    unfolding J_s_kms_eq_def h_js by simp
-  show "J_ph_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
-    unfolding J_ph_kms_eq_def h_jph by simp
+  show "\<And>abs_G_sq_eq Gamma_L_eq E_probe.
+          kobalt_iridium_puls.J_s_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
+    by (rule kobalt_iridium_puls.certified_kms_equilibrium_zero(1))
+  show "\<And>abs_G_sq_eq Gamma_L_eq E_probe.
+          kobalt_iridium_puls.J_ph_kms_eq abs_G_sq_eq Gamma_L_eq E_probe = 0"
+    by (rule kobalt_iridium_puls.certified_kms_equilibrium_zero(2))
 qed
 
 value "(7 / 64) * (- 593 / 50) + (175 / 352) * (53 / 4)
