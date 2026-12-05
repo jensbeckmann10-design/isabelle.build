@@ -653,17 +653,23 @@ proof -
 
   have h_max_eq: "max 0 (?x ^ 2 - 1) = ?x ^ 2 - 1"
     using h_rad_nn by (simp add: max_def)
-  have h_if_band:
-    "(if in_open_band_1d E t_hop
-      then (E - 2 * t_hop) / 2
-      else (E - 2 * t_hop) / 2 - (if 1 \<le> ?x then (1 :: real) else - 1) * t_hop * sqrt (max 0 (?x ^ 2 - 1)))
-     = (E - 2 * t_hop) / 2 - (if 1 \<le> ?x then (1 :: real) else - 1) * t_hop * sqrt (max 0 (?x ^ 2 - 1))"
-    by (rule if_not_P[OF h_out])
   have h_if_x: "(if 1 \<le> ?x then (1 :: real) else - 1) = 1"
     by (rule if_P[OF hx_ge1])
-  show "Re_Sigma_L_1d_full E t_hop = (E - 2 * t_hop) / 2 - t_hop * sqrt (?x ^ 2 - 1)"
-    unfolding Re_Sigma_L_1d_full_def Let_def h_if_band h_if_x h_max_eq
+
+  have "Re_Sigma_L_1d_full E t_hop
+        = (if in_open_band_1d E t_hop
+           then (E - 2 * t_hop) / 2
+           else (E - 2 * t_hop) / 2
+                - (if 1 \<le> ?x then (1 :: real) else - 1) * t_hop * sqrt (max 0 (?x ^ 2 - 1)))"
+    unfolding Re_Sigma_L_1d_full_def Let_def ..
+  also have "... = (E - 2 * t_hop) / 2
+                   - (if 1 \<le> ?x then (1 :: real) else - 1) * t_hop * sqrt (max 0 (?x ^ 2 - 1))"
+    by (rule if_not_P[OF h_out])
+  also have "... = (E - 2 * t_hop) / 2 - 1 * t_hop * sqrt (?x ^ 2 - 1)"
+    unfolding h_if_x h_max_eq ..
+  also have "... = (E - 2 * t_hop) / 2 - t_hop * sqrt (?x ^ 2 - 1)"
     by simp
+  finally show "Re_Sigma_L_1d_full E t_hop = (E - 2 * t_hop) / 2 - t_hop * sqrt (?x ^ 2 - 1)" .
 qed
 
 lemma Re_Sigma_L_1d_full_lower_ext:
@@ -683,14 +689,29 @@ proof -
     using ht by linarith
   have ht2_neq: "2 * t_hop \<noteq> 0"
     using ht2_pos by linarith
-  have hx_sum_eq: "- 1 - ?x = (- E) / (2 * t_hop)"
-    using ht2_neq by (simp add: field_simps)
-  have h_negE_nn: "0 \<le> - E"
-    using hE_le by linarith
-  have hx_le_m1_diff: "0 \<le> - 1 - ?x"
-    unfolding hx_sum_eq by (rule divide_nonneg_pos[OF h_negE_nn ht2_pos])
+  have hx_split: "?x = E / (2 * t_hop) - (2 * t_hop) / (2 * t_hop)"
+    by (rule diff_divide_distrib)
+  have hx_self: "(2 * t_hop) / (2 * t_hop) = 1"
+    by (rule divide_self[OF ht2_neq])
+  have hx_eq: "?x = E / (2 * t_hop) - 1"
+    unfolding hx_split hx_self ..
+
+  have h_Ediv_np: "E / (2 * t_hop) \<le> 0"
+  proof (cases "E < 0")
+    case True
+    have "E / (2 * t_hop) < 0"
+      by (rule divide_neg_pos[OF True ht2_pos])
+    thus ?thesis by linarith
+  next
+    case False
+    hence "E = 0" using hE_le by linarith
+    thus ?thesis by simp
+  qed
+
   have hx_le_m1: "?x \<le> - 1"
-    using hx_le_m1_diff by linarith
+    using hx_eq h_Ediv_np by linarith
+  have hx_le_m1_diff: "0 \<le> - 1 - ?x"
+    using hx_le_m1 by linarith
   have hx_not_ge1: "\<not> (1 \<le> ?x)"
     using hx_le_m1 by linarith
   have h_1mx_nn: "0 \<le> 1 - ?x"
@@ -704,17 +725,23 @@ proof -
 
   have h_max_eq: "max 0 (?x ^ 2 - 1) = ?x ^ 2 - 1"
     using h_rad_nn by (simp add: max_def)
-  have h_if_band:
-    "(if in_open_band_1d E t_hop
-      then (E - 2 * t_hop) / 2
-      else (E - 2 * t_hop) / 2 - (if 1 \<le> ?x then (1 :: real) else - 1) * t_hop * sqrt (max 0 (?x ^ 2 - 1)))
-     = (E - 2 * t_hop) / 2 - (if 1 \<le> ?x then (1 :: real) else - 1) * t_hop * sqrt (max 0 (?x ^ 2 - 1))"
-    by (rule if_not_P[OF h_out])
   have h_if_x: "(if 1 \<le> ?x then (1 :: real) else - 1) = - 1"
     by (rule if_not_P[OF hx_not_ge1])
-  show "Re_Sigma_L_1d_full E t_hop = (E - 2 * t_hop) / 2 + t_hop * sqrt (?x ^ 2 - 1)"
-    unfolding Re_Sigma_L_1d_full_def Let_def h_if_band h_if_x h_max_eq
+
+  have "Re_Sigma_L_1d_full E t_hop
+        = (if in_open_band_1d E t_hop
+           then (E - 2 * t_hop) / 2
+           else (E - 2 * t_hop) / 2
+                - (if 1 \<le> ?x then (1 :: real) else - 1) * t_hop * sqrt (max 0 (?x ^ 2 - 1)))"
+    unfolding Re_Sigma_L_1d_full_def Let_def ..
+  also have "... = (E - 2 * t_hop) / 2
+                   - (if 1 \<le> ?x then (1 :: real) else - 1) * t_hop * sqrt (max 0 (?x ^ 2 - 1))"
+    by (rule if_not_P[OF h_out])
+  also have "... = (E - 2 * t_hop) / 2 - (- 1) * t_hop * sqrt (?x ^ 2 - 1)"
+    unfolding h_if_x h_max_eq ..
+  also have "... = (E - 2 * t_hop) / 2 + t_hop * sqrt (?x ^ 2 - 1)"
     by simp
+  finally show "Re_Sigma_L_1d_full E t_hop = (E - 2 * t_hop) / 2 + t_hop * sqrt (?x ^ 2 - 1)" .
 qed
 
 lemma tight_binding_out_of_band_detuning_gap:
@@ -730,12 +757,26 @@ lemma tight_binding_out_of_band_detuning_gap:
 proof -
   let ?x = "(E - 2 * t_hop) / (2 * t_hop)"
   let ?R = "t_hop * sqrt (?x ^ 2 - 1)"
+  let ?half = "(E - 2 * t_hop) / 2"
+  let ?ed = "ed_shift - (1 / 2) * zeeman"
+
   have ht_nn: "0 \<le> t_hop"
     using ht by linarith
+  have h_two_pos: "(0 :: real) < 2"
+    by simp
   have h_gap_pos: "0 < gap"
     unfolding gap_def using h_nobound by linarith
   have h_gap_nn: "0 \<le> gap"
     using h_gap_pos by linarith
+
+  have h_base_dE: "E - H_dot_up t_hop ed_shift zeeman - ?half = ?half - ?ed"
+  proof -
+    have "E - H_dot_up t_hop ed_shift zeeman - ?half
+          = ?half - ed_shift + (1 / 2) * zeeman"
+      using tight_binding_offset_cancel(1)[of E t_hop ed_shift zeeman]
+      unfolding Re_Sigma_L_1d_def .
+    thus ?thesis by linarith
+  qed
 
   have h_cases: "E \<le> 0 \<or> 4 * t_hop \<le> E"
     using h_out unfolding in_open_band_1d_def by linarith
@@ -745,32 +786,82 @@ proof -
     case True
     have h_rad_nn: "0 \<le> ?x ^ 2 - 1"
       by (rule Re_Sigma_L_1d_full_upper_ext(2)[OF ht True])
-    have h_re_hi: "Re_Sigma_L_1d_full E t_hop = (E - 2 * t_hop) / 2 - ?R"
+    have h_re_hi: "Re_Sigma_L_1d_full E t_hop = ?half - ?R"
       by (rule Re_Sigma_L_1d_full_upper_ext(3)[OF ht True])
     have h_sqrt_nn: "0 \<le> sqrt (?x ^ 2 - 1)"
       using h_rad_nn by simp
     have h_R_nn: "0 \<le> ?R"
       by (rule mult_nonneg_nonneg[OF ht_nn h_sqrt_nn])
-    have h_dE_hi: "dE = (E - 2 * t_hop) / 2 + ?R - (ed_shift - (1 / 2) * zeeman)"
-      unfolding dE_def H_dot_up_def h_re_hi by linarith
+
+    have h_dE_step: "dE = E - H_dot_up t_hop ed_shift zeeman - (?half - ?R)"
+      unfolding dE_def h_re_hi ..
+    have h_dE_hi: "dE = ?half + ?R - ?ed"
+      using h_dE_step h_base_dE by linarith
+
+    have h_diff4_nn: "0 \<le> E - 4 * t_hop"
+      using True by linarith
+    have h_q_nn: "0 \<le> ((E - 2 * t_hop) - 2 * t_hop) / 2"
+    proof -
+      have h_eq4: "(E - 2 * t_hop) - 2 * t_hop = E - 4 * t_hop"
+        by linarith
+      show ?thesis
+        unfolding h_eq4 by (rule divide_nonneg_pos[OF h_diff4_nn h_two_pos])
+    qed
+    have h_q_split: "((E - 2 * t_hop) - 2 * t_hop) / 2 = ?half - (2 * t_hop) / 2"
+      by (rule diff_divide_distrib)
+    have h_2t_div2: "(2 * t_hop) / 2 = t_hop"
+      by simp
+    have h_half_ge_t: "t_hop \<le> ?half"
+      using h_q_nn unfolding h_q_split h_2t_div2 by linarith
+
+    have h_ed_le_abs: "?ed \<le> abs ?ed"
+      by linarith
+    have h_dE_le_abs: "dE \<le> abs dE"
+      by linarith
     show ?thesis
-      unfolding gap_def using True h_R_nn h_nobound h_dE_hi by linarith
+      unfolding gap_def
+      using h_half_ge_t h_R_nn h_ed_le_abs h_dE_hi h_dE_le_abs by linarith
   next
     case False
     hence hE_le: "E \<le> 0"
       using h_cases by linarith
     have h_rad_nn: "0 \<le> ?x ^ 2 - 1"
       by (rule Re_Sigma_L_1d_full_lower_ext(2)[OF ht hE_le])
-    have h_re_lo: "Re_Sigma_L_1d_full E t_hop = (E - 2 * t_hop) / 2 + ?R"
+    have h_re_lo: "Re_Sigma_L_1d_full E t_hop = ?half + ?R"
       by (rule Re_Sigma_L_1d_full_lower_ext(3)[OF ht hE_le])
     have h_sqrt_nn: "0 \<le> sqrt (?x ^ 2 - 1)"
       using h_rad_nn by simp
     have h_R_nn: "0 \<le> ?R"
       by (rule mult_nonneg_nonneg[OF ht_nn h_sqrt_nn])
-    have h_dE_lo: "dE = (E - 2 * t_hop) / 2 - ?R - (ed_shift - (1 / 2) * zeeman)"
-      unfolding dE_def H_dot_up_def h_re_lo by linarith
+
+    have h_dE_step: "dE = E - H_dot_up t_hop ed_shift zeeman - (?half + ?R)"
+      unfolding dE_def h_re_lo ..
+    have h_dE_lo: "dE = ?half - ?R - ?ed"
+      using h_dE_step h_base_dE by linarith
+
+    have h_negE_nn: "0 \<le> - E"
+      using hE_le by linarith
+    have h_q_nn: "0 \<le> ((- (2 * t_hop)) - (E - 2 * t_hop)) / 2"
+    proof -
+      have h_eq_mE: "(- (2 * t_hop)) - (E - 2 * t_hop) = - E"
+        by linarith
+      show ?thesis
+        unfolding h_eq_mE by (rule divide_nonneg_pos[OF h_negE_nn h_two_pos])
+    qed
+    have h_q_split: "((- (2 * t_hop)) - (E - 2 * t_hop)) / 2 = (- (2 * t_hop)) / 2 - ?half"
+      by (rule diff_divide_distrib)
+    have h_m2t_div2: "(- (2 * t_hop)) / 2 = - t_hop"
+      by simp
+    have h_half_le_mt: "?half \<le> - t_hop"
+      using h_q_nn unfolding h_q_split h_m2t_div2 by linarith
+
+    have h_mabs_le_ed: "- abs ?ed \<le> ?ed"
+      by linarith
+    have h_mdE_le_abs: "- dE \<le> abs dE"
+      by linarith
     show ?thesis
-      unfolding gap_def using hE_le h_R_nn h_nobound h_dE_lo by linarith
+      unfolding gap_def
+      using h_half_le_mt h_R_nn h_mabs_le_ed h_dE_lo h_mdE_le_abs by linarith
   qed
 
   have h_abs_nn: "0 \<le> abs dE"
@@ -813,36 +904,36 @@ proof -
   show h_gam0: "Gamma_L_1d_full E t_hop = 0"
     by (rule Gamma_L_1d_full_props(1)[OF h_out])
 
-  let ?dE0 = "E - H_dot_up t_hop ed_shift zeeman - Re_Sigma_L_1d_full E t_hop"
-  let ?dE = "?dE0 - Re Sig_ph_r"
-  let ?gam = "(Gamma_L_1d_full E t_hop / 2) - Im Sig_ph_r"
+  let ?dE_bare = "E - H_dot_up t_hop ed_shift zeeman - Re_Sigma_L_1d_full E t_hop"
+  let ?dE_tot = "?dE_bare - Re Sig_ph_r"
+  let ?gam_tot = "(Gamma_L_1d_full E t_hop / 2) - Im Sig_ph_r"
 
   have h_gap_pos: "0 < gap"
     unfolding gap_def using h_nobound by linarith
   have h_gap_sq_pos: "0 < gap ^ 2"
     using h_gap_pos by simp
-  have h_gap_sq_le0: "gap ^ 2 \<le> ?dE0 ^ 2"
+  have h_gap_sq_le_bare: "gap ^ 2 \<le> ?dE_bare ^ 2"
     unfolding gap_def
     by (rule tight_binding_out_of_band_detuning_gap(2)[OF ht h_out h_nobound])
-  have h_dE0_sq_pos: "0 < ?dE0 ^ 2"
+  have h_dE_bare_sq_pos: "0 < ?dE_bare ^ 2"
     by (rule tight_binding_out_of_band_detuning_gap(3)[OF ht h_out h_nobound])
 
-  have h_dE_eq: "?dE = ?dE0"
+  have h_dE_eq: "?dE_tot = ?dE_bare"
     unfolding h_sig0 by simp
-  have h_gam_eq: "?gam = 0"
+  have h_gam_eq: "?gam_tot = 0"
     unfolding h_sig0 h_gam0 by simp
-  have h_den_eq: "?dE ^ 2 + ?gam ^ 2 = ?dE0 ^ 2"
+  have h_den_eq: "?dE_tot ^ 2 + ?gam_tot ^ 2 = ?dE_bare ^ 2"
     unfolding h_dE_eq h_gam_eq by simp
-  have h_den_pos: "0 < ?dE ^ 2 + ?gam ^ 2"
-    unfolding h_den_eq by (rule h_dE0_sq_pos)
-  have h_den_nn: "0 \<le> ?dE ^ 2 + ?gam ^ 2"
+  have h_den_pos: "0 < ?dE_tot ^ 2 + ?gam_tot ^ 2"
+    unfolding h_den_eq by (rule h_dE_bare_sq_pos)
+  have h_den_nn: "0 \<le> ?dE_tot ^ 2 + ?gam_tot ^ 2"
     using h_den_pos by linarith
-  have h_gap_le_den: "gap ^ 2 \<le> ?dE ^ 2 + ?gam ^ 2"
-    unfolding h_den_eq by (rule h_gap_sq_le0)
+  have h_gap_le_den: "gap ^ 2 \<le> ?dE_tot ^ 2 + ?gam_tot ^ 2"
+    unfolding h_den_eq by (rule h_gap_sq_le_bare)
 
-  have hcmod_sq: "(cmod (Complex ?dE ?gam)) ^ 2 = ?dE ^ 2 + ?gam ^ 2"
+  have hcmod_sq: "(cmod (Complex ?dE_tot ?gam_tot)) ^ 2 = ?dE_tot ^ 2 + ?gam_tot ^ 2"
     unfolding cmod_def using h_den_nn by simp
-  have hdiv: "(cmod (1 / Complex ?dE ?gam)) ^ 2 = 1 / (?dE ^ 2 + ?gam ^ 2)"
+  have hdiv: "(cmod (1 / Complex ?dE_tot ?gam_tot)) ^ 2 = 1 / (?dE_tot ^ 2 + ?gam_tot ^ 2)"
     unfolding norm_divide power_divide hcmod_sq by simp
 
   show "0 < (cmod (dyson_G_up_r E (H_dot_up t_hop ed_shift zeeman)
@@ -851,7 +942,7 @@ proof -
 
   have h_inv_le: "\<And>a b :: real. 0 < a \<Longrightarrow> 0 < b \<Longrightarrow> a \<le> b \<Longrightarrow> 1 / b \<le> 1 / a"
     by (simp add: field_simps)
-  have h_bound: "1 / (?dE ^ 2 + ?gam ^ 2) \<le> 1 / (gap ^ 2)"
+  have h_bound: "1 / (?dE_tot ^ 2 + ?gam_tot ^ 2) \<le> 1 / (gap ^ 2)"
     by (rule h_inv_le[OF h_gap_sq_pos h_den_pos h_gap_le_den])
   show "(cmod (dyson_G_up_r E (H_dot_up t_hop ed_shift zeeman)
                 (Re_Sigma_L_1d_full E t_hop) (Gamma_L_1d_full E t_hop) Sig_ph_r)) ^ 2
@@ -2214,8 +2305,11 @@ proof -
     "kobalt_iridium_puls.abs_G_sq_full (- 724 / 5)
      \<le> 1 / ((23023 / 25 :: real) - abs ((- 135) - (1 / 2) * (7 / 80))) ^ 2"
     by (rule kobalt_iridium_puls.certified_out_of_band_guard_and_ceiling(2)[OF h_out_m144])
+  have h_ceil_eq:
+    "1 / ((23023 / 25 :: real) - abs ((- 135) - (1 / 2) * (7 / 80))) ^ 2 = (800 / 628701) ^ 2"
+    by (simp add: power_divide)
   show "kobalt_iridium_puls.abs_G_sq_full (- 724 / 5) \<le> (800 / 628701) ^ 2"
-    using h_ceil_raw by simp
+    unfolding h_ceil_eq[symmetric] by (rule h_ceil_raw)
 
   show "kobalt_iridium_puls.T_back_ax < kobalt_iridium_puls.T_R_eff"
     by (rule kobalt_iridium_puls.certified_kapitza_gradient)
