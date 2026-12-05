@@ -136,11 +136,13 @@ def _lese_thy_rationals(dateiname):
             with open(pfad, "r", encoding="utf-8") as fh:
                 txt = fh.read()
             pattern = re.compile(
-                r'definition\s+(\w+)\s*::\s*real\s+where\s+"[^"]*=\s*\(?\s*(-?\s*\d+)\s*(?:/\s*(\d+))?\s*\)?"'
+                r'definition\s+(\w+)\s*::\s*real\s+where\s+"[^"]*=\s*(-?)\s*\(?\s*(-?\s*\d+)\s*(?:/\s*(\d+))?\s*\)?"'
             )
             gefunden = {}
-            for name, num_s, den_s in pattern.findall(txt):
+            for name, outer_neg, num_s, den_s in pattern.findall(txt):
                 num = int(num_s.replace(" ", ""))
+                if outer_neg.strip() == "-":
+                    num = -num
                 den = int(den_s) if den_s else 1
                 gefunden[name] = Fraction(num, den)
             return pfad, gefunden
@@ -150,12 +152,12 @@ def _lese_thy_rationals(dateiname):
 def fuehre_gate_pruefung_aus():
     sm_mod, sm_pfad = _lade_aktuelles_modul(
         "Spinmodul",
-        ("Spinmodul-v4.py", "Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul.py", "Spinmodul_3.py"),
+        ("Spinmodul.py",),
         ("def berechne_wkb_ci_isolation", "def berechne_iridium_spin_memory_loss"),
     )
     sp_mod, sp_pfad = _lade_aktuelles_modul(
         "Spintronic",
-        ("Spintronic-v4.py", "Spintronic-v3.py", "Spintronic-v2.py", "Spintronic.py", "Spintronic_2.py"),
+        ("Spintronic.py",),
         ("wkb_iso_sig", "u_cpass_sig", "zeta_sml_sig"),
     )
     heyd_fn = getattr(sp_mod, "kalibriere_heydemann_ellipse", _kalibriere_heydemann_fallback)
@@ -571,14 +573,14 @@ def generiere_slot_theorien(slot_key, slots_dir="slots", scale=100):
         raise ValueError(f"Unbekannter Slot '{slot_key}'. Verfuegbar: {sorted(SLOT_PROFILES.keys())}")
 
     # 1. Basis-Gate (11 Physik- & Tensor-Checks) vorab sicherstellen
-    sm_mod, _ = _lade_aktuelles_modul(
+    sm_mod, sm_pfad = _lade_aktuelles_modul(
         "Spinmodul",
-        ("Spinmodul-v4.py", "Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul.py", "Spinmodul_3.py"),
+        ("Spinmodul.py",),
         ("def berechne_wkb_ci_isolation", "def berechne_iridium_spin_memory_loss"),
     )
-    sp_mod, _ = _lade_aktuelles_modul(
+    sp_mod, sp_pfad = _lade_aktuelles_modul(
         "Spintronic",
-        ("Spintronic-v4.py", "Spintronic-v3.py", "Spintronic-v2.py", "Spintronic.py", "Spintronic_2.py"),
+        ("Spintronic.py",),
         ("wkb_iso_sig", "u_cpass_sig", "zeta_sml_sig"),
     )
     heyd_fn = getattr(sp_mod, "kalibriere_heydemann_ellipse", _kalibriere_heydemann_fallback)
