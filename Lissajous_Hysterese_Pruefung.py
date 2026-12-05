@@ -68,12 +68,12 @@ def _lade_aktuelles_modul(basis_name, kandidaten, pflicht_marker):
 
 sm = _lade_aktuelles_modul(
     "Spinmodul",
-    ("Spinmodul.py", "Spinmodul-v3.py", "Spinmodul-v2.py", "Spinmodul-v4.py", "Spinmodul_3.py"),
+    ("Spinmodul.py",),
     ("def berechne_wkb_ci_isolation", "def berechne_iridium_spin_memory_loss"),
 )
 sp = _lade_aktuelles_modul(
     "Spintronic",
-    ("Spintronic.py", "Spintronic-v3.py", "Spintronic-v2.py", "Spintronic-v4.py", "Spintronic_2.py"),
+    ("Spintronic.py",),
     ("wkb_iso_sig", "u_cpass_sig", "zeta_sml_sig"),
 )
 
