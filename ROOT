@@ -49,8 +49,8 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     "oes_kobalt_50c"
     "oes_kryo_80K"
     "oes_dunkelfenster"
+    "talbot_sheath"
     (* Weitere Subslot-Ordner unterhalb von slots/ hier ergaenzen, z. B.:
-       "talbot_sheath"
        "grasp_dualpol"
        "membran_moden" *)
   theories
@@ -78,3 +78,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     (* --- 5. Live-Zwei-Linien-OES Subslot Dunkelfenster (slots/oes_dunkelfenster/) --- *)
     Werte_Uebergabe_OES_Dunkelfenster
     Vertex_OES_Slot_Dunkelfenster
+
+    (* --- 6. Kapselt Magnetfeld-, Randschicht- und Skalenlogik, ohne das vorkompilierte Basis-Image Chiral_Magneto_Suite verändern zu müssen --- *)
+    Werte_Uebergabe_Talbot_Sheath
+    Vertex_Slot_Talbot_Sheath
