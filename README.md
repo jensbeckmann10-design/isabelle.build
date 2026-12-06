@@ -97,11 +97,11 @@ Das System trennt scharf zwischen konstruktiven Beweisen über exakten rationale
 in `Complex_Main` und diskreten Gitter-Approximationen, die zur Laufzeit durch numerische Prüfgates
 überwacht werden:
 
-| Physikalische Ebene | Konstruktiv in Isabelle2026 (`Complex_Main`) bewiesen | Numerisch delegiert & per Laufzeit-Gate überwacht |
+| Physikalische Ebene | Formal & axiomfrei in Isabelle2026 (`Complex_Main`) bewiesen | Numerisch delegiert & per Laufzeit-Gate überwacht |
 | :--- | :--- | :--- |
-| **Retardierte Kausalität & Dyson-Propagator** | Exakte Pauli-Bose-Kürzung liefert $\text{Im}\,\Sigma_{\text{ph}}^r(E) < 0$ ohne künstliche Klemmung; polfreie Breit-Wigner-Auflösung sichert $\Vert{}G_\uparrow^r(E)\Vert{}^2 > 0$ im offenen 1D-Tight-Binding-Band $0 < E < 4t_{\text{hop}}$; Schnittstellen-Locale `cpass_port_oracle` kapselt den konvergierten SCBA-Port. | Selbstkonsistente 40-Schritt-Mehrphonon-SCBA-Iteration ($\alpha_{\text{mix}} = 0{,}4$) mit exaktem $\Gamma_L = 0$ außerhalb $(0, 4t_{\text{hop}})$ und reinem Außerband-Polschutz (`1e-6j meV`); überwacht durch `fixed_point_diff < 1e-5` und `scba_clip_res == 0.0`. |
-| **Drehimpuls-Erhaltung & Thermodynamik** | Punktweise Kadanoff-Baym-Gleichheit $J_{\text{ph}}(E) = J_s(E)$; exaktes KMS-Detailgleichgewicht $J_s = 0$ bei $T_L = T_R$; striktes Vorwärtspumpen $-J_s > 0$ für $T_L < T_R$; exakte Index-Adjungiertheit der endlichen Gitter-Shifts (`grid_shift_index_adjoint`). | Diskrete Langreth-Faltung auf 201 bzw. 401 Energiepunkten und Trapez-Integration; überwacht durch `conservation_res` ($\Vert{}I_s - I_{\text{ph}}\Vert{}$), das reale Zweikanal-Randresiduum `grid_conservation_res` ($\Vert{}I_{s,\uparrow} + I_{s,\downarrow}\Vert{} \approx 2{,}5 \times 10^{-7}\text{ meV}$) und $\Vert{}I_s(T_L = T_R)\Vert{} < 10^{-13}\text{ meV}$. |
-| **Thermomechanik, Optik & Quantenport** | 4- und 6-Punkt-Farkas-Optimalität; OES-Boltzmann-Untergrenze; Kapitza-Schmelzschutz $T_{R,\text{eff}} < T_{\text{melt}}$; Meissner-Schranke $T_{\text{back}} < T_c$; arkustangensfreie Heydemann-Inversion; Landauer-Port-Äquivalenz sowie WKB-/Tinkham-$G_0$-Monotonie. | Zeitabhängiger 1D-Crank-Nicolson-Newton-Löser auf dem $20 \times 32$-Kreisscheibengitter, Wide-Band-Näherung $\text{Re}\,\Sigma_R^r = 0$ im Phononenbad und effektive Kanalfläche $A_{\text{chan}}$. |
+| **Retardierte Kausalität & Dyson-Propagator** | Exakte Pauli-Bose-Kürzung liefert $\text{Im}\,\Sigma_{\text{ph}}^r(E) < 0$ ohne künstliche Klemmung; Breit-Wigner-Auflösung und Außenband-Fortsetzung sichern $\lvert G_\uparrow^r(E)\rvert^2 > 0$ auf ganz $\mathbb{R}$ (für $\lvert\epsilon_d - \frac{1}{2}\Delta_Z\rvert < t_{\text{hop}}$); Schnittstellen-Locale `cpass_port_oracle` kapselt den konvergierten SCBA-Port. | Selbstkonsistente 40-Schritt-Mehrphonon-SCBA-Iteration ($\alpha_{\text{mix}} = 0{,}4$) mit exaktem $\Gamma_L = 0$ außerhalb $(0, 4t_{\text{hop}})$ und kausalem Außerband-Polschutz (`+1e-6j meV` im Nenner von $G^r$); überwacht durch `fixed_point_diff < 1e-5` und `scba_clip_res == 0.0`. |
+| **Drehimpuls-Erhaltung & Thermodynamik** | Punktweise Kadanoff-Baym-Gleichheit $J_{\text{ph}}(E) = J_s(E)$; exaktes KMS-Detailgleichgewicht $J_s(E) = J_{\text{ph}}(E) = 0$ bei $T_L = T_R$ (`cpass_born_kms_equilibrium`); striktes Vorwärtspumpen $-J_s(E) > 0$ für $T_L < T_R$; exakte Index-Adjungiertheit der endlichen Gitter-Shifts (`grid_shift_index_adjoint`). | Diskrete Langreth-Faltung auf 201 bzw. 401 Energiepunkten und Trapez-Integration; überwacht durch `conservation_res` ($\lvert I_s - I_{\text{ph}}\rvert$), das reale Zweikanal-Randresiduum `grid_conservation_res` ($\lvert I_{s,\uparrow} + I_{s,\downarrow}\rvert$) und $\lvert I_s(T_L = T_R)\rvert < 10^{-13}\text{ meV}$. |
+| **Thermomechanik, Optik & Quantenport** | 4- und 6-Punkt-Farkas-Optimalität; OES-Boltzmann-Untergrenze; Kapitza-Schmelzschutz $T_{R,\text{eff}} < T_{\text{melt}}$; Meissner-Schranke $T_{\text{back}} < T_c$; arkustangensfreie Heydemann-Inversion; Landauer-Port-Äquivalenz sowie WKB-/Tinkham-$G_0$-Monotonie. | Radialer 20-Ring-1D-Crank-Nicolson-Newton-Löser (projiziert auf das $20 \times 32$-Kreisscheibengitter), Wide-Band-Näherung $\text{Re}\,\Sigma_R^r = 0$ im Phononenbad und effektive Kanalfläche $A_{\text{chan}}$. |
 
 ---
 
@@ -146,11 +146,11 @@ PHYSIK-BASISKERN (Zentrale Quelle aller Naturkonstanten, NEGF- & Quantenbarriere
 
 ### 3.2 Abdeckung des 11-Punkte-CI-Gates (`Tensor_Rahmen_Check.py`)
 
-* **Checks 1–4 (Culcer-12-Term-Gradientenrahmen):** Prüfen koeffizientenfrei das Gradienten-Nullgesetz ($\nabla\mathbf{m} = 0 \Rightarrow \langle\mathbf{s}\rangle = 0$ inkl. $>2 \times 10^8$-fachem Bilayer-Feldgewinn gegenüber dem Vollblock), die Norm-Invarianz $\partial_z(\mathbf{m}\cdot\mathbf{m}) = 0$ auf räumlich rotierenden Einheitsfeldern $\Vert{}\mathbf{m}(z)\Vert{} = 1$, die ungerade Treiber-Linearität unter Polarisations- bzw. Helizitätsspiegelung ($U_{\text{cpass}}(+) + U_{\text{cpass}}(-) = 0$) sowie die Magnetisierungs-Parität $\mathbf{m} \to -\mathbf{m}$ zwischen Damping-like- und Field-like-Kanälen.
-* **Checks 5–7 (Zwei-Kanal-Projektion & Bilayer-Kopplung):** Verifizieren die orthogonale Heydemann-Kanaltrennung ($c_1$ gerade in $\delta$, $c_2$ ungerade in $\delta$, Ellipsendiskriminante $4(-c_1) - c_2^2 > 0$, Kausalkegel $\Vert{}\delta\Vert{} < \pi/2$), die ungedämpfte In-Plane-Pumpaktivität dünner Kobalt-Filme ($K_{\text{eff}} < 0$), den 5d-Iridium-Spin-Memory-Loss $\zeta_{\text{SML}} \in (0, 1]$ sowie die parameterfreie SMR-Modulation über $k_B T_0 / e$.
-* **Checks 8–9 (Rationale Stützstellen- & Farkas-LP-Synchronisation):** Prüfen die Übereinstimmung aller 21 Pulsscheitel-Stützstellen und die verschwindende Dualitätslücke der exakten `fractions.Fraction`-6-Punkt-Farkas-Zertifikate.
-* **Check 10 (Quantenbarrieren-Monotonie):** Prüft direkt gegen `Spinmodul.py` die strenge Schichtdicken-Monotonie von WKB-Isolation $\eta_{\text{iso}}(d_{\text{ci}})$, Fuchs-Sondheimer-/Tinkham-Transmission $T_{\text{Tinkham}}(d_{\text{film}})$ über $G_0 = 2e^2/h$ und Schelkunoff-Mehrfachreflexion.
-* **Check 11 (Hochtemperatur-Gitter-Guard):** Überwacht die numerische Randstabilität und Drehimpulserhaltung des NEGF-Energiegitter-Faltungskerns im Hochtemperaturbereich ($> 750\text{ K}$).
+* **Checks 1–4 (Culcer-12-Term-Gradientenrahmen & Paritäten):** Prüfen koeffizientenfrei das Homogenitäts-Nullgesetz ($\nabla\mathbf{m} = 0 \Rightarrow \langle\mathbf{s}\rangle = 0$), die Sättigungsnorm-Invarianz ($\lvert\mathbf{m}(z)\rvert = 1 \Rightarrow \beta_4, P_4$ inaktiv bei aktiver Grenzflächenstufe), die Rang-2-Tensorstufen-Wirksamkeit ($\mathbf{m}\times\mathbf{m}_{\text{skalar}} = 0$ vs. Anisotropie $> 0$) sowie die $\mathbf{m}$- und $\mathbf{E}$-Parität zwischen Damping-like- und Field-like-Kanälen.
+* **Checks 5–7 (Antisymmetrie, Heydemann-Kanaltrennung & Bilayer-Kopplung):** Verifizieren die Chiralitäts- und Helizitäts-Antisymmetrie ($45^\circ \leftrightarrow 135^\circ$, $+\text{hel} \leftrightarrow -\text{hel}$), die orthogonale Heydemann-Kanaltrennung ($-c_1$ gerade [DL], $c_2$ ungerade [FL], Diskriminante $4(-c_1) - c_2^2 > 0$, Kausalkegel $\lvert\delta\rvert < \pi/2$) sowie die Bilayer-In-Plane-Aktivität ($> 2 \times 10^8\times$ Gain gegenüber dem Monolithen) samt 5d-Iridium-Spin-Memory-Loss $\zeta_{\text{SML}} \in (0, 1]$.
+* **Checks 8–9 (Rationale Stützstellen- & Farkas-LP-Synchronisation):** Prüfen die Live-Reproduktion aller 21 Pulsscheitel-Stützstellen aus `Encoder_Helix_LP_Cert.thy` und die exakte `fractions.Fraction`-Synchronisation beider `*_LP_Cert.thy`-Dateien.
+* **Check 10 (Quantenbarrieren-Monotonie, Abschnitt 5F):** Prüft direkt gegen `Spinmodul.py` die strikte Schichtdicken-Monotonie von WKB-Isolation $\eta_{\text{iso}}(d_{\text{ci}})$ ($\hbar$), Fuchs-Sondheimer-/Tinkham-Transmission $T_{\text{Tinkham}}(d_{\text{film}})$ ($G_0 = 2e^2/h$) und Schelkunoff-Mehrfachreflexion.
+* **Check 11 (Hochtemperatur-Energiegitter-Guard):** Überwacht die adaptive Gittererweiterung bei konstantem $\Delta E$ für $T_L = 950\text{ K} > 750\text{ K}$.
 
 ---
 
@@ -187,9 +187,9 @@ beide unabhängige Messsäulen (jeweils abgeschlossen durch `theorem execute_tas
 
 | Betriebspunkt | Säule A: Heydemann-Quadratur (21 Punkte, 6-Punkt-Farkas) | Säule B: Live-Zwei-Linien-OES & CPASS-Port (29 Punkte, 4-Punkt-Farkas) | Verifizierte Laufzeit-Kenngrößen |
 | :--- | :--- | :--- | :--- |
-| **1. Kobalt-50C** ($323{,}15\text{ K}$, hcp-Co / Ir-Bilayer) | Aktive Bilayer-Ellipse: $-c_1 = 128016969/70411673 > 1$, Diskriminante $D > 7$, $\sin^2\delta > 0$, $\epsilon_{\text{enc}} \approx 0{,}01504$. | Ir-I-Paar $I_{1,\text{lp}} = 43/20$, $I_{2,\text{lp}} = 45/4$, $T_{e,\text{min}} \ge 6/19\text{ eV}$, Kapitza-Boost $F_{\text{Ir}} \ge 5/2$, Schmelzschutz $T_{R,\text{eff}} < 1768{,}15\text{ K}$, $J_{\text{ph}} = J_s > 0$. | $\Delta T_{\text{junc}} = 0{,}4288\text{ mK}$, $U_{\text{cpass}} = 6{,}12\,\mu\text{V}$ (Hysterese $1{,}87\times$), rel. OES-Abw. $1{,}03 \times 10^{-6}$. |
-| **2. Kryo-80K** ($80\text{ K} < T_c = 92\text{ K}$, Supraleiter) | Supraleiter-Ellipse: $-c_1 = 16829068513/14810632960 > 1$, Diskriminante $D > 4$, $\sin^2\delta > 0$, $\epsilon_{\text{kryo}} \approx 0{,}00494$. | Ir-I-Paar $I_{1,\text{lp}} = 87/50$, $I_{2,\text{lp}} = 893/100$, $T_{e,\text{min}} \ge 8/25\text{ eV}$, Phononenleitung $\kappa_{\text{ph,BP}} = 40000/12167$, Gorter-Casimir $\psi^2 + f_n = 1$, $T_{\text{back}} < 92\text{ K}$. | $\Delta T_{\text{junc}} = 0{,}6361\text{ mK}$, $U_{\text{cpass}} = 388{,}97\,\mu\text{V}$ ($r_{\text{coeff}} = 0{,}85$), rel. OES-Abw. $6{,}81 \times 10^{-5}$. |
-| **3. Dunkelfenster** ($E_0 = 0$, stromlose Ruhelage) | Exakter Referenzkreis: $c_0 = 501/2000$, $-c_1 = 1$, $c_2 = c_3 = c_4 = 0$, Diskriminante $D = 4$, $\sin^2\delta = 0$, $a^2 = b^2$. | Beidseitiger 8-Punkt-$L_\infty$-Einschluss ($\epsilon_{\text{opt}} = 1579/12800$), isotherme Ruhelage $q_f = 0 \Rightarrow T_R = T_{\text{back}} = 323{,}15\text{ K}$, wohlgestelltes Band ($\Gamma_L > 0$, $\Vert{}G^r\Vert{}^2 > 0$). | KMS-Detailgleichgewicht: $J_s = J_{\text{ph}} = 0$, $\delta_{\text{spin}} = 0$, $U_{\text{cpass}} = 0{,}00\,\mu\text{V}$ (Nachlaufkreis $\epsilon_\infty = 2{,}22 \times 10^{-16}$). |
+| **1. Kobalt-50C** ($323{,}15\text{ K}$, hcp-Co / Ir-Bilayer) | Aktive Bilayer-Ellipse: $-c_1 = 128016969/70411673 > 1$, Diskriminante $D > 7$, $\sin^2\delta > 0$, $\epsilon_{\text{enc}} \approx 0{,}01504$. | Ir-I-Paar $I_{1,\text{lp}} = 43/20$, $I_{2,\text{lp}} = 45/4$, $T_{e,\text{min}} \ge 6/19\text{ eV}$, Kapitza-Boost $F_{\text{Ir}} \ge 5/2$, Schmelzschutz $T_{R,\text{eff}} < 1768{,}15\text{ K}$, $J_{\text{ph}} = J_s > 0$. | $\Delta T_{\text{junc}} = 0{,}4288\text{ mK}$, $U_{\text{cpass}} = 6{,}13\,\mu\text{V}$ ($2{,}18 \times 10^8\times$ vs. Monolith), rel. OES-Abw. $1{,}03 \times 10^{-6}$. |
+| **2. Kryo-80K** ($80\text{ K} < T_c = 92\text{ K}$, Supraleiter) | Supraleiter-Ellipse: $-c_1 = 16829068513/14810632960 > 1$, Diskriminante $D > 4$, $\sin^2\delta > 0$, $\epsilon_{\text{kryo}} \approx 0{,}00494$. | Ir-I-Paar $I_{1,\text{lp}} = 87/50$, $I_{2,\text{lp}} = 893/100$, $T_{e,\text{min}} \ge 8/25\text{ eV}$, Phononenleitung $\kappa_{\text{ph,BP}} = 40000/12167$, Gorter-Casimir $\psi^2 + f_n = 1$, $T_{\text{back}} < 92\text{ K}$. | $\Delta T_{\text{junc}} = 0{,}6361\text{ mK}$, $U_{\text{cpass}} = 268{,}73\,\mu\text{V}$ (London-Screening an $T_{\text{back}}$, $r_{\text{coeff}} = 0{,}85$), rel. OES-Abw. $6{,}81 \times 10^{-5}$. |
+| **3. Dunkelfenster** ($E_0 = 0$, stromlose Ruhelage) | Exakter Referenzkreis: $c_0 = 501/2000$, $-c_1 = 1$, $c_2 = c_3 = c_4 = 0$, Diskriminante $D = 4$, $\sin^2\delta = 0$, $a^2 = b^2$. | Beidseitiger 8-Punkt-$L_\infty$-Einschluss ($\epsilon_{\text{opt}} = 1579/12800$), isotherme Ruhelage $q_f = 0 \Rightarrow T_R = T_{\text{back}} = 323{,}15\text{ K}$, wohlgestelltes Band ($\Gamma_L > 0$, $\lvert G^r\rvert^2 > 0$). | KMS-Detailgleichgewicht: $J_s = J_{\text{ph}} = 0$, $\delta_{\text{spin}} = 0$, $U_{\text{cpass}} = 0{,}00\,\mu\text{V}$ (Nachlaufkreis $\epsilon_\infty = 4{,}44 \times 10^{-16}$). |
 
 ---
 
@@ -197,11 +197,14 @@ beide unabhängige Messsäulen (jeweils abgeschlossen durch `theorem execute_tas
 
 ### 5.1 Exportierte Konstanten, Klassen & Funktionen aus `Spinmodul.py`
 * **Naturkonstanten:** `HBAR_SI`, `H_PLANCK`, `E_CHARGE`, `M_ELEC`, `KB_BOLTZMANN`, `EPSILON_0`, `MU_0`, `C_LIGHT`, `Z_VAKUUM`, `G_0_QUANTUM` ($2e^2/h$), `ALPHA_QED`, `KB_MEV_K`
-* **NEGF-Löser & Grenzflächen-Kopplung:**
+* **NEGF-Löser, Landauer-Port & Grenzflächen-Kopplung:**
+  * `berechne_native_negf_parameter(material_prop, b_field_tesla=0.0, temp_celsius=50.0, aspect_ratio=0.333)`
   * `CPASS_NEGF_Solver(material_prop, alpha_kopplung, b_field_tesla, temp_celsius, aspect_ratio, n_grid)`
     * `.loese_selbstkonsistentes_system(T_L, T_R, mu_L, ed_shift, max_iter, tol, mix)`
     * `.berechne_dioden_kennlinie(T_0, delta_T_array, mu_L, ed_shift)`
-    * `evaluiere_cpass_negf_aus_reglern(...)` -> `dict(..., I_s_mev, I_s_dn_mev, I_ph_mev, scba_clip_res, conservation_res, grid_conservation_res, spin_scatter_phase_rad)`
+  * `evaluiere_cpass_negf_aus_reglern(...)` -> `dict(..., I_s_mev, I_s_dn_mev, I_ph_mev, scba_clip_res, conservation_res, grid_conservation_res, spin_scatter_phase_rad)`
+  * `berechne_quantenport_landauer_bruecke(I_s_mev, d_atomic, chiral_sign=1.0, helicity_sign=1.0, ist_hexagonal=True)`
+  * `pruefe_gitter_shift_adjungiertheit_5g(solver, T_L=323.15, T_R=443.15, ...)`
   * `berechne_effektives_alpha_aus_reglern(regler_werte, material_prop, basis_alpha=5.0)`
   * `berechne_spin_diffusions_skalierung(material_prop, d1_eff, sigma_aktuell, sigma_ref, d_film, cluster_coverage, ...)` -> `(eta_spin, lambda_sd_eff)`
   * `berechne_iridium_spin_memory_loss(cluster_coverage, delta_sml=0.35)` -> `zeta_sml`
@@ -212,22 +215,26 @@ beide unabhängige Messsäulen (jeweils abgeschlossen durch `theorem execute_tas
   * `berechne_fuchs_sondheimer_tinkham_schirmung(d_film_m, sigma_bulk, l_mfp_m=22.0e-9)` -> `dict(G_sq, G_over_G0, T_tinkham, se_tinkham_db)`
   * `berechne_schelkunoff_mehrfachreflexion_db(d1_eff, delta_skin, sigma_dyn, z_wave=None)` -> `(b_db, m_mult)`
 
-### 5.2 Hauptsimulation `Spintronic.fuehre_simulation_mit_option(regler)`
-* **Unterstützte `regler`-Schlüssel (18 Parameter):**
+### 5.2 Hauptsimulation & SHA-256-Cache in `Spintronic.py`
+* **Einstiegs- & Cache-Funktionen (pickle-frei unter `.cache_spintronic/`):**
+  `fuehre_simulation_mit_option(regler, use_cache=None)`, `lade_oder_berechne_simulation(regler, use_cache=True)`,
+  `hole_slot_regler(slot_key)`, `leere_simulations_cache()`, `SIGNAL_SCHEMA`, `REFERENCE_SLOT_PROFILES`
+* **Unterstützte `regler`-Schlüssel (19 Standard-Parameter + optionale Flags):**
   `d1_val` [m], `diam_val` [m], `gas_pressure_pa` [Pa], `gas_distance` [m], `E0_val`,
   `lambda_val` [m], `theta_deg` [deg], `theta_pol_deg` [deg], `cone_deg` [deg],
   `oam_ell` [int], `sam_sigma` [-1..1], `ambient_temp` [°C], `d_film_nm` [nm, `<= 0` schaltet auf Monolith-Vergleichsmodus], `d_ci_nm` [nm],
   `material_typ` (`"Kobalt-Einkristall (hcp)"` | `"Supraleiter"` | `"Iridium"` | `"S235-Stahl"`),
   `gas_typ` (`"Iridium-Staub"` | `"Argon"` | `"Stickstoff (N2)"` | `"Helium"` | `"Vakuum"`),
-  `highz_active` [bool], `eemd_active` [bool], `platte_fest` [bool, Default `True`]
+  `highz_active` [bool], `eemd_active` [bool], `platte_fest` [bool, Default `True`] *(optional: `is_dust`, `use_cache`)*
 * **Top-Level-Skalare in `res`:**
   `max_e_cpass` [V/m], `max_u_cpass` [V], `max_J_L` [N/m], `max_b_phonon` [T], `temperatur` [°C],
   `eff_dB` [dB], `transmission_pct` [%], `k_eff` [J/m^3], `m_status`, `max_oes`, `signals` [dict]
-* **Vollständige Zeitreihen in `res["signals"]` (NumPy-Arrays, `dt = 0.01 s`, aktiver Puls ab `T_FRONT` für `10.0 s`):**
-  * *Zeit, Geometrie & Quadratur-Encoder:* `zeit`, `T_FRONT` (Skalar), `d1_eff` (atomare Untergrenze $d_{\text{atomic}} > 0$), `Vx`, `Vy`, `Vx_raw`, `Vy_raw`, `V_filt`, `lissajous_I`, `lissajous_Q`, `lissajous_ref`
-  * *CPASS-Bilayer & Quantenport:* `j_L_sig` [N/m = J/m^2], `e_cpass_sig` [V/m], `u_cpass_sig` [V], `zeta_sml_sig`, `wkb_iso_sig`, `dT_junction_sig` [K], `ed_shift_sig` [meV], `cluster_cov_sig` [0..1]
-  * *Elektrodynamik, Plasma & OES:* `j_front`, `j_back`, `rand_gegenstrom`, `induktion`, `joule`, `radial_strom`, `tangential_strom`, `radiale_spannung`, `tangenzialer_spannung`, `b_tesla_sig`, `b_phi_sig`, `b_phonon_sig`, `db_sig`, `oes_raw` [Photonen/(m^3*s)], `oes_emission`
-  * *Thermomechanik, Defekte & Scheibenflug:* `temperatur_sig` [°C], `temperatur_kelvin` [K], `max_temp` (Skalar [K]), `defekte_sig`, `sigma_biegung` [Pa], `auslastung_sig`, `beschleunigung_sig` [m/s^2], `geschwindigkeit_sig` [m/s], `drehzahl_rpm`, `drehmoment_sig` [Nm]
+* **Vollständiges `SIGNAL_SCHEMA` in `res["signals"]` (63 Zeitreihen/Skalare + 4 Gitter-Felder, `dt = 0.01 s`, Puls ab `T_FRONT` für `10.0 s`):**
+  * *Zeit, Einhüllende & Quadratur-Encoder:* `zeit`, `T_FRONT` (Skalar), `puls_envelope`, `E0_eff_gas_sig`, `d1_eff`, `Vx`, `Vy`, `Vx_raw`, `Vy_raw`, `V_filt`, `lissajous_I`, `lissajous_Q`, `lissajous_ref`
+  * *CPASS-Bilayer & Quantenport (geglättet & roh):* `j_L_sig`, `j_L_raw` [N/m = J/m^2], `e_cpass_sig`, `e_cpass_raw` [V/m], `u_cpass_sig` [V], `spin_phase_sig` [rad], `zeta_sml_sig`, `wkb_iso_sig`, `dT_junction_sig` [K], `ed_shift_sig` [meV], `cluster_cov_sig` [0..1]
+  * *Plasma-Randschicht & Zwei-Linien-OES:* `T_e_eV`, `n_e_m3`, `phi_sheath_sig`, `d_sheath_sig`, `ion_flux_sig`, `p_cluster_sig`, `oes_raw` (322.08 nm), `oes_raw_459` (459.25 nm), `oes_k_atom_322`, `oes_k_atom_459`, `oes_emission`
+  * *Elektrodynamik & Magnetfelder:* `j_front`, `j_back`, `rand_gegenstrom`, `induktion`, `joule`, `radial_strom`, `tangential_strom`, `radiale_spannung`, `tangenzialer_spannung`, `b_tesla_sig`, `b_phi_sig`, `b_phonon_sig`, `db_sig`
+  * *Thermomechanik, Defekte & 5A-Scheibenflug:* `temperatur_sig` [°C], `temperatur_kelvin` [K], `temp_front_kelvin` [K], `temp_back_kelvin` [K], `max_temp` (Skalar [K]), `defekte_sig`, `p_treibend_sig` [Pa], `sigma_biegung` [Pa], `auslastung_sig`, `beschleunigung_sig` [m/s^2], `geschwindigkeit_sig` [m/s], `s_path_sig` [m], `doppler_axial_sig`, `drehzahl_rpm`, `drehmoment_sig` [Nm]
   * *2D-Kreisscheiben-Snapshots ($20 \times 32$-Gitter):* `gitter_coords`, `gitter_jf`, `gitter_ne`, `gitter_temp_map`
 
 ### 5.3 Verbindliche Konstruktions-Leitplanken für Subslots (Kurzreferenz zu `slots/README.md`)
@@ -242,6 +249,9 @@ beide unabhängige Messsäulen (jeweils abgeschlossen durch `theorem execute_tas
 ## 6. Lokale Ausführung & Generator-Kommandos (aus dem Hauptordner)
 
 ```powershell
+# 0. Simulations-Cache leeren und alle 5 Referenzprofile headless vorberechnen:
+python -B Spintronic.py --clear-cache --all-slots
+
 # 1. 11-Punkte-Tensor- & Quantenbarrieren-Gate ausführen:
 python -B Tensor_Rahmen_Check.py
 
@@ -250,7 +260,7 @@ python -B Tensor_Rahmen_Check.py --all-slots
 
 # 3. Live-Zwei-Linien-OES-Subslots (Säule B: CSV + 3-Panel-PNG) einzeln oder gesamt erzeugen:
 python -B slots\OES_Zwei_Linien_Subslot.py --slot kobalt_50c
-python -B slots\OES_Zwei_Linien_Subslot.py --slot kryo_80K
+python -B slots\OES_Zwei_Linien_Subslot.py --slot kryo_80k
 python -B slots\OES_Zwei_Linien_Subslot.py --slot dunkelfenster
 python -B slots\OES_Zwei_Linien_Subslot.py --all-slots
 
@@ -279,17 +289,19 @@ python -B Spintronic.py
 * [ ] **Pulsformung & Einhüllenden-Zertifizierung:** Glättung von `puls_envelope` und explizite Trennung zwischen Puls-Atmungs-Offset $(u_0, v_0)$ und stationärer Ellipsenlage im Fenster $\tau \in [3{,}50\text{ s}, 6{,}50\text{ s}]$.
 * [ ] **Minimax-LP-Subslots:** `slots/talbot_sheath/` | `slots/grasp_dualpol/` | `slots/membran_moden/`.
 * [ ] **Physik-Satelliten:** Bayessche Zeitbereichs-PDV-Analyse (Relativistische Doppler-Weltlinie) | 3D-Hologramm-Superposition & Ion-Drag | Vier-Magnonen-Transistor (`lambda_sd_eff` / `K_eff`).
-* [ ] **Freier Scheibenflug (`platte_fest = False`):** Subslot-Auswertung & Tkinter-Steuerung.
+* *(In 7.2 letzter Punkt ändern zu:)*
+* [ ] **Freier Scheibenflug (`platte_fest = False`):** Formaler LP-Subslot `slots/platte_fest_flug/` (Tkinter-Checkbox `Platte fest (5A)` & relativistische Kinematik bereits im Hauptkern aktiv).
 
 ### 7.3 Register der Modell-Nahtstellen (Physik- & Numerik-Systemaudit)
 
-1. **In FreezeV5.2+ umgesetzte zertifikatsneutrale Bereinigungen (alle 21 Heydemann- und 29 OES-Stützstellen unverändert):**
+1. **In FreezeV5.2+ umgesetzte Bereinigungen:**
+   * [x] **Entkoppelte Kryo-Zweiflüssigkeits-Abschirmung & Rückseiten-Bezug (`T_back`):** `sigma_quasiparticles = max(1e3, sigma_normal)` ohne doppelte $(1 - \lvert\psi\rvert^2)$-Kürzung; `psi_sq` konsistent zum Meissner-Ring an `schild.temp_back` gekoppelt (`Peak U_cpass = 268,73 µV` bei `kryo_80K`).
    * [x] **Stetiger Wärmeleitfähigkeits-Übergang bei $T_c = 92\text{ K}$:** `berechne_festkoerper_waermeleitfaehigkeit` führt den Phononensockel $\kappa_{\text{bp}}$ oberhalb von $T_c$ stetig mit dem elektronischen Normalanteil weiter.
    * [x] **Reine Quasiteilchen-Leitfähigkeit im Tinkham-Dünnschichtmodell:** `berechne_fuchs_sondheimer_tinkham_schirmung` erhält über `get_normal_state_conductivity` den Drude-Normalanteil ohne Cooper-Paar-Divergenz.
-   * [x] **Freiflug-Eigenzeit & longitudinale $\gamma_z^3$-Trägheit (`platte_fest = False`):** `phase_helix` nutzt `tau_eigen = tau / gamma_z`, und die Axialbeschleunigung skaliert relativistisch mit $\gamma_z^{-3}$.
-   * [x] **Klemmfreie SCBA-Kausalität, Außerband-Polschutz & Zweikanal-Gitterresiduum:** Exaktes $\Gamma_L = 0$ außerhalb $(0, 4t_{\text{hop}})$, ungeklemmtes $\text{Im}\,\bar{\Sigma}^r \le 0$ (`scba_clip_res == 0.0`), isolierter Dyson-Polschutz (`1e-6j meV` außerhalb des Bandes), plattformstabile Ring-Spiegelsymmetrie für $\ell < 0$ sowie expliziter Ausweis von `grid_conservation_res` ($\Vert{}I_{s,\uparrow} + I_{s,\downarrow}\Vert{} \approx 2{,}5 \times 10^{-7}\text{ meV}$).
+   * [x] **Freiflug-Eigenzeit, $\gamma_z^3$-Trägheit, Zone-1-Clusterdruck & Material-Warmstreckgrenzen $R_e(T)$:** `phase_helix` nutzt `tau / gamma_z`, die Beschleunigung skaliert mit $\gamma_z^{-3}$ inkl. `p_cluster_akt`, und `berechne_warmstreckgrenze_material` hinterlegt eigene $R_e(T)$-Kurven für Co, Ir, S235 und Supraleiter.
+   * [x] **5-Tupel-Zeeman-Cache, Vollachsen-Polfreiheit & Zweikanal-Gitterresiduum:** `last_negf_state` überwacht `(T_R, T_L, ed_shift, alpha, zeeman_mev)`; exaktes $\Gamma_L = 0$ außerhalb $(0, 4t_{\text{hop}})$, `scba_clip_res == 0.0` und `grid_conservation_res`.
 
 2. **Bewusst eingefrorene bzw. stützstellensensitive Modellgrenzen (vor Änderung gegen `Tensor_Rahmen_Check.py` prüfen):**
-   * **SCBA-Fixpunktschwelle & Zeeman-Cache in der Echtzeitschleife:** `max_iter = 15`, `tol = 1e-5`, `mix = 0.4` sowie das 4-Tupel `last_negf_state = (T_R, T_L, ed_shift, alpha)` sind auf die 21 zertifizierten Pulsscheitel-Stützstellen kalibriert; eine Erweiterung des Caches um `zeeman_mev` sollte über eine trägerunempfindliche Energieschwelle erfolgen.
+   * **SCBA-Fixpunktschwelle in der Echtzeitschleife:** `n_grid = 201`, `max_iter = 15`, `tol = 1e-5` und `mix = 0.4` sind auf die 21 zertifizierten Pulsscheitel-Stützstellen kalibriert.
    * **Puls-Atmung in der Heydemann-Schwerpunktlage $(u_0, v_0)$:** Der im Intervall $\tau \in [3{,}50\text{ s}, 6{,}50\text{ s}]$ zertifizierte Offset ($u_0 \approx -0{,}0235$, $v_0 \approx +0{,}0015$, $\varepsilon_{\text{enc}} \approx 0{,}01504$) resultiert ohne expliziten DC-Term aus der $\sin^2(\pi\tau/10\text{ s})$-Amplitudenmodulation über den $0{,}9$-Perioden-Umlauf.
-   * **Zweiflüssigkeits-Kürzung, BCS-Energielücke & `"Supraleiter"`-Wörterbuch:** Kürzung von $(1 - \|\psi\|^2)$ zwischen `sigma_quasiparticles` und `london_screening`, Wurzelform $\sqrt{1 - T/T_c}$ sowie leichte Rundungsdifferenzen zwischen Python-Materialwörterbuch ($389\text{ pm}$, $251{,}8\text{ meV}$) und rationalem Theorie-Satz ($382\text{ pm}$, $261\text{ meV}$).
+   * **BCS-Energielücke & `"Supraleiter"`-Wörterbuch:** Mühlschlegel-Wurzelform $\sqrt{1 - T/T_c}$ sowie leichte Rundungsdifferenzen zwischen Python-Materialwörterbuch ($389\text{ pm}$, $251{,}8\text{ meV}$) und rationalem Theorie-Satz ($382\text{ pm}$, $261\text{ meV}$).
