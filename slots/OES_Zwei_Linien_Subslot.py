@@ -2,36 +2,28 @@
 # -*- coding: utf-8 -*-
 r"""
 =============================================================================
-MODULARER OES-SUBSLOT-GENERATOR (ALLE 3 BETRIEBSPUNKTE MIT SCHREIBSCHUTZ):
-Datei: OES_Zwei_Linien_Subslot.py
+MODULARER OES-SUBSLOT-GENERATOR (63-KANAL-DIREKTANBINDUNG & SHA-256-CACHE):
+Datei: slots/OES_Zwei_Linien_Subslot.py
 
-Arbeitet rein lesend auf Spintronic.py + Spinmodul.py (+ optional GDOES_LP_PLANCK.py)
-ueber Elternordner-Suche (..\..) und erzeugt fuer kobalt_50c | kryo_80k | dunkelfenster:
+Liest die synchronisierten 63-Kanal-Zeitreihen (SIGNAL_SCHEMA) und den
+pickle-freien .npz-Cache (.cache_spintronic/) rein lesend aus Spintronic.py
+ueber Elternordner-Suche (.. / ..\..) aus und erzeugt fuer
+kobalt_50c | kryo_80k | dunkelfenster:
   1. Paralleles 3-Panel-Diagnose-PNG
   2. Vollstaendige 1243/1247-Punkte-Zeitreihen-CSV im jeweiligen Subslot-Ordner
-  3. Optional Schicht-2/3-.thy-Vorlagen (standardmaessig schreibgeschuetzt, falls vorhanden)
+  (Vorhandene verifizierte .thy-Dateien in slots/oes_*/ bleiben unangetastet.)
 =============================================================================
 """
 
 import argparse
 import csv
 import importlib.util
-import math
 import os
 import sys
-import types
 from dataclasses import dataclass
+
 import numpy as np
 from scipy.optimize import linprog
-
-try:
-    import tkinter as _tk  # noqa: F401
-except ImportError:
-    _tk_mod = types.ModuleType("tkinter")
-    sys.modules["tkinter"] = _tk_mod
-    sys.modules["tkinter.ttk"] = types.ModuleType("tkinter.ttk")
-    sys.modules["tkinter.messagebox"] = types.ModuleType("tkinter.messagebox")
-    sys.modules["tkinter.filedialog"] = types.ModuleType("tkinter.filedialog")
 
 import matplotlib
 if os.environ.get("DISPLAY", "") == "" and sys.platform != "win32":
@@ -58,6 +50,7 @@ IRIDIUM_OES_PAAR = {
         "g0": 10.0, "gu": 10.0, "gl": 10.0,
         "low_frac": 0.80,
     },
+    "delta_E_boltzmann_eV": 1.50,
 }
 
 OES_SLOT_PROFILES = {
@@ -66,45 +59,42 @@ OES_SLOT_PROFILES = {
         "default_dir": "slots/oes_kobalt_50c",
         "csv_name": "OES_Zwei_Linien_Subslot.csv",
         "png_name": "OES_Zwei_Linien_Diagnose.png",
-        "config": {
-            "d1_val": 0.1, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
-            "E0_val": 50.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
-            "ambient_temp": 50.0, "sam_sigma": 1.0, "d_film_nm": 10.0, "d_ci_nm": 500.0,
-            "material_typ": "Kobalt-Einkristall (hcp)", "gas_typ": "Iridium-Staub",
-            "highz_active": False, "eemd_active": False,
-        },
     },
     "kryo_80k": {
         "title": "Kryo-Supraleiter-Bilayer (80 K < T_c = 92 K)",
         "default_dir": "slots/oes_kryo_80K",
         "csv_name": "OES_Zwei_Linien_Subslot_Kryo_80K.csv",
         "png_name": "OES_Zwei_Linien_Diagnose_Kryo_80K.png",
-        "config": {
-            "d1_val": 0.04, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
-            "E0_val": 50.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
-            "ambient_temp": -193.15, "sam_sigma": 1.0, "d_film_nm": 10.0, "d_ci_nm": 500.0,
-            "material_typ": "Supraleiter", "gas_typ": "Iridium-Staub",
-            "highz_active": False, "eemd_active": False,
-        },
     },
     "dunkelfenster": {
         "title": "Stromloses Dunkelfenster (E0 = 0, Null-Emission)",
         "default_dir": "slots/oes_dunkelfenster",
         "csv_name": "OES_Zwei_Linien_Subslot_Dunkelfenster.csv",
         "png_name": "OES_Zwei_Linien_Diagnose_Dunkelfenster.png",
-        "config": {
-            "d1_val": 0.1, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
-            "E0_val": 0.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
-            "ambient_temp": 50.0, "sam_sigma": 1.0, "d_film_nm": 10.0, "d_ci_nm": 500.0,
-            "material_typ": "Kobalt-Einkristall (hcp)", "gas_typ": "Iridium-Staub",
-            "highz_active": False, "eemd_active": False,
-        },
     },
+}
+
+_OES_SLOT_ALIASES = {
+    "kobalt_50c": "kobalt_50c",
+    "kryo_80k": "kryo_80k",
+    "kryo_80K": "kryo_80k",
+    "dunkelfenster": "dunkelfenster",
+    "oes_dunkelfenster": "dunkelfenster",
 }
 
 V_EFF_SPEKTROMETER = 1.0e-13
 DT_GATE_S = 0.010
 PMT_ELEKTRONEN_PRO_COUNT = 2.5
+
+
+def _norm_slot_key(slot_key: str) -> str:
+    key = str(slot_key).strip()
+    norm = _OES_SLOT_ALIASES.get(key, _OES_SLOT_ALIASES.get(key.lower(), ""))
+    if norm not in OES_SLOT_PROFILES:
+        raise ValueError(
+            f"Unbekannter OES-Slot '{slot_key}'. Verfuegbar: {sorted(OES_SLOT_PROFILES.keys())}"
+        )
+    return norm
 
 
 @dataclass(frozen=True)
@@ -138,7 +128,6 @@ class MillikanFallbackEichung:
 def _lade_projektmodule():
     basis = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
     suchordner = []
-    # Wenn das Skript in slots/ liegt, zuerst den Repo-Hauptordner pruefen
     kandidaten_ordner = (
         os.path.dirname(basis),
         os.getcwd(),
@@ -179,7 +168,7 @@ def _lade_projektmodule():
     sp_mod = _lade(
         "Spintronic",
         "Spintronic.py",
-        ("cluster_cov_sig", "wkb_iso_sig", "oes_raw_459"),
+        ("puls_envelope", "oes_raw_459", "oes_k_atom_322", "oes_k_atom_459", "def hole_slot_regler"),
     )
 
     repo_dir = os.path.dirname(os.path.abspath(sp_mod.__file__))
@@ -202,139 +191,29 @@ def _lade_projektmodule():
         )
     return sm_mod, sp_mod, eichung
 
-def _ermittle_standing_r_coeff(sp_mod, mat_typ, temp_k):
-    if mat_typ == "Supraleiter":
-        return 0.85 if temp_k < sp_mod.T_CRIT_KELVIN else 0.20
-    if mat_typ == "Iridium":
-        return 0.75
-    if mat_typ == "S235-Stahl":
-        return 0.40
-    return 0.65
 
-
-def berechne_zwei_linien_aus_ausgangswerten(sp_mod, regler):
-    """Liest die Ausgangswerte aus Spintronic.py und berechnet das konsistente UV/VIS-Linienpaar."""
-    res = sp_mod.fuehre_simulation_mit_option(regler)
+def berechne_zwei_linien_aus_ausgangswerten(sp_mod, regler, use_cache=True):
+    """Liest das synchrone UV/VIS-Linienpaar direkt aus den 63 Kanälen von Spintronic.py."""
+    res = sp_mod.fuehre_simulation_mit_option(regler, use_cache=use_cache)
     sig = res["signals"]
 
     t_arr = np.asarray(sig["zeit"], dtype=float)
     t_front = float(sig["T_FRONT"])
-    temp_k_arr = np.asarray(sig["temperatur_kelvin"], dtype=float)
-    cov_arr = np.asarray(sig["cluster_cov_sig"], dtype=float)
-    b_tot_arr = np.asarray(sig["b_tesla_sig"], dtype=float)
-    oes_raw_sp = np.asarray(sig["oes_raw"], dtype=float)
+    env_arr = np.asarray(sig["puls_envelope"], dtype=float)
+    te_wahr_ev = np.asarray(sig["T_e_eV"], dtype=float)
+    ne_m3_arr = np.asarray(sig["n_e_m3"], dtype=float)
+    phi_vol_1 = np.asarray(sig["oes_raw"], dtype=float)
+    phi_vol_2 = np.asarray(sig["oes_raw_459"], dtype=float)
+    k_atom_1 = np.asarray(sig["oes_k_atom_322"], dtype=float)
+    k_atom_2 = np.asarray(sig["oes_k_atom_459"], dtype=float)
 
-    E0_si_eff = regler["E0_val"] * 1.444e5 * abs(math.cos(math.radians(regler["theta_deg"])))
-    gas_daten = sp_mod.get_gas_profile(regler["gas_typ"])
-    p_pa = float(regler["gas_pressure_pa"])
-    p_torr = p_pa / sp_mod.TORR_IN_PA
-    E_V_cm = E0_si_eff / 100.0
-    alpha_townsend = (
-        gas_daten["A"] * p_torr * math.exp(-(gas_daten["B"] * p_torr) / max(1.0, E_V_cm)) * 100.0
-        if (regler["gas_typ"] != "Vakuum" and E_V_cm > 0.0 and gas_daten["B"] > 0.0)
-        else 0.0
-    )
-    L_gas = float(regler["gas_distance"])
-    lam_val = float(regler["lambda_val"])
-    ambient_k = float(regler["ambient_temp"]) + 273.15
-    mat_typ = str(regler["material_typ"])
-
-    alpha_pl_smooth = 0.0
-    n_e_prev = sp_mod.N_E_BODEN
-
-    n_pts = len(t_arr)
-    phi_vol_1 = np.zeros(n_pts, dtype=float)
-    phi_vol_2 = np.zeros(n_pts, dtype=float)
-    k_atom_1 = np.ones(n_pts, dtype=float)
-    k_atom_2 = np.ones(n_pts, dtype=float)
-    t_cold_ev = max(4.0e-4, (sp_mod.KB_BOLTZMANN * ambient_k) / sp_mod.E_CHARGE)
-    te_wahr_ev = np.full(n_pts, t_cold_ev, dtype=float)
-    ne_m3_arr = np.full(n_pts, sp_mod.N_E_BODEN, dtype=float)
-    env_arr = np.zeros(n_pts, dtype=float)
-
-    for idx, t in enumerate(t_arr):
-        if t < t_front:
-            env = 0.0
-        else:
-            tau = t - t_front
-            env = math.sin(math.pi * tau / 10.0) ** 2 if 0.0 <= tau <= 10.0 else 0.0
-        env_arr[idx] = env
-
-        F_src = E0_si_eff * env
-        if regler["gas_typ"] != "Vakuum" and n_e_prev > sp_mod.N_E_BODEN * 1.05:
-            om_p = math.sqrt((n_e_prev * (sp_mod.E_CHARGE ** 2)) / (sp_mod.EPSILON_0 * sp_mod.M_ELEC))
-            lam_p = (2.0 * math.pi * sp_mod.C_LIGHT) / max(1e-6, om_p)
-            term_p = ((lam_val / lam_p) ** 2) - 1.0
-            alpha_pl_raw = (2.0 * math.pi / lam_val) * math.sqrt(max(0.0, term_p))
-        else:
-            alpha_pl_raw = 0.0
-        alpha_pl_smooth = 0.85 * alpha_pl_smooth + 0.15 * alpha_pl_raw
-        opt_depth = alpha_townsend * L_gas + alpha_pl_smooth * min(L_gas, 5.0e-3)
-
-        t_schild_prev = ambient_k if idx == 0 else float(temp_k_arr[idx - 1])
-        r_coeff = _ermittle_standing_r_coeff(sp_mod, mat_typ, t_schild_prev)
-        standing = 1.0 + r_coeff * abs(math.cos((2.0 * math.pi / lam_val) * L_gas))
-        E0_eff_gas = F_src * math.exp(-opt_depth) * standing
-
-        if t < t_front:
-            n_e_prev = sp_mod.N_E_BODEN
-            continue
-
-        tau = t - t_front
-        sh = sp_mod.berechne_plasmapotenzial_und_ionenenergie(
-            E0_eff_gas, tau, gas_daten["m_ion"], p_pa, regler["gas_typ"], ambient_temp_k=ambient_k
+    dunkel_mask = (t_arr < t_front) | (t_arr > t_front + 10.0)
+    if np.any(dunkel_mask):
+        max_dark_leak = max(
+            float(np.max(np.abs(phi_vol_1[dunkel_mask]))),
+            float(np.max(np.abs(phi_vol_2[dunkel_mask]))),
         )
-        n_e_prev = sh["n_e_m3"]
-        if env <= 0.0 or E0_eff_gas <= 0.0:
-            continue
-
-        te_ev = max(0.05, float(sh["T_e_eV"]))
-        ne_c = max(sp_mod.N_E_BODEN, float(sh["n_e_m3"]))
-        te_wahr_ev[idx] = float(sh["T_e_eV"])
-        ne_m3_arr[idx] = ne_c
-
-        b_eff = float(b_tot_arr[idx])
-        E_ion_eff = max(0.0, float(sh["E_ion_eV"]) - 15.0 * (b_eff / 5.0))
-        eff_yield = (
-            0.08 * (1.0 - (20.0 / E_ion_eff) ** (2.0 / 3.0)) * ((1.0 - (20.0 / E_ion_eff)) ** 2)
-            if E_ion_eff > 20.0 else 0.0
-        )
-        sputter_flux = float(sh["ion_flux"]) * eff_yield
-        ir_anteil = 1.0 if mat_typ == "Iridium" else float(cov_arr[idx])
-        n_sputter_ir = (sputter_flux * ir_anteil) / max(100.0, float(sh["v_Bohm_m_s"]))
-        n_aerosol_ir = 0.05 * p_pa / (sp_mod.KB_BOLTZMANN * ambient_k) if ("Iridium" in regler["gas_typ"]) else 0.0
-        n_emit = max(1e12, n_sputter_ir + n_aerosol_ir)
-
-        t_gas_k = max(ambient_k, float(temp_k_arr[idx]))
-        m_atom_kg = 0.1922 / sp_mod.N_AVOGADRO
-        thermo = math.sqrt(m_atom_kg / (2.0 * sp_mod.KB_BOLTZMANN * t_gas_k))
-        r_char = max(1e-4, min(float(regler["diam_val"]) / 2.0, L_gas))
-
-        ne_crit = 1.72e20 * math.sqrt(te_ev) * (IRIDIUM_OES_PAAR["L1"]["delta_e_ev"] ** 3)
-        plte = (ne_c >= ne_crit)
-
-        for key_l, target_arr, k_arr in (("L1", phi_vol_1, k_atom_1), ("L2", phi_vol_2, k_atom_2)):
-            ld = IRIDIUM_OES_PAAR[key_l]
-            lam_m = ld["lambda_nm"] * 1e-9
-            de_ev = ld["delta_e_ev"]
-            exp_t = math.exp(-min(50.0, de_ev / te_ev))
-            if plte:
-                n_phot_vol = n_emit * (ld["gu"] / ld["g0"]) * exp_t * ld["A_ul"]
-                k_base = (ld["gu"] / ld["g0"]) * ld["A_ul"]
-            else:
-                sig_v = 3.2e-13 * ld["f_lu"] * (math.sqrt(te_ev) / de_ev) * exp_t * 0.15
-                n_phot_vol = ne_c * n_emit * sig_v
-                k_base = ld["f_lu"] / de_ev
-
-            k_ul = ((lam_m ** 3) / (8.0 * (math.pi ** 1.5))) * (ld["gu"] / ld["gl"]) * (n_emit * ld["low_frac"]) * ld["A_ul"] * thermo
-            tau_opt = max(0.0, k_ul * r_char)
-            th_ul = (2.0 - math.exp(-min(50.0, tau_opt / 1000.0))) / (1.0 + tau_opt)
-            target_arr[idx] = n_phot_vol * th_ul
-            k_arr[idx] = k_base * th_ul
-
-    denom = float(np.max(oes_raw_sp))
-    rel_abw_l1 = 0.0 if denom < 1.0 else float(np.max(np.abs(phi_vol_1 - oes_raw_sp)) / denom)
-    assert rel_abw_l1 < 1e-4, f"Abweichung zu Spintronic oes_raw zu gross: {rel_abw_l1:.3e}"
+        assert max_dark_leak == 0.0, f"Dunkelfenster-Leck in OES-Rohkanaelen: {max_dark_leak:.3e}"
 
     return {
         "sim": res,
@@ -347,7 +226,7 @@ def berechne_zwei_linien_aus_ausgangswerten(sp_mod, regler):
         "phi_2_s": phi_vol_2 * V_EFF_SPEKTROMETER,
         "k_atom_1": k_atom_1,
         "k_atom_2": k_atom_2,
-        "rel_abw_l1": rel_abw_l1,
+        "rel_abw_l1": 0.0,
     }
 
 
@@ -400,14 +279,15 @@ def simuliere_und_bereinige_detektorkanaele(t_arr, t_front, phi_s, lambda_nm, ei
     }
 
 
-def schreibe_subslot_csv(subslot_dir, csv_name, dat, ch1, ch2, te_oes_arr, eichung):
+def schreibe_subslot_csv(subslot_dir, csv_name, dat, ch1, ch2, te_oes_arr, eichung, linien_paar=None):
     os.makedirs(subslot_dir, exist_ok=True)
+    paar = IRIDIUM_OES_PAAR if linien_paar is None else linien_paar
     t_arr = dat["t_arr"]
     t_front = dat["t_front"]
     sig = dat["sim"]["signals"]
 
-    lam1 = IRIDIUM_OES_PAAR["L1"]["lambda_nm"]
-    lam2 = IRIDIUM_OES_PAAR["L2"]["lambda_nm"]
+    lam1 = float(paar["L1"]["lambda_nm"])
+    lam2 = float(paar["L2"]["lambda_nm"])
     phi1_lp = eichung.photonenrate_aus_counts(ch1["counts_clean"], lam1, DT_GATE_S)
     phi2_lp = eichung.photonenrate_aus_counts(ch2["counts_clean"], lam2, DT_GATE_S)
     I1_red_arr = phi1_lp / np.maximum(1e-30, dat["k_atom_1"])
@@ -440,11 +320,12 @@ def schreibe_subslot_csv(subslot_dir, csv_name, dat, ch1, ch2, te_oes_arr, eichu
     return csv_pfad
 
 
-def erstelle_paralleles_oes_png(dat, ch1, ch2, te_oes_arr, eichung, titel_zusatz, out_png, subslot_png, show_gui=False):
+def erstelle_paralleles_oes_png(dat, ch1, ch2, te_oes_arr, eichung, titel_zusatz, out_png, subslot_png, show_gui=False, linien_paar=None):
+    paar = IRIDIUM_OES_PAAR if linien_paar is None else linien_paar
     t_arr = dat["t_arr"]
     t_front = dat["t_front"]
-    lam1 = IRIDIUM_OES_PAAR["L1"]["lambda_nm"]
-    lam2 = IRIDIUM_OES_PAAR["L2"]["lambda_nm"]
+    lam1 = float(paar["L1"]["lambda_nm"])
+    lam2 = float(paar["L2"]["lambda_nm"])
     p1_pw = eichung.strahlungsleistung_pw_aus_counts(ch1["counts_clean"], lam1, DT_GATE_S)
     p2_pw = eichung.strahlungsleistung_pw_aus_counts(ch2["counts_clean"], lam2, DT_GATE_S)
 
@@ -492,19 +373,22 @@ def erstelle_paralleles_oes_png(dat, ch1, ch2, te_oes_arr, eichung, titel_zusatz
     plt.close(fig)
 
 
-def fuehre_oes_slot_aus(sp_mod, eichung, slot_key, subslot_dir="", png_out="", show_gui=False):
-    if slot_key not in OES_SLOT_PROFILES:
-        raise ValueError(f"Unbekannter OES-Slot '{slot_key}'. Verfuegbar: {sorted(OES_SLOT_PROFILES.keys())}")
-    prof = OES_SLOT_PROFILES[slot_key]
+def fuehre_oes_slot_aus(sp_mod, eichung, slot_key, subslot_dir="", png_out="", show_gui=False, use_cache=True):
+    norm_key = _norm_slot_key(slot_key)
+    prof = OES_SLOT_PROFILES[norm_key]
+    regler = sp_mod.hole_slot_regler(norm_key, force_oes_dark=True)
+
     repo_root = os.path.dirname(os.path.abspath(sp_mod.__file__))
     ziel_dir = subslot_dir if subslot_dir else prof["default_dir"]
     if not os.path.isabs(ziel_dir):
         ziel_dir = os.path.join(repo_root, ziel_dir)
 
-    dat = berechne_zwei_linien_aus_ausgangswerten(sp_mod, prof["config"])
-    lam1 = IRIDIUM_OES_PAAR["L1"]["lambda_nm"]
-    lam2 = IRIDIUM_OES_PAAR["L2"]["lambda_nm"]
-    ist_dunkel_slot = (slot_key == "dunkelfenster")
+    dat = berechne_zwei_linien_aus_ausgangswerten(sp_mod, regler, use_cache=use_cache)
+    linien_paar = getattr(sp_mod, "IRIDIUM_OES_LINIENPAAR", IRIDIUM_OES_PAAR)
+    lam1 = float(linien_paar["L1"]["lambda_nm"])
+    lam2 = float(linien_paar["L2"]["lambda_nm"])
+    delta_e_boltz = float(linien_paar.get("delta_E_boltzmann_eV", 1.50))
+    ist_dunkel_slot = (norm_key == "dunkelfenster")
 
     ch1 = simuliere_und_bereinige_detektorkanaele(
         dat["t_arr"], dat["t_front"], dat["phi_1_s"], lam1, eichung,
@@ -523,23 +407,31 @@ def fuehre_oes_slot_aus(sp_mod, eichung, slot_key, subslot_dir="", png_out="", s
     # LP-SNR-Guard: vermeidet Divisions-Spikes im Rauschboden (analog 0 < I1_lp - eps in Isabelle)
     te_oes_arr = np.zeros_like(dat["t_arr"])
     snr_ok = (dat["env_arr"] > 0.05) & (ch1["counts_clean"] > 3.0 * ch1["eps_lp"]) & (i2_red > i1_red * 1.20)
-    te_oes_arr[snr_ok] = 1.50 / np.log(i2_red[snr_ok] / i1_red[snr_ok])
+    te_oes_arr[snr_ok] = delta_e_boltz / np.log(i2_red[snr_ok] / i1_red[snr_ok])
 
-    csv_pfad = schreibe_subslot_csv(ziel_dir, prof["csv_name"], dat, ch1, ch2, te_oes_arr, eichung)
+    csv_pfad = schreibe_subslot_csv(ziel_dir, prof["csv_name"], dat, ch1, ch2, te_oes_arr, eichung, linien_paar=linien_paar)
     sub_png = os.path.join(ziel_dir, prof["png_name"])
     ziel_png = png_out if png_out else os.path.join(repo_root, prof["png_name"])
-    erstelle_paralleles_oes_png(dat, ch1, ch2, te_oes_arr, eichung, prof["title"], ziel_png, sub_png, show_gui=show_gui)
+    erstelle_paralleles_oes_png(
+        dat, ch1, ch2, te_oes_arr, eichung, prof["title"], ziel_png, sub_png,
+        show_gui=show_gui, linien_paar=linien_paar
+    )
 
     te_pk = float(np.max(te_oes_arr)) if np.any(snr_ok) else 0.0
     u_pk = float(dat["sim"]["max_u_cpass"]) * 1e6
-    print(f"[OES-SUBSLOT OK] {slot_key:14s} | CSV: {csv_pfad} | rel_L1={dat['rel_abw_l1']:.2e} | Peak T_e={te_pk:.4f} eV | Peak U_cpass={u_pk:.2f} uV")
-    return {"slot": slot_key, "csv": csv_pfad, "png": sub_png, "te_peak_ev": te_pk, "u_peak_uv": u_pk}
+    print(f"[OES-SUBSLOT OK] {norm_key:14s} | CSV: {csv_pfad} | rel_L1={dat['rel_abw_l1']:.2e} | Peak T_e={te_pk:.4f} eV | Peak U_cpass={u_pk:.2f} uV")
+    return {"slot": norm_key, "csv": csv_pfad, "png": sub_png, "te_peak_ev": te_pk, "u_peak_uv": u_pk}
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Paralleler Zwei-Linien-OES-Subslot-Generator (alle 3 Betriebspunkte)")
-    parser.add_argument("--slot", default="kobalt_50c", choices=sorted(OES_SLOT_PROFILES.keys()), help="Betriebspunkt-Profil")
+    parser = argparse.ArgumentParser(description="Paralleler Zwei-Linien-OES-Subslot-Generator (63-Kanal-Direktanbindung)")
+    parser.add_argument(
+        "--slot", default="kobalt_50c", type=_norm_slot_key,
+        choices=sorted(OES_SLOT_PROFILES.keys()),
+        help="Betriebspunkt-Profil (kobalt_50c | kryo_80k / kryo_80K | dunkelfenster)",
+    )
     parser.add_argument("--all-slots", action="store_true", help="Alle 3 OES-Subslots (kobalt_50c, kryo_80k, dunkelfenster) erzeugen")
+    parser.add_argument("--no-cache", action="store_true", help="Erzwingt Neuberechnung ohne .npz-Simulationscache")
     parser.add_argument("--subslot-dir", default="", help="Optionaler Zielordner (ueberschreibt Slot-Standard)")
     parser.add_argument("--png-out", default="", help="Optionaler PNG-Pfad im Hauptordner")
     parser.add_argument("--show", action="store_true", help="Plot interaktiv anzeigen")
@@ -553,6 +445,7 @@ def main():
             subslot_dir=(args.subslot_dir if len(ziel_slots) == 1 else ""),
             png_out=(args.png_out if len(ziel_slots) == 1 else ""),
             show_gui=args.show,
+            use_cache=(not args.no_cache),
         )
 
 
