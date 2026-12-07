@@ -122,69 +122,118 @@ proof -
   have hh_mp: "helicity_sgn (- 1) 1 = 0"
     unfolding helicity_sgn_def beth_jz_hbar_def real_sgn_def by simp
 
+  have sgn_45_pp: "grasp_total_sgn (pi / 4) 1 1 = 1"
+    unfolding grasp_total_sgn_def hs_45 hh_pp by simp
+  have sgn_135: "grasp_total_sgn ((3 * pi) / 4) 1 1 = - 1"
+    unfolding grasp_total_sgn_def hs_135 hh_pp by simp
+  have sgn_45_mm: "grasp_total_sgn (pi / 4) (- 1) (- 1) = - 1"
+    unfolding grasp_total_sgn_def hs_45 hh_mm by simp
+  have sgn_oam_p: "grasp_total_sgn (pi / 4) 1 0 = 1"
+    unfolding grasp_total_sgn_def hs_45 hh_p0 by simp
+  have sgn_oam_m: "grasp_total_sgn (pi / 4) (- 1) 0 = - 1"
+    unfolding grasp_total_sgn_def hs_45 hh_m0 by simp
+  have sgn_canc: "grasp_total_sgn (pi / 4) (- 1) 1 = 0"
+    unfolding grasp_total_sgn_def hh_mp by simp
+
+  (* Explizite Selektor-Entfaltung fuer alle Port-Ausgaenge (Regel 3) *)
+  have sel_E45_pp:
+    "out_E_pol45_pp OUTPUT_CERT = grasp_signed_port (13 / 2) (935 / 1000) ?eta 1"
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
+              reg_grasp_kobalt_50c_def Let_def
+    by (simp add: sgn_45_pp)
+  have sel_E135_pp:
+    "out_E_pol135_pp OUTPUT_CERT = grasp_signed_port (13 / 2) (935 / 1000) ?eta (- 1)"
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
+              reg_grasp_kobalt_50c_def Let_def
+    by (simp add: sgn_135)
+  have sel_E45_mm:
+    "out_E_pol45_mm OUTPUT_CERT = grasp_signed_port (13 / 2) (935 / 1000) ?eta (- 1)"
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
+              reg_grasp_kobalt_50c_def Let_def
+    by (simp add: sgn_45_mm)
+  have sel_Eoam_p1:
+    "out_E_oam_lin_p1 OUTPUT_CERT = grasp_signed_port (13 / 2) (935 / 1000) ?eta 1"
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
+              reg_grasp_kobalt_50c_def Let_def
+    by (simp add: sgn_oam_p)
+  have sel_Eoam_m1:
+    "out_E_oam_lin_m1 OUTPUT_CERT = grasp_signed_port (13 / 2) (935 / 1000) ?eta (- 1)"
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
+              reg_grasp_kobalt_50c_def Let_def
+    by (simp add: sgn_oam_m)
+  have sel_Ebeth:
+    "out_E_beth_cancel OUTPUT_CERT = grasp_signed_port (13 / 2) (935 / 1000) ?eta 0"
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
+              reg_grasp_kobalt_50c_def Let_def
+    by (simp add: sgn_canc)
+
   have h_eb_zs: "0 < (13 / 2 :: real) * (935 / 1000)" by simp
   have h_amp_pos: "0 < ((13 / 2 :: real) * (935 / 1000)) * ?eta"
     by (rule mult_pos_pos[OF h_eb_zs heta_pos])
 
   show "0 < out_E_pol45_pp OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
-              reg_grasp_kobalt_50c_def Let_def grasp_signed_port_def
-              grasp_total_sgn_def hs_45 hh_pp
+    unfolding sel_E45_pp grasp_signed_port_def
     using h_amp_pos by simp
 
   show "out_E_pol45_pp OUTPUT_CERT + out_E_pol135_pp OUTPUT_CERT = 0"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
-              reg_grasp_kobalt_50c_def Let_def grasp_signed_port_def
-              grasp_total_sgn_def hs_45 hs_135 hh_pp
-    by linarith
+    unfolding sel_E45_pp sel_E135_pp grasp_signed_port_def
+    by simp
 
   show "out_E_pol45_pp OUTPUT_CERT + out_E_pol45_mm OUTPUT_CERT = 0"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
-              reg_grasp_kobalt_50c_def Let_def grasp_signed_port_def
-              grasp_total_sgn_def hs_45 hh_pp hh_mm
-    by linarith
+    unfolding sel_E45_pp sel_E45_mm grasp_signed_port_def
+    by simp
 
   show "0 < out_E_oam_lin_p1 OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
-              reg_grasp_kobalt_50c_def Let_def grasp_signed_port_def
-              grasp_total_sgn_def hs_45 hh_p0
+    unfolding sel_Eoam_p1 grasp_signed_port_def
     using h_amp_pos by simp
 
   show "out_E_oam_lin_p1 OUTPUT_CERT + out_E_oam_lin_m1 OUTPUT_CERT = 0"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
-              reg_grasp_kobalt_50c_def Let_def grasp_signed_port_def
-              grasp_total_sgn_def hs_45 hh_p0 hh_m0
-    by linarith
+    unfolding sel_Eoam_p1 sel_Eoam_m1 grasp_signed_port_def
+    by simp
 
   show "out_E_beth_cancel OUTPUT_CERT = 0"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
-              reg_grasp_kobalt_50c_def Let_def grasp_signed_port_def
-              grasp_total_sgn_def hh_mp
+    unfolding sel_Ebeth grasp_signed_port_def
     by simp
 
-  show "out_ph_pol45_pp OUTPUT_CERT + out_ph_pol135_pp OUTPUT_CERT = 0"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
-              reg_grasp_kobalt_50c_def Let_def grasp_signed_phase_def
-              grasp_total_sgn_def hs_45 hs_135 hh_pp
-    by linarith
-
-  show "out_ph_oam_lin_p1 OUTPUT_CERT + out_ph_oam_lin_m1 OUTPUT_CERT = 0"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
-              reg_grasp_kobalt_50c_def Let_def grasp_signed_phase_def
-              grasp_total_sgn_def hs_45 hh_p0 hh_m0
-    by linarith
-
-  show "out_ph_beth_cancel OUTPUT_CERT = 0"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
-              reg_grasp_kobalt_50c_def Let_def grasp_signed_phase_def
-              grasp_total_sgn_def hh_mp
-    by simp
-
-  have sel_ph45:
+  (* Explizite Selektor-Entfaltung fuer alle Phasen-Ausgaenge (Regel 3) *)
+  have sel_ph45_pp:
     "out_ph_pol45_pp OUTPUT_CERT
      = grasp_signed_phase (- (1061 / 25000)) (19 / 20) (grasp_total_sgn (pi / 4) 1 1)"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
               reg_grasp_kobalt_50c_def Let_def by simp
+  have sel_ph135_pp:
+    "out_ph_pol135_pp OUTPUT_CERT
+     = grasp_signed_phase (- (1061 / 25000)) (19 / 20) (grasp_total_sgn ((3 * pi) / 4) 1 1)"
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
+              reg_grasp_kobalt_50c_def Let_def by simp
+  have sel_phoam_p1:
+    "out_ph_oam_lin_p1 OUTPUT_CERT
+     = grasp_signed_phase (- (1061 / 25000)) (19 / 20) (grasp_total_sgn (pi / 4) 1 0)"
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
+              reg_grasp_kobalt_50c_def Let_def by simp
+  have sel_phoam_m1:
+    "out_ph_oam_lin_m1 OUTPUT_CERT
+     = grasp_signed_phase (- (1061 / 25000)) (19 / 20) (grasp_total_sgn (pi / 4) (- 1) 0)"
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
+              reg_grasp_kobalt_50c_def Let_def by simp
+  have sel_phbeth:
+    "out_ph_beth_cancel OUTPUT_CERT
+     = grasp_signed_phase (- (1061 / 25000)) (19 / 20) (grasp_total_sgn (pi / 4) (- 1) 1)"
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
+              reg_grasp_kobalt_50c_def Let_def by simp
+
+  show "out_ph_pol45_pp OUTPUT_CERT + out_ph_pol135_pp OUTPUT_CERT = 0"
+    unfolding sel_ph45_pp sel_ph135_pp grasp_signed_phase_def sgn_45_pp sgn_135
+    by simp
+
+  show "out_ph_oam_lin_p1 OUTPUT_CERT + out_ph_oam_lin_m1 OUTPUT_CERT = 0"
+    unfolding sel_phoam_p1 sel_phoam_m1 grasp_signed_phase_def sgn_oam_p sgn_oam_m
+    by simp
+
+  show "out_ph_beth_cancel OUTPUT_CERT = 0"
+    unfolding sel_phbeth grasp_signed_phase_def sgn_canc
+    by simp
+
   have hph_lo:
     "- (pi / 2) < grasp_signed_phase (- (1061 / 25000)) (19 / 20) (grasp_total_sgn (pi / 4) 1 1)"
     by (rule grasp_port_and_phase_channel_separation(8)[OF
@@ -194,8 +243,9 @@ proof -
     by (rule grasp_port_and_phase_channel_separation(9)[OF
           hE hzeta hkap hdci hraw hxi0 hxi1])
   show "- (pi / 2) < out_ph_pol45_pp OUTPUT_CERT \<and> out_ph_pol45_pp OUTPUT_CERT < pi / 2"
-    unfolding sel_ph45 by (rule conjI[OF hph_lo hph_hi])
+    unfolding sel_ph45_pp by (rule conjI[OF hph_lo hph_hi])
 
+  (* Heydemann-Spiegelung ohne select_convs-Ueberschattung *)
   have sel_hp: "out_heyd_plus OUTPUT_CERT = eval_vertex_heydemann aktives_enc_register"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
               reg_grasp_kobalt_50c_def Let_def by simp
@@ -204,33 +254,45 @@ proof -
      = eval_vertex_heydemann (heyd_dualpol_mirror_reg aktives_enc_register)"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_grasp_dualpol_def
               reg_grasp_kobalt_50c_def Let_def by simp
+  have sel_hp_disc:
+    "out_disc (out_heyd_plus OUTPUT_CERT) = heyd_disc aktives_enc_register"
+    unfolding sel_hp eval_vertex_heydemann_def Let_def by simp
 
   show "7 < out_disc (out_heyd_plus OUTPUT_CERT)"
-    unfolding sel_hp eval_vertex_heydemann_def heyd_disc_def
-              aktives_enc_register_def c1_enc_def c2_enc_def
+    unfolding sel_hp_disc heyd_disc_def aktives_enc_register_def enc_cert_defs
     by (simp add: power2_eq_square)
 
+  note heyd_inv =
+    heyd_dualpol_mirror_invariance(1)
+    heyd_dualpol_mirror_invariance(2)
+    heyd_dualpol_mirror_invariance(3)
+    heyd_dualpol_mirror_invariance(4)
+    heyd_dualpol_mirror_invariance(5)
+    heyd_dualpol_mirror_invariance(6)
+    heyd_dualpol_mirror_invariance(7)
+    heyd_dualpol_mirror_invariance(8)
+
   show "out_disc (out_heyd_minus OUTPUT_CERT) = out_disc (out_heyd_plus OUTPUT_CERT)"
-    unfolding sel_hm sel_hp eval_vertex_heydemann_def select_convs
-    by (rule heyd_dualpol_mirror_invariance(1))
+    unfolding sel_hm sel_hp eval_vertex_heydemann_def Let_def
+    by (simp add: heyd_inv)
   show "out_axis_ratio_sq (out_heyd_minus OUTPUT_CERT) = out_axis_ratio_sq (out_heyd_plus OUTPUT_CERT)"
-    unfolding sel_hm sel_hp eval_vertex_heydemann_def select_convs
-    by (rule heyd_dualpol_mirror_invariance(2))
+    unfolding sel_hm sel_hp eval_vertex_heydemann_def Let_def
+    by (simp add: heyd_inv)
   show "out_a_sq (out_heyd_minus OUTPUT_CERT) = out_a_sq (out_heyd_plus OUTPUT_CERT)"
-    unfolding sel_hm sel_hp eval_vertex_heydemann_def select_convs
-    by (rule heyd_dualpol_mirror_invariance(7))
+    unfolding sel_hm sel_hp eval_vertex_heydemann_def Let_def
+    by (simp add: heyd_inv)
   show "out_b_sq (out_heyd_minus OUTPUT_CERT) = out_b_sq (out_heyd_plus OUTPUT_CERT)"
-    unfolding sel_hm sel_hp eval_vertex_heydemann_def select_convs
-    by (rule heyd_dualpol_mirror_invariance(8))
+    unfolding sel_hm sel_hp eval_vertex_heydemann_def Let_def
+    by (simp add: heyd_inv)
   show "out_sin_sq_delta (out_heyd_minus OUTPUT_CERT) = out_sin_sq_delta (out_heyd_plus OUTPUT_CERT)"
-    unfolding sel_hm sel_hp eval_vertex_heydemann_def select_convs
-    by (rule heyd_dualpol_mirror_invariance(3))
+    unfolding sel_hm sel_hp eval_vertex_heydemann_def Let_def
+    by (simp add: heyd_inv)
   show "out_u0 (out_heyd_minus OUTPUT_CERT) = out_u0 (out_heyd_plus OUTPUT_CERT)"
-    unfolding sel_hm sel_hp eval_vertex_heydemann_def select_convs
-    by (rule heyd_dualpol_mirror_invariance(5))
+    unfolding sel_hm sel_hp eval_vertex_heydemann_def Let_def
+    by (simp add: heyd_inv)
   show "out_v0 (out_heyd_minus OUTPUT_CERT) = - out_v0 (out_heyd_plus OUTPUT_CERT)"
-    unfolding sel_hm sel_hp eval_vertex_heydemann_def select_convs
-    by (rule heyd_dualpol_mirror_invariance(6))
+    unfolding sel_hm sel_hp eval_vertex_heydemann_def Let_def
+    by (simp add: heyd_inv)
 qed
 
 end
