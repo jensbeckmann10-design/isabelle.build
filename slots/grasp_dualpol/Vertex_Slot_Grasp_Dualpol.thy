@@ -91,9 +91,9 @@ proof -
   have hzeta: "(0 :: real) < 935 / 1000" by simp
   have hkap: "(0 :: real) < 7 / 2" by simp
   have hdci: "(0 :: real) < 500" by simp
-  have hpi_gt3: "(3 :: real) < pi" using pi_gt3 by linarith
+  have h_abs_raw: "abs (- (1061 / 25000 :: real)) = 1061 / 25000" by simp
   have hraw: "abs (- (1061 / 25000 :: real)) \<le> pi / 2"
-    using hpi_gt3 by simp
+    unfolding h_abs_raw using pi_ge_two by linarith
   have hxi0: "(0 :: real) \<le> 19 / 20" by simp
   have hxi1: "(19 / 20 :: real) < 1" by simp
 
