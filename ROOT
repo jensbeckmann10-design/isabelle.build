@@ -81,3 +81,4 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
 
     Werte_Uebergabe_Grasp_Dualpol
     Vertex_Slot_Grasp_Dualpol
+    Werte_Uebergabe_Talbot_Sheath
