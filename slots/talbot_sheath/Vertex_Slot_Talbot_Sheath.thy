@@ -11,34 +11,42 @@ begin
    ========================================================================= *)
 
 record vertex_talbot_sheath_ausgabe =
-  out_talbot_len  :: real
-  out_b_ph_ceil   :: real
-  out_b_tot_env   :: real
-  out_pinch_0p5T  :: real
-  out_pinch_50T   :: real
-  out_sheath_0p5T :: real
-  out_sheath_50T  :: real
-  out_ratio_0p5T  :: real
-  out_ratio_50T   :: real
-  out_ion_eV_50T  :: real
-  out_v_akust_co  :: real
+  out_talbot_len      :: real
+  out_b_ph_raw_eddy   :: real
+  out_b_ph_ceil       :: real
+  out_b_ph_raw_akust  :: real
+  out_b_tot_env       :: real
+  out_pinch_0p5T      :: real
+  out_pinch_50T       :: real
+  out_sheath_0p5T     :: real
+  out_sheath_50T      :: real
+  out_ratio_0p5T      :: real
+  out_ratio_50T       :: real
+  out_ion_eV_50T      :: real
+  out_v_akust_co      :: real
 
 definition eval_vertex_talbot_sheath :: "talbot_sheath_register \<Rightarrow> vertex_talbot_sheath_ausgabe" where
   "eval_vertex_talbot_sheath reg = \<lparr>
-     out_talbot_len  = talbot_length (ts_pitch_m reg) (ts_lambda_m reg),
-     out_b_ph_ceil   = b_phonon_clamped (ts_b_ph_ceil reg),
-     out_b_tot_env   = b_total_mag (ts_b_pl_ceil reg) (ts_b_phi_ceil reg)
-                         (b_phonon_clamped (ts_b_ph_ceil reg)),
-     out_pinch_0p5T  = hartmann_pinch_factor (ts_b_probe reg) 0,
-     out_pinch_50T   = hartmann_pinch_factor (ts_b_ph_ceil reg) 0,
-     out_sheath_0p5T = pinched_sheath_thickness (ts_d_sheath0 reg) (ts_b_probe reg) 0,
-     out_sheath_50T  = pinched_sheath_thickness (ts_d_sheath0 reg) (ts_b_ph_ceil reg) 0,
-     out_ratio_0p5T  = talbot_sheath_ratio (talbot_length (ts_pitch_m reg) (ts_lambda_m reg))
-                         (ts_d_sheath0 reg) (ts_b_probe reg) 0,
-     out_ratio_50T   = talbot_sheath_ratio (talbot_length (ts_pitch_m reg) (ts_lambda_m reg))
-                         (ts_d_sheath0 reg) (ts_b_ph_ceil reg) 0,
-     out_ion_eV_50T  = mag_mirror_ion_eV 170 (ts_b_ph_ceil reg),
-     out_v_akust_co  = acoustic_particle_vel (ts_p_drive_pa reg) (ts_Z_sub reg) \<rparr>"
+     out_talbot_len      = talbot_length (ts_pitch_m reg) (ts_lambda_m reg),
+     out_b_ph_raw_eddy   = phonon_B_raw (ts_pref_ph reg) (ts_gamma_m reg)
+                             (ts_rho_s reg) (ts_lambda_m reg) (ts_vf_eddy reg) (pi / 4),
+     out_b_ph_ceil       = b_phonon_clamped (phonon_B_raw (ts_pref_ph reg) (ts_gamma_m reg)
+                             (ts_rho_s reg) (ts_lambda_m reg) (ts_vf_eddy reg) (pi / 4)),
+     out_b_ph_raw_akust  = phonon_B_raw (ts_pref_ph reg) (ts_gamma_m reg)
+                             (ts_rho_s reg) (ts_lambda_m reg)
+                             (acoustic_particle_vel (ts_p_drive_pa reg) (ts_Z_sub reg)) (pi / 4),
+     out_b_tot_env       = b_total_mag (ts_b_pl_ceil reg) (ts_b_phi_ceil reg)
+                             (b_phonon_clamped (ts_b_ph_ceil reg)),
+     out_pinch_0p5T      = hartmann_pinch_factor (ts_b_probe reg) 0,
+     out_pinch_50T       = hartmann_pinch_factor (ts_b_ph_ceil reg) 0,
+     out_sheath_0p5T     = pinched_sheath_thickness (ts_d_sheath0 reg) (ts_b_probe reg) 0,
+     out_sheath_50T      = pinched_sheath_thickness (ts_d_sheath0 reg) (ts_b_ph_ceil reg) 0,
+     out_ratio_0p5T      = talbot_sheath_ratio (talbot_length (ts_pitch_m reg) (ts_lambda_m reg))
+                             (ts_d_sheath0 reg) (ts_b_probe reg) 0,
+     out_ratio_50T       = talbot_sheath_ratio (talbot_length (ts_pitch_m reg) (ts_lambda_m reg))
+                             (ts_d_sheath0 reg) (ts_b_ph_ceil reg) 0,
+     out_ion_eV_50T      = mag_mirror_ion_eV 170 (ts_b_ph_ceil reg),
+     out_v_akust_co      = acoustic_particle_vel (ts_p_drive_pa reg) (ts_Z_sub reg) \<rparr>"
 
 definition TOOL_ID :: string where
   "TOOL_ID = ''vertex_talbot_sheath_kobalt_50c''"
@@ -51,7 +59,11 @@ definition OUTPUT_CERT :: vertex_talbot_sheath_ausgabe where
 
 theorem execute_task:
   shows "out_talbot_len OUTPUT_CERT = 9 / 5"
+    and "13000 < out_b_ph_raw_eddy OUTPUT_CERT"
     and "out_b_ph_ceil OUTPUT_CERT = 50"
+    and "0 < out_b_ph_raw_akust OUTPUT_CERT"
+    and "out_b_ph_raw_akust OUTPUT_CERT < 1 / 1000"
+    and "b_phonon_clamped (out_b_ph_raw_akust OUTPUT_CERT) = out_b_ph_raw_akust OUTPUT_CERT"
     and "out_b_tot_env OUTPUT_CERT \<le> 112"
     and "4 \<le> out_pinch_0p5T OUTPUT_CERT"
     and "400 \<le> out_pinch_50T OUTPUT_CERT"
@@ -77,10 +89,32 @@ proof -
               reg_talbot_kobalt_50c_def talbot_length_def
     by (simp add: power2_eq_square)
 
-  show "out_b_ph_ceil OUTPUT_CERT = 50"
+  have sel_raw_eddy:
+    "out_b_ph_raw_eddy OUTPUT_CERT = b_ph_raw_eddy_kobalt_50c"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              reg_talbot_kobalt_50c_def b_phonon_clamped_def
-    by (simp add: min_def max_def)
+              b_ph_raw_eddy_kobalt_50c_def
+    by simp
+  have sel_ceil:
+    "out_b_ph_ceil OUTPUT_CERT = b_phonon_clamped b_ph_raw_eddy_kobalt_50c"
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
+              b_ph_raw_eddy_kobalt_50c_def
+    by simp
+  have sel_raw_akust:
+    "out_b_ph_raw_akust OUTPUT_CERT = b_ph_raw_akust_kobalt_50c"
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
+              b_ph_raw_akust_kobalt_50c_def
+    by simp
+
+  show "13000 < out_b_ph_raw_eddy OUTPUT_CERT"
+    unfolding sel_raw_eddy by (rule talbot_kobalt_50c_phonon_raw_guards(1))
+  show "out_b_ph_ceil OUTPUT_CERT = 50"
+    unfolding sel_ceil by (rule talbot_kobalt_50c_phonon_raw_guards(2))
+  show "0 < out_b_ph_raw_akust OUTPUT_CERT"
+    unfolding sel_raw_akust by (rule talbot_kobalt_50c_phonon_raw_guards(3))
+  show "out_b_ph_raw_akust OUTPUT_CERT < 1 / 1000"
+    unfolding sel_raw_akust by (rule talbot_kobalt_50c_phonon_raw_guards(4))
+  show "b_phonon_clamped (out_b_ph_raw_akust OUTPUT_CERT) = out_b_ph_raw_akust OUTPUT_CERT"
+    unfolding sel_raw_akust by (rule talbot_kobalt_50c_phonon_raw_guards(5))
 
   have sel_btot:
     "out_b_tot_env OUTPUT_CERT = b_total_mag 100 1 (b_phonon_clamped 50)"
