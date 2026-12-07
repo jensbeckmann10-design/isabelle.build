@@ -42,6 +42,8 @@ session Chiral_Magneto_Suite = HOL +
     Spintronic_Sammeltheorie
     Heydemann_Inversion_Bridge
     Toolbar_API_Core
+    Werte_Uebergabe_Grasp_Dualpol
+    Vertex_Slot_Grasp_Dualpol
 
 session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
   options [timeout = 600, document = false]
@@ -78,6 +80,3 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     (* --- 5. Live-Zwei-Linien-OES Subslot Dunkelfenster (slots/oes_dunkelfenster/) --- *)
     Werte_Uebergabe_OES_Dunkelfenster
     Vertex_OES_Slot_Dunkelfenster
-
-    Werte_Uebergabe_Grasp_Dualpol
-    Vertex_Slot_Grasp_Dualpol
