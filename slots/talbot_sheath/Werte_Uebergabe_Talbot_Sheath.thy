@@ -164,6 +164,15 @@ proof -
     unfolding phonon_B_raw_def alpha_eff_polarisation_sym ..
 qed
 
+lemma abs_sin_two_pi_quarter:
+  "abs (sin (2 * ((pi :: real) / 4))) = 1"
+proof -
+  have h_ang: "2 * ((pi :: real) / 4) = pi / 2"
+    by (simp add: field_simps)
+  show ?thesis
+    unfolding h_ang by simp
+qed
+
 (* --- 3. Pythagoreische Gesamtfeld-Einhuellende (Plasma + Biermann + Phonon) --- *)
 
 definition b_total_mag :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
@@ -451,6 +460,10 @@ record talbot_sheath_register =
   ts_t_hop_mev  :: real
   ts_p_drive_pa :: real
   ts_Z_sub      :: real
+  ts_pref_ph    :: real
+  ts_gamma_m    :: real
+  ts_rho_s      :: real
+  ts_vf_eddy    :: real
 
 definition reg_talbot_kobalt_50c :: talbot_sheath_register where
   "reg_talbot_kobalt_50c = \<lparr>
@@ -467,6 +480,57 @@ definition reg_talbot_kobalt_50c :: talbot_sheath_register where
      ts_b_int_t    = 7 / 1000,
      ts_t_hop_mev  = 23023 / 25,
      ts_p_drive_pa = 1000,
-     ts_Z_sub      = 42008000 \<rparr>"
+     ts_Z_sub      = 42008000,
+     ts_pref_ph    = 20188 / 88077,
+     ts_gamma_m    = 3 / 20,
+     ts_rho_s      = 8900,
+     ts_vf_eddy    = 8517 / 20 \<rparr>"
+
+definition b_ph_raw_eddy_kobalt_50c :: real where
+  "b_ph_raw_eddy_kobalt_50c =
+     phonon_B_raw (ts_pref_ph reg_talbot_kobalt_50c)
+       (ts_gamma_m reg_talbot_kobalt_50c)
+       (ts_rho_s reg_talbot_kobalt_50c)
+       (ts_lambda_m reg_talbot_kobalt_50c)
+       (ts_vf_eddy reg_talbot_kobalt_50c) (pi / 4)"
+
+definition b_ph_raw_akust_kobalt_50c :: real where
+  "b_ph_raw_akust_kobalt_50c =
+     phonon_B_raw (ts_pref_ph reg_talbot_kobalt_50c)
+       (ts_gamma_m reg_talbot_kobalt_50c)
+       (ts_rho_s reg_talbot_kobalt_50c)
+       (ts_lambda_m reg_talbot_kobalt_50c)
+       (acoustic_particle_vel (ts_p_drive_pa reg_talbot_kobalt_50c)
+          (ts_Z_sub reg_talbot_kobalt_50c)) (pi / 4)"
+
+lemma talbot_kobalt_50c_phonon_raw_guards:
+  shows "13000 < b_ph_raw_eddy_kobalt_50c"
+    and "b_phonon_clamped b_ph_raw_eddy_kobalt_50c = 50"
+    and "0 < b_ph_raw_akust_kobalt_50c"
+    and "b_ph_raw_akust_kobalt_50c < 1 / 1000"
+    and "b_phonon_clamped b_ph_raw_akust_kobalt_50c = b_ph_raw_akust_kobalt_50c"
+proof -
+  show h_eddy_gt: "13000 < b_ph_raw_eddy_kobalt_50c"
+    unfolding b_ph_raw_eddy_kobalt_50c_def reg_talbot_kobalt_50c_def
+              phonon_B_raw_def abs_sin_two_pi_quarter
+    by simp
+  show "b_phonon_clamped b_ph_raw_eddy_kobalt_50c = 50"
+    unfolding b_phonon_clamped_def
+    using h_eddy_gt by (simp add: min_def max_def)
+  show h_ak_pos: "0 < b_ph_raw_akust_kobalt_50c"
+    unfolding b_ph_raw_akust_kobalt_50c_def reg_talbot_kobalt_50c_def
+              acoustic_particle_vel_def phonon_B_raw_def abs_sin_two_pi_quarter
+    by simp
+  show h_ak_lt: "b_ph_raw_akust_kobalt_50c < 1 / 1000"
+    unfolding b_ph_raw_akust_kobalt_50c_def reg_talbot_kobalt_50c_def
+              acoustic_particle_vel_def phonon_B_raw_def abs_sin_two_pi_quarter
+    by simp
+  have h_ak_nn: "0 \<le> b_ph_raw_akust_kobalt_50c"
+    using h_ak_pos by linarith
+  have h_ak_le50: "b_ph_raw_akust_kobalt_50c \<le> 50"
+    using h_ak_lt by linarith
+  show "b_phonon_clamped b_ph_raw_akust_kobalt_50c = b_ph_raw_akust_kobalt_50c"
+    by (rule b_phonon_clamped_props(3)[OF h_ak_nn h_ak_le50])
+qed
 
 end
