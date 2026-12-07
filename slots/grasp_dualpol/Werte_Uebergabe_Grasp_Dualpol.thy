@@ -286,28 +286,38 @@ lemma heyd_dualpol_mirror_invariance:
 proof -
   show eq_d: "heyd_disc mreg = heyd_disc reg"
     unfolding mreg_def heyd_dualpol_mirror_reg_def heyd_disc_def by simp
-  show "heyd_axis_ratio_sq mreg = heyd_axis_ratio_sq reg"
+  show eq_ar: "heyd_axis_ratio_sq mreg = heyd_axis_ratio_sq reg"
     unfolding mreg_def heyd_dualpol_mirror_reg_def heyd_axis_ratio_sq_def by simp
-  show "heyd_sin_sq_delta mreg = heyd_sin_sq_delta reg"
+  show eq_sin: "heyd_sin_sq_delta mreg = heyd_sin_sq_delta reg"
     unfolding mreg_def heyd_dualpol_mirror_reg_def heyd_sin_sq_delta_def by simp
-  show "heyd_cos_sq_delta mreg = heyd_cos_sq_delta reg"
-    unfolding heyd_cos_sq_delta_def eq_d mreg_def heyd_dualpol_mirror_reg_def by simp
+  show eq_cos: "heyd_cos_sq_delta mreg = heyd_cos_sq_delta reg"
+    unfolding heyd_cos_sq_delta_def
+    unfolding eq_d eq_ar eq_sin
+    unfolding mreg_def heyd_dualpol_mirror_reg_def by simp
   show eq_u0: "heyd_u0 mreg = heyd_u0 reg"
-    unfolding heyd_u0_def eq_d mreg_def heyd_dualpol_mirror_reg_def by simp
+    unfolding heyd_u0_def
+    unfolding eq_d
+    unfolding mreg_def heyd_dualpol_mirror_reg_def by simp
 
   have num_v0:
     "(- (reg_enc_c2 reg)) * (reg_enc_c3 reg) + 2 * (- (reg_enc_c4 reg))
      = - (reg_enc_c2 reg * reg_enc_c3 reg + 2 * reg_enc_c4 reg)"
     by linarith
   show eq_v0: "heyd_v0 mreg = - (heyd_v0 reg)"
-    unfolding heyd_v0_def eq_d mreg_def heyd_dualpol_mirror_reg_def
-               select_convs num_v0 minus_divide_left ..
+    unfolding heyd_v0_def
+    unfolding eq_d
+    unfolding mreg_def heyd_dualpol_mirror_reg_def select_convs
+    unfolding num_v0 minus_divide_left by simp
 
   show eq_a2: "heyd_r_eff_sq mreg = heyd_r_eff_sq reg"
-    unfolding heyd_r_eff_sq_def eq_u0 eq_v0 mreg_def heyd_dualpol_mirror_reg_def
+    unfolding heyd_r_eff_sq_def
+    unfolding eq_d eq_ar eq_sin eq_cos eq_u0 eq_v0
+    unfolding mreg_def heyd_dualpol_mirror_reg_def
     by (simp add: algebra_simps)
   show "heyd_b_semi_sq mreg = heyd_b_semi_sq reg"
-    unfolding heyd_b_semi_sq_def eq_a2 mreg_def heyd_dualpol_mirror_reg_def by simp
+    unfolding heyd_b_semi_sq_def
+    unfolding eq_a2 eq_ar eq_d eq_sin eq_cos
+    unfolding mreg_def heyd_dualpol_mirror_reg_def by simp
   show "reg_enc_c2 reg + reg_enc_c2 mreg = 0"
     unfolding mreg_def heyd_dualpol_mirror_reg_def by simp
 qed
