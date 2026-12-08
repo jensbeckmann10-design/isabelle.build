@@ -205,25 +205,29 @@ proof -
   show "out_sheath_50T OUTPUT_CERT \<le> out_sheath_0p5T OUTPUT_CERT"
     unfolding sel_s50 sel_s05 by (rule h_s50_le_s05)
 
+  have h_r05_le: "(14400 :: real) \<le> ((9 / 5 :: real) / (1 / 2000)) * 4"
+    by simp
   have h_r05_raw:
     "((9 / 5 :: real) / (1 / 2000)) * 4
      \<le> talbot_sheath_ratio (9 / 5) (1 / 2000) (1 / 2) 0"
     by (rule hartmann_pinch_mono_and_bounds(7)[OF
           hL_pos hd0_pos hb05_nn hb05_le_05 habs05_le hp4_nn hp4_sq])
-  have h_r05_num: "((9 / 5 :: real) / (1 / 2000)) * 4 = 14400"
-    by simp
+  have h_r05: "14400 \<le> talbot_sheath_ratio (9 / 5) (1 / 2000) (1 / 2) 0"
+    by (rule order_trans[OF h_r05_le h_r05_raw])
   show "14400 \<le> out_ratio_0p5T OUTPUT_CERT"
-    using h_r05_raw unfolding h_r05_num sel_r05[symmetric] .
+    unfolding sel_r05 by (rule h_r05)
 
+  have h_r50_le: "(1440000 :: real) \<le> ((9 / 5 :: real) / (1 / 2000)) * 400"
+    by simp
   have h_r50_raw:
     "((9 / 5 :: real) / (1 / 2000)) * 400
      \<le> talbot_sheath_ratio (9 / 5) (1 / 2000) 50 0"
     by (rule hartmann_pinch_mono_and_bounds(7)[OF
           hL_pos hd0_pos hb50_nn hb50_le_50 habs50_le hp400_nn hp400_sq])
-  have h_r50_num: "((9 / 5 :: real) / (1 / 2000)) * 400 = 1440000"
-    by simp
+  have h_r50: "1440000 \<le> talbot_sheath_ratio (9 / 5) (1 / 2000) 50 0"
+    by (rule order_trans[OF h_r50_le h_r50_raw])
   show "1440000 \<le> out_ratio_50T OUTPUT_CERT"
-    using h_r50_raw unfolding h_r50_num sel_r50[symmetric] .
+    unfolding sel_r50 by (rule h_r50)
 
   show "out_ion_eV_50T OUTPUT_CERT \<le> 20"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
