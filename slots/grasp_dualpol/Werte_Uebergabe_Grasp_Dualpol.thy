@@ -303,8 +303,9 @@ proof -
     unfolding heyd_sin_sq_delta_def sel_m_c1 sel_m_c2 by simp
   show eq_cos: "heyd_cos_sq_delta mreg = heyd_cos_sq_delta reg"
     unfolding heyd_cos_sq_delta_def eq_d sel_m_c1 ..
-  show eq_u0: "heyd_u0 mreg = heyd_u0 reg"
-    unfolding heyd_u0_def eq_d sel_m_c1 sel_m_c2 sel_m_c3 sel_m_c4 by simp
+  show eq_v0: "heyd_v0 mreg = - (heyd_v0 reg)"
+    unfolding heyd_v0_def eq_d sel_m_c2 sel_m_c3 sel_m_c4 num_v0
+    by (simp add: add_divide_distrib diff_divide_distrib)
 
   have neg_div_id: "\<And>x d :: real. (- x) / d = - (x / d)"
   proof -
