@@ -6,69 +6,10 @@ begin
 
 (* =========================================================================
    SCHICHT 3 (SUBSLOT TALBOT_SHEATH): ANNAHMENFREIER VERTEX-ENDPUNKT
-   Zertifiziert Talbot-Laenge, 50T/100T-Feld-Einhuellende, Hartmann-Pinch,
+   Zertifiziert Talbot-Laenge, 50T/100T-Feld-Einhuellende, phonon_B_raw
+   (Wirbelstrom-Deckelung vs. Akustik-Durchlass), Hartmann-Pinch,
    Sputter-Spiegelschutz, Akustik-Referenz und globale Dyson-Polfreiheit.
    ========================================================================= *)
-
-lemma abs_sin_two_pi_quarter_ts:
-  "abs (sin (2 * (pi / 4 :: real))) = 1"
-proof -
-  have h_45: "2 * (pi / 4 :: real) = pi / 2"
-    by (simp add: field_simps)
-  show ?thesis
-    unfolding h_45 by simp
-qed
-
-definition b_ph_raw_eddy_kobalt_50c :: real where
-  "b_ph_raw_eddy_kobalt_50c =
-     phonon_B_raw (ts_pref_ph reg_talbot_kobalt_50c)
-       (ts_gamma_m reg_talbot_kobalt_50c)
-       (ts_rho_s reg_talbot_kobalt_50c)
-       (ts_lambda_m reg_talbot_kobalt_50c)
-       (ts_vf_eddy reg_talbot_kobalt_50c) (pi / 4)"
-
-definition b_ph_raw_akust_kobalt_50c :: real where
-  "b_ph_raw_akust_kobalt_50c =
-     phonon_B_raw (ts_pref_ph reg_talbot_kobalt_50c)
-       (ts_gamma_m reg_talbot_kobalt_50c)
-       (ts_rho_s reg_talbot_kobalt_50c)
-       (ts_lambda_m reg_talbot_kobalt_50c)
-       (acoustic_particle_vel (ts_p_drive_pa reg_talbot_kobalt_50c)
-          (ts_Z_sub reg_talbot_kobalt_50c)) (pi / 4)"
-
-lemma talbot_kobalt_50c_phonon_raw_guards:
-  shows "13000 < b_ph_raw_eddy_kobalt_50c"
-    and "b_phonon_clamped b_ph_raw_eddy_kobalt_50c = 50"
-    and "0 < b_ph_raw_akust_kobalt_50c"
-    and "b_ph_raw_akust_kobalt_50c < 1 / 1000"
-    and "b_phonon_clamped b_ph_raw_akust_kobalt_50c = b_ph_raw_akust_kobalt_50c"
-proof -
-  show h_eddy_gt: "13000 < b_ph_raw_eddy_kobalt_50c"
-    unfolding b_ph_raw_eddy_kobalt_50c_def reg_talbot_kobalt_50c_def
-              phonon_B_raw_def abs_sin_two_pi_quarter_ts
-    by simp
-  have h_eddy_nn: "0 \<le> b_ph_raw_eddy_kobalt_50c"
-    using h_eddy_gt by linarith
-  have h_eddy_ge50: "50 \<le> b_ph_raw_eddy_kobalt_50c"
-    using h_eddy_gt by linarith
-  show "b_phonon_clamped b_ph_raw_eddy_kobalt_50c = 50"
-    unfolding b_phonon_clamped_def min_def max_def
-    using h_eddy_nn h_eddy_ge50 by simp
-  show h_ak_pos: "0 < b_ph_raw_akust_kobalt_50c"
-    unfolding b_ph_raw_akust_kobalt_50c_def reg_talbot_kobalt_50c_def
-              acoustic_particle_vel_def phonon_B_raw_def abs_sin_two_pi_quarter_ts
-    by simp
-  show h_ak_lt: "b_ph_raw_akust_kobalt_50c < 1 / 1000"
-    unfolding b_ph_raw_akust_kobalt_50c_def reg_talbot_kobalt_50c_def
-              acoustic_particle_vel_def phonon_B_raw_def abs_sin_two_pi_quarter_ts
-    by simp
-  have h_ak_nn: "0 \<le> b_ph_raw_akust_kobalt_50c"
-    using h_ak_pos by linarith
-  have h_ak_le50: "b_ph_raw_akust_kobalt_50c \<le> 50"
-    using h_ak_lt by linarith
-  show "b_phonon_clamped b_ph_raw_akust_kobalt_50c = b_ph_raw_akust_kobalt_50c"
-    by (rule b_phonon_clamped_props(3)[OF h_ak_nn h_ak_le50])
-qed
 
 record vertex_talbot_sheath_ausgabe =
   out_talbot_len     :: real
@@ -86,28 +27,27 @@ record vertex_talbot_sheath_ausgabe =
   out_v_akust_co     :: real
 
 definition eval_vertex_talbot_sheath :: "talbot_sheath_register \<Rightarrow> vertex_talbot_sheath_ausgabe" where
-  "eval_vertex_talbot_sheath reg =
-     (let b_eddy  = phonon_B_raw (ts_pref_ph reg) (ts_gamma_m reg) (ts_rho_s reg)
-                      (ts_lambda_m reg) (ts_vf_eddy reg) (pi / 4);
-          v_akust = acoustic_particle_vel (ts_p_drive_pa reg) (ts_Z_sub reg);
-          b_akust = phonon_B_raw (ts_pref_ph reg) (ts_gamma_m reg) (ts_rho_s reg)
-                      (ts_lambda_m reg) v_akust (pi / 4);
-          L_tal   = talbot_length (ts_pitch_m reg) (ts_lambda_m reg)
-      in \<lparr>
-         out_talbot_len     = L_tal,
-         out_b_ph_raw_eddy  = b_eddy,
-         out_b_ph_ceil      = b_phonon_clamped b_eddy,
-         out_b_ph_raw_akust = b_akust,
-         out_b_tot_env      = b_total_mag (ts_b_pl_ceil reg) (ts_b_phi_ceil reg)
-                                (b_phonon_clamped (ts_b_ph_ceil reg)),
-         out_pinch_0p5T     = hartmann_pinch_factor (ts_b_probe reg) 0,
-         out_pinch_50T      = hartmann_pinch_factor (ts_b_ph_ceil reg) 0,
-         out_sheath_0p5T    = pinched_sheath_thickness (ts_d_sheath0 reg) (ts_b_probe reg) 0,
-         out_sheath_50T     = pinched_sheath_thickness (ts_d_sheath0 reg) (ts_b_ph_ceil reg) 0,
-         out_ratio_0p5T     = talbot_sheath_ratio L_tal (ts_d_sheath0 reg) (ts_b_probe reg) 0,
-         out_ratio_50T      = talbot_sheath_ratio L_tal (ts_d_sheath0 reg) (ts_b_ph_ceil reg) 0,
-         out_ion_eV_50T     = mag_mirror_ion_eV 170 (ts_b_ph_ceil reg),
-         out_v_akust_co     = v_akust \<rparr>)"
+  "eval_vertex_talbot_sheath reg = \<lparr>
+     out_talbot_len     = talbot_length (ts_pitch_m reg) (ts_lambda_m reg),
+     out_b_ph_raw_eddy  = phonon_B_raw (ts_pref_ph reg) (ts_gamma_m reg)
+                            (ts_rho_s reg) (ts_lambda_m reg) (ts_vf_eddy reg) (pi / 4),
+     out_b_ph_ceil      = b_phonon_clamped (phonon_B_raw (ts_pref_ph reg) (ts_gamma_m reg)
+                            (ts_rho_s reg) (ts_lambda_m reg) (ts_vf_eddy reg) (pi / 4)),
+     out_b_ph_raw_akust = phonon_B_raw (ts_pref_ph reg) (ts_gamma_m reg)
+                            (ts_rho_s reg) (ts_lambda_m reg)
+                            (acoustic_particle_vel (ts_p_drive_pa reg) (ts_Z_sub reg)) (pi / 4),
+     out_b_tot_env      = b_total_mag (ts_b_pl_ceil reg) (ts_b_phi_ceil reg)
+                            (b_phonon_clamped (ts_b_ph_ceil reg)),
+     out_pinch_0p5T     = hartmann_pinch_factor (ts_b_probe reg) 0,
+     out_pinch_50T      = hartmann_pinch_factor (ts_b_ph_ceil reg) 0,
+     out_sheath_0p5T    = pinched_sheath_thickness (ts_d_sheath0 reg) (ts_b_probe reg) 0,
+     out_sheath_50T     = pinched_sheath_thickness (ts_d_sheath0 reg) (ts_b_ph_ceil reg) 0,
+     out_ratio_0p5T     = talbot_sheath_ratio (talbot_length (ts_pitch_m reg) (ts_lambda_m reg))
+                            (ts_d_sheath0 reg) (ts_b_probe reg) 0,
+     out_ratio_50T      = talbot_sheath_ratio (talbot_length (ts_pitch_m reg) (ts_lambda_m reg))
+                            (ts_d_sheath0 reg) (ts_b_ph_ceil reg) 0,
+     out_ion_eV_50T     = mag_mirror_ion_eV 170 (ts_b_ph_ceil reg),
+     out_v_akust_co     = acoustic_particle_vel (ts_p_drive_pa reg) (ts_Z_sub reg) \<rparr>"
 
 definition TOOL_ID :: string where
   "TOOL_ID = ''vertex_talbot_sheath_kobalt_50c''"
@@ -145,27 +85,25 @@ theorem execute_task:
                  (kb_sigma_ph_born_guarded E (23023 / 25) re_p re_lt re_gt
                    W_k (181 / 5) 15 kT_L kT_R))) ^ 2"
 proof -
-  have sel_tlen: "out_talbot_len OUTPUT_CERT = talbot_length (3 / 10) (1 / 10)"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              reg_talbot_kobalt_50c_def Let_def by simp
   show "out_talbot_len OUTPUT_CERT = 9 / 5"
-    unfolding sel_tlen talbot_length_def
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
+              reg_talbot_kobalt_50c_def talbot_length_def
     by (simp add: power2_eq_square)
 
   have sel_raw_eddy:
     "out_b_ph_raw_eddy OUTPUT_CERT = b_ph_raw_eddy_kobalt_50c"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              b_ph_raw_eddy_kobalt_50c_def Let_def
+              b_ph_raw_eddy_kobalt_50c_def
     by simp
   have sel_ceil:
     "out_b_ph_ceil OUTPUT_CERT = b_phonon_clamped b_ph_raw_eddy_kobalt_50c"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              b_ph_raw_eddy_kobalt_50c_def Let_def
+              b_ph_raw_eddy_kobalt_50c_def
     by simp
   have sel_raw_akust:
     "out_b_ph_raw_akust OUTPUT_CERT = b_ph_raw_akust_kobalt_50c"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              b_ph_raw_akust_kobalt_50c_def Let_def
+              b_ph_raw_akust_kobalt_50c_def
     by simp
 
   show "13000 < out_b_ph_raw_eddy OUTPUT_CERT"
@@ -182,7 +120,7 @@ proof -
   have sel_btot:
     "out_b_tot_env OUTPUT_CERT = b_total_mag 100 1 (b_phonon_clamped 50)"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              reg_talbot_kobalt_50c_def Let_def
+              reg_talbot_kobalt_50c_def
     by simp
   have htr_100: "abs (100 :: real) \<le> 100" by simp
   have hphi_1: "abs (1 :: real) \<le> 1" by simp
@@ -202,27 +140,27 @@ proof -
 
   have sel_p05: "out_pinch_0p5T OUTPUT_CERT = hartmann_pinch_factor (1 / 2) 0"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              reg_talbot_kobalt_50c_def Let_def
+              reg_talbot_kobalt_50c_def
     by simp
   have sel_p50: "out_pinch_50T OUTPUT_CERT = hartmann_pinch_factor 50 0"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              reg_talbot_kobalt_50c_def Let_def
+              reg_talbot_kobalt_50c_def
     by simp
   have sel_s05: "out_sheath_0p5T OUTPUT_CERT = pinched_sheath_thickness (1 / 2000) (1 / 2) 0"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              reg_talbot_kobalt_50c_def Let_def
+              reg_talbot_kobalt_50c_def
     by simp
   have sel_s50: "out_sheath_50T OUTPUT_CERT = pinched_sheath_thickness (1 / 2000) 50 0"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              reg_talbot_kobalt_50c_def Let_def
+              reg_talbot_kobalt_50c_def
     by simp
   have sel_r05: "out_ratio_0p5T OUTPUT_CERT = talbot_sheath_ratio (9 / 5) (1 / 2000) (1 / 2) 0"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              reg_talbot_kobalt_50c_def talbot_length_def Let_def
+              reg_talbot_kobalt_50c_def talbot_length_def
     by (simp add: power2_eq_square)
   have sel_r50: "out_ratio_50T OUTPUT_CERT = talbot_sheath_ratio (9 / 5) (1 / 2000) 50 0"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              reg_talbot_kobalt_50c_def talbot_length_def Let_def
+              reg_talbot_kobalt_50c_def talbot_length_def
     by (simp add: power2_eq_square)
 
   have hL_pos: "(0 :: real) < 9 / 5" by simp
@@ -274,10 +212,8 @@ proof -
           hL_pos hd0_pos hb05_nn hb05_le_05 habs05_le hp4_nn hp4_sq])
   have h_r05_num: "((9 / 5 :: real) / (1 / 2000)) * 4 = 14400"
     by simp
-  have h_r05: "14400 \<le> talbot_sheath_ratio (9 / 5) (1 / 2000) (1 / 2) 0"
-    using h_r05_raw h_r05_num by linarith
   show "14400 \<le> out_ratio_0p5T OUTPUT_CERT"
-    unfolding sel_r05 by (rule h_r05)
+    using h_r05_raw unfolding h_r05_num sel_r05[symmetric] .
 
   have h_r50_raw:
     "((9 / 5 :: real) / (1 / 2000)) * 400
@@ -286,23 +222,17 @@ proof -
           hL_pos hd0_pos hb50_nn hb50_le_50 habs50_le hp400_nn hp400_sq])
   have h_r50_num: "((9 / 5 :: real) / (1 / 2000)) * 400 = 1440000"
     by simp
-  have h_r50: "1440000 \<le> talbot_sheath_ratio (9 / 5) (1 / 2000) 50 0"
-    using h_r50_raw h_r50_num by linarith
   show "1440000 \<le> out_ratio_50T OUTPUT_CERT"
-    unfolding sel_r50 by (rule h_r50)
+    using h_r50_raw unfolding h_r50_num sel_r50[symmetric] .
 
-  have sel_ion: "out_ion_eV_50T OUTPUT_CERT = mag_mirror_ion_eV 170 50"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              reg_talbot_kobalt_50c_def Let_def by simp
   show "out_ion_eV_50T OUTPUT_CERT \<le> 20"
-    unfolding sel_ion mag_mirror_ion_eV_def
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
+              reg_talbot_kobalt_50c_def mag_mirror_ion_eV_def
     by (simp add: max_def)
 
-  have sel_vak: "out_v_akust_co OUTPUT_CERT = acoustic_particle_vel 1000 42008000"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
-              reg_talbot_kobalt_50c_def Let_def by simp
   show "out_v_akust_co OUTPUT_CERT = 1 / 42008"
-    unfolding sel_vak acoustic_particle_vel_def
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_talbot_sheath_def
+              reg_talbot_kobalt_50c_def acoustic_particle_vel_def
     by simp
 
   show "\<And>E ed_dyn b_tr b_phi b_raw re_p re_lt re_gt W_k kT_L kT_R.
