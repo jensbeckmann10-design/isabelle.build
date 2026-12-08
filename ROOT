@@ -51,6 +51,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     "oes_dunkelfenster"
     "talbot_sheath"
     "grasp_dualpol"
+    "fidelity_gate"
     (* Weitere Subslot-Ordner unterhalb von slots/ hier ergaenzen, z. B.:
        "membran_moden" *)
   theories
@@ -86,3 +87,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     (* --- 7. Subslot Talbot Sheath (slots/talbot_sheath/) --- *)
     Werte_Uebergabe_Talbot_Sheath
     Vertex_Slot_Talbot_Sheath
+
+   (* --- 8. Subslot Fidelity Gate (slots/fidelity_gate/) --- *)
+    Werte_Uebergabe_Fidelity_Gate
+    Vertex_Slot_Fidelity_Gate
