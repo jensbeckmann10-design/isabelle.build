@@ -306,12 +306,23 @@ proof -
   show eq_u0: "heyd_u0 mreg = heyd_u0 reg"
     unfolding heyd_u0_def eq_d sel_m_c1 sel_m_c2 sel_m_c3 sel_m_c4 by simp
 
+  have neg_div_id: "\<And>x d :: real. (- x) / d = - (x / d)"
+  proof -
+    fix x d :: real
+    have h1: "(x / d) + ((- x) / d) = (x + (- x)) / d"
+      by (rule add_divide_distrib[symmetric])
+    have h2: "(x + (- x)) / d = 0"
+      by simp
+    show "(- x) / d = - (x / d)"
+      using h1 h2 by linarith
+  qed
   have num_v0:
     "(- (reg_enc_c2 reg)) * (reg_enc_c3 reg) + 2 * (- (reg_enc_c4 reg))
      = - (reg_enc_c2 reg * reg_enc_c3 reg + 2 * reg_enc_c4 reg)"
     by (simp add: algebra_simps)
   show eq_v0: "heyd_v0 mreg = - (heyd_v0 reg)"
-    unfolding heyd_v0_def eq_d sel_m_c2 sel_m_c3 sel_m_c4 num_v0 by simp
+    unfolding heyd_v0_def eq_d sel_m_c2 sel_m_c3 sel_m_c4 num_v0
+    by (rule neg_div_id)
 
   show eq_a2: "heyd_r_eff_sq mreg = heyd_r_eff_sq reg"
     unfolding heyd_r_eff_sq_def eq_u0 eq_v0 sel_m_c0 sel_m_c1 sel_m_c2
