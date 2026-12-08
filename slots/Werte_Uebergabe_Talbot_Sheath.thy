@@ -157,13 +157,20 @@ proof -
     by (rule mult_nonneg_nonneg[OF m4 hs])
   show "phonon_B_raw pref_ion gamma_m rho_s l_ph v_osc 0 = 0"
     unfolding phonon_B_raw_def by simp
+
+  have h_90: "2 * (pi / 2 :: real) = pi"
+    by (simp add: field_simps)
   show "phonon_B_raw pref_ion gamma_m rho_s l_ph v_osc (pi / 2) = 0"
-    unfolding phonon_B_raw_def by simp
+    unfolding phonon_B_raw_def h_90 by simp
+
+  have h_ang: "2 * (pi / 2 - theta) = pi + (- (2 * theta))"
+    by (simp add: field_simps)
+  have h_sin_sym: "sin (2 * (pi / 2 - theta)) = sin (2 * theta)"
+    unfolding h_ang sin_add by simp
   show "phonon_B_raw pref_ion gamma_m rho_s l_ph v_osc (pi / 2 - theta)
         = phonon_B_raw pref_ion gamma_m rho_s l_ph v_osc theta"
-    unfolding phonon_B_raw_def alpha_eff_polarisation_sym ..
+    unfolding phonon_B_raw_def h_sin_sym ..
 qed
-
 (* --- 3. Pythagoreische Gesamtfeld-Einhuellende (Plasma + Biermann + Phonon) --- *)
 
 definition b_total_mag :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
@@ -451,6 +458,10 @@ record talbot_sheath_register =
   ts_t_hop_mev  :: real
   ts_p_drive_pa :: real
   ts_Z_sub      :: real
+  ts_pref_ph    :: real
+  ts_gamma_m    :: real
+  ts_rho_s      :: real
+  ts_vf_eddy    :: real
 
 definition reg_talbot_kobalt_50c :: talbot_sheath_register where
   "reg_talbot_kobalt_50c = \<lparr>
@@ -467,6 +478,10 @@ definition reg_talbot_kobalt_50c :: talbot_sheath_register where
      ts_b_int_t    = 7 / 1000,
      ts_t_hop_mev  = 23023 / 25,
      ts_p_drive_pa = 1000,
-     ts_Z_sub      = 42008000 \<rparr>"
+     ts_Z_sub      = 42008000,
+     ts_pref_ph    = 5 / 2,
+     ts_gamma_m    = 3 / 500,
+     ts_rho_s      = 8900,
+     ts_vf_eddy    = 1000 \<rparr>"
 
 end
