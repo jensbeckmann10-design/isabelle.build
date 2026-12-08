@@ -157,20 +157,22 @@ proof -
     by (rule mult_nonneg_nonneg[OF m4 hs])
   show "phonon_B_raw pref_ion gamma_m rho_s l_ph v_osc 0 = 0"
     unfolding phonon_B_raw_def by simp
-
-  have h_90: "2 * (pi / 2 :: real) = pi"
-    by (simp add: field_simps)
   show "phonon_B_raw pref_ion gamma_m rho_s l_ph v_osc (pi / 2) = 0"
-    unfolding phonon_B_raw_def h_90 by simp
-
-  have h_ang: "2 * (pi / 2 - theta) = pi + (- (2 * theta))"
-    by (simp add: field_simps)
-  have h_sin_sym: "sin (2 * (pi / 2 - theta)) = sin (2 * theta)"
-    unfolding h_ang sin_add by simp
+    unfolding phonon_B_raw_def by simp
   show "phonon_B_raw pref_ion gamma_m rho_s l_ph v_osc (pi / 2 - theta)
         = phonon_B_raw pref_ion gamma_m rho_s l_ph v_osc theta"
-    unfolding phonon_B_raw_def h_sin_sym ..
+    unfolding phonon_B_raw_def alpha_eff_polarisation_sym ..
 qed
+
+lemma abs_sin_two_pi_quarter:
+  "abs (sin (2 * ((pi :: real) / 4))) = 1"
+proof -
+  have h_ang: "2 * ((pi :: real) / 4) = pi / 2"
+    by (simp add: field_simps)
+  show ?thesis
+    unfolding h_ang by simp
+qed
+
 (* --- 3. Pythagoreische Gesamtfeld-Einhuellende (Plasma + Biermann + Phonon) --- *)
 
 definition b_total_mag :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
@@ -441,7 +443,7 @@ proof -
     by (rule cpass_dyson_full_axis_abs_G_sq_positive[OF ht h_nob])
 qed
 
-(* --- 6. Gekuerztes rationales Uebergabe-Register fuer Kobalt-50C --- *)
+(* --- 6. Gekuerztes rationales Uebergabe-Register inkl. phonon_B_raw --- *)
 
 record talbot_sheath_register =
   ts_pitch_m    :: real
@@ -479,9 +481,56 @@ definition reg_talbot_kobalt_50c :: talbot_sheath_register where
      ts_t_hop_mev  = 23023 / 25,
      ts_p_drive_pa = 1000,
      ts_Z_sub      = 42008000,
-     ts_pref_ph    = 5 / 2,
-     ts_gamma_m    = 3 / 500,
+     ts_pref_ph    = 20188 / 88077,
+     ts_gamma_m    = 3 / 20,
      ts_rho_s      = 8900,
-     ts_vf_eddy    = 1000 \<rparr>"
+     ts_vf_eddy    = 8517 / 20 \<rparr>"
+
+definition b_ph_raw_eddy_kobalt_50c :: real where
+  "b_ph_raw_eddy_kobalt_50c =
+     phonon_B_raw (ts_pref_ph reg_talbot_kobalt_50c)
+       (ts_gamma_m reg_talbot_kobalt_50c)
+       (ts_rho_s reg_talbot_kobalt_50c)
+       (ts_lambda_m reg_talbot_kobalt_50c)
+       (ts_vf_eddy reg_talbot_kobalt_50c) (pi / 4)"
+
+definition b_ph_raw_akust_kobalt_50c :: real where
+  "b_ph_raw_akust_kobalt_50c =
+     phonon_B_raw (ts_pref_ph reg_talbot_kobalt_50c)
+       (ts_gamma_m reg_talbot_kobalt_50c)
+       (ts_rho_s reg_talbot_kobalt_50c)
+       (ts_lambda_m reg_talbot_kobalt_50c)
+       (acoustic_particle_vel (ts_p_drive_pa reg_talbot_kobalt_50c)
+          (ts_Z_sub reg_talbot_kobalt_50c)) (pi / 4)"
+
+lemma talbot_kobalt_50c_phonon_raw_guards:
+  shows "13000 < b_ph_raw_eddy_kobalt_50c"
+    and "b_phonon_clamped b_ph_raw_eddy_kobalt_50c = 50"
+    and "0 < b_ph_raw_akust_kobalt_50c"
+    and "b_ph_raw_akust_kobalt_50c < 1 / 1000"
+    and "b_phonon_clamped b_ph_raw_akust_kobalt_50c = b_ph_raw_akust_kobalt_50c"
+proof -
+  show h_eddy_gt: "13000 < b_ph_raw_eddy_kobalt_50c"
+    unfolding b_ph_raw_eddy_kobalt_50c_def reg_talbot_kobalt_50c_def
+              phonon_B_raw_def abs_sin_two_pi_quarter
+    by simp
+  show "b_phonon_clamped b_ph_raw_eddy_kobalt_50c = 50"
+    unfolding b_phonon_clamped_def
+    using h_eddy_gt by (simp add: min_def max_def)
+  show h_ak_pos: "0 < b_ph_raw_akust_kobalt_50c"
+    unfolding b_ph_raw_akust_kobalt_50c_def reg_talbot_kobalt_50c_def
+              acoustic_particle_vel_def phonon_B_raw_def abs_sin_two_pi_quarter
+    by simp
+  show h_ak_lt: "b_ph_raw_akust_kobalt_50c < 1 / 1000"
+    unfolding b_ph_raw_akust_kobalt_50c_def reg_talbot_kobalt_50c_def
+              acoustic_particle_vel_def phonon_B_raw_def abs_sin_two_pi_quarter
+    by simp
+  have h_ak_nn: "0 \<le> b_ph_raw_akust_kobalt_50c"
+    using h_ak_pos by linarith
+  have h_ak_le50: "b_ph_raw_akust_kobalt_50c \<le> 50"
+    using h_ak_lt by linarith
+  show "b_phonon_clamped b_ph_raw_akust_kobalt_50c = b_ph_raw_akust_kobalt_50c"
+    by (rule b_phonon_clamped_props(3)[OF h_ak_nn h_ak_le50])
+qed
 
 end
