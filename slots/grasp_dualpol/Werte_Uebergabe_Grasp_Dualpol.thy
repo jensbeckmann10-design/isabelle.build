@@ -223,19 +223,19 @@ proof -
 
   show "grasp_signed_port E_base zeta_sml eta_wkb chi_p
         + grasp_signed_port E_base zeta_sml eta_wkb chi_pol_inv = 0"
-    unfolding grasp_signed_port_def h_pol_neg by linarith
+    unfolding grasp_signed_port_def h_pol_neg by (simp add: algebra_simps)
   show "grasp_signed_port E_base zeta_sml eta_wkb chi_p
         + grasp_signed_port E_base zeta_sml eta_wkb chi_hel_inv = 0"
-    unfolding grasp_signed_port_def h_hel_neg by linarith
+    unfolding grasp_signed_port_def h_hel_neg by (simp add: algebra_simps)
   show "grasp_signed_port E_base zeta_sml eta_wkb chi_cancel = 0"
     unfolding grasp_signed_port_def h_can_z by simp
 
   show "grasp_signed_phase ph_raw xi_w chi_p
         + grasp_signed_phase ph_raw xi_w chi_pol_inv = 0"
-    unfolding grasp_signed_phase_def h_pol_neg by linarith
+    unfolding grasp_signed_phase_def h_pol_neg by (simp add: algebra_simps)
   show "grasp_signed_phase ph_raw xi_w chi_p
         + grasp_signed_phase ph_raw xi_w chi_hel_inv = 0"
-    unfolding grasp_signed_phase_def h_hel_neg by linarith
+    unfolding grasp_signed_phase_def h_hel_neg by (simp add: algebra_simps)
   show "grasp_signed_phase ph_raw xi_w chi_cancel = 0"
     unfolding grasp_signed_phase_def h_can_z by simp
 
@@ -284,42 +284,42 @@ lemma heyd_dualpol_mirror_invariance:
     and "heyd_b_semi_sq mreg = heyd_b_semi_sq reg"
     and "reg_enc_c2 reg + reg_enc_c2 mreg = 0"
 proof -
+  have sel_m_c0: "reg_enc_c0 mreg = reg_enc_c0 reg"
+    unfolding mreg_def heyd_dualpol_mirror_reg_def by simp
+  have sel_m_c1: "reg_enc_c1 mreg = reg_enc_c1 reg"
+    unfolding mreg_def heyd_dualpol_mirror_reg_def by simp
+  have sel_m_c2: "reg_enc_c2 mreg = - (reg_enc_c2 reg)"
+    unfolding mreg_def heyd_dualpol_mirror_reg_def by simp
+  have sel_m_c3: "reg_enc_c3 mreg = reg_enc_c3 reg"
+    unfolding mreg_def heyd_dualpol_mirror_reg_def by simp
+  have sel_m_c4: "reg_enc_c4 mreg = - (reg_enc_c4 reg)"
+    unfolding mreg_def heyd_dualpol_mirror_reg_def by simp
+
   show eq_d: "heyd_disc mreg = heyd_disc reg"
-    unfolding mreg_def heyd_dualpol_mirror_reg_def heyd_disc_def by simp
+    unfolding heyd_disc_def sel_m_c1 sel_m_c2 by simp
   show eq_ar: "heyd_axis_ratio_sq mreg = heyd_axis_ratio_sq reg"
-    unfolding mreg_def heyd_dualpol_mirror_reg_def heyd_axis_ratio_sq_def by simp
+    unfolding heyd_axis_ratio_sq_def sel_m_c1 ..
   show eq_sin: "heyd_sin_sq_delta mreg = heyd_sin_sq_delta reg"
-    unfolding mreg_def heyd_dualpol_mirror_reg_def heyd_sin_sq_delta_def by simp
+    unfolding heyd_sin_sq_delta_def sel_m_c1 sel_m_c2 by simp
   show eq_cos: "heyd_cos_sq_delta mreg = heyd_cos_sq_delta reg"
-    unfolding heyd_cos_sq_delta_def
-    unfolding eq_d eq_ar eq_sin
-    unfolding mreg_def heyd_dualpol_mirror_reg_def by simp
+    unfolding heyd_cos_sq_delta_def eq_d sel_m_c1 ..
   show eq_u0: "heyd_u0 mreg = heyd_u0 reg"
-    unfolding heyd_u0_def
-    unfolding eq_d
-    unfolding mreg_def heyd_dualpol_mirror_reg_def by simp
+    unfolding heyd_u0_def eq_d sel_m_c1 sel_m_c2 sel_m_c3 sel_m_c4 by simp
 
   have num_v0:
     "(- (reg_enc_c2 reg)) * (reg_enc_c3 reg) + 2 * (- (reg_enc_c4 reg))
      = - (reg_enc_c2 reg * reg_enc_c3 reg + 2 * reg_enc_c4 reg)"
-    by linarith
+    by (simp add: algebra_simps)
   show eq_v0: "heyd_v0 mreg = - (heyd_v0 reg)"
-    unfolding heyd_v0_def
-    unfolding eq_d
-    unfolding mreg_def heyd_dualpol_mirror_reg_def select_convs
-    unfolding num_v0 minus_divide_left by simp
+    unfolding heyd_v0_def eq_d sel_m_c2 sel_m_c3 sel_m_c4 num_v0 by simp
 
   show eq_a2: "heyd_r_eff_sq mreg = heyd_r_eff_sq reg"
-    unfolding heyd_r_eff_sq_def
-    unfolding eq_d eq_ar eq_sin eq_cos eq_u0 eq_v0
-    unfolding mreg_def heyd_dualpol_mirror_reg_def
+    unfolding heyd_r_eff_sq_def eq_u0 eq_v0 sel_m_c0 sel_m_c1 sel_m_c2
     by (simp add: algebra_simps)
   show "heyd_b_semi_sq mreg = heyd_b_semi_sq reg"
-    unfolding heyd_b_semi_sq_def
-    unfolding eq_a2 eq_ar eq_d eq_sin eq_cos
-    unfolding mreg_def heyd_dualpol_mirror_reg_def by simp
+    unfolding heyd_b_semi_sq_def eq_a2 sel_m_c1 ..
   show "reg_enc_c2 reg + reg_enc_c2 mreg = 0"
-    unfolding mreg_def heyd_dualpol_mirror_reg_def by simp
+    unfolding sel_m_c2 by simp
 qed
 
 (* --- 5. Rationales Uebergabe-Register fuer Kobalt-50C Dualpol --- *)
