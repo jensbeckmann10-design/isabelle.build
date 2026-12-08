@@ -79,6 +79,10 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     Werte_Uebergabe_OES_Dunkelfenster
     Vertex_OES_Slot_Dunkelfenster
 
+    (* --- 6. Subslot Grasp Dualpol (slots/grasp_dualpol/) --- *)
     Werte_Uebergabe_Grasp_Dualpol
     Vertex_Slot_Grasp_Dualpol
+
+    (* --- 7. Subslot Talbot Sheath (slots/talbot_sheath/) --- *)
     Werte_Uebergabe_Talbot_Sheath
+    Vertex_Slot_Talbot_Sheath
