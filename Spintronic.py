@@ -2807,7 +2807,11 @@ def _berechne_simulation_ungecacht(regler):
         "k_eff": k_eff,
         "m_status": "Out-of-Plane stabil" if out_of_plane_stabil else "In-Plane / Streifendomänen",
         "aspect_ratio": aspect_ratio,
-        "max_oes": float(np.max(oes_list)) if len(oes_list) > 0 else 0.0
+        "max_oes": float(np.max(oes_list)) if len(oes_list) > 0 else 0.0,
+        "max_scba_clip_res": float(max_scba_clip_res),
+        "max_conservation_res": float(max_conservation_res),
+        "max_grid_cons_res": float(max_grid_cons_res),
+        "max_fixed_point_diff": float(max_fixed_point_diff),
     }
 
 
