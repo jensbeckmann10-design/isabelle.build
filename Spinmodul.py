@@ -621,21 +621,26 @@ class CPASS_NEGF_Solver:
     def _faltung_shift(self, g_arr, weight_omega, sign_shift):
         """
         Berechnet das exakte Integral int (d_omega / 2*pi) g(E + sign_shift * hbar*omega) * W(omega)
-        über exakte Indexverschiebung k auf dem synchronisierten Gitter.
+        über exakte C-vektorisierte Indexverschiebung k auf dem synchronisierten Gitter
+        (erhält die diskrete 5G.2-Index-Adjungiertheit grid_shift_index_adjoint).
         """
-        result = np.zeros(self.n_pts, dtype=complex)
+        n = self.n_pts
+        k_max = self.max_k_shift
+        if k_max <= 0 or len(weight_omega) == 0:
+            return np.zeros(n, dtype=complex)
+
+        w_clean = np.where(np.abs(weight_omega) >= 1e-18, weight_omega, 0.0)
+        if not np.any(w_clean):
+            return np.zeros(n, dtype=complex)
+
+        kernel = np.empty(k_max + 1, dtype=complex)
+        kernel[0] = 0.0
+        kernel[1 : k_max + 1] = w_clean[:k_max]
         prefactor = self.dE / (2.0 * math.pi)
 
-        for idx, k in enumerate(self.k_indices):
-            w_val = weight_omega[idx]
-            if abs(w_val) < 1e-18:
-                continue
-            if sign_shift == -1:
-                result[k:] += g_arr[:-k] * w_val
-            else:
-                result[:-k] += g_arr[k:] * w_val
-
-        return result * prefactor
+        if sign_shift == -1:
+            return np.convolve(g_arr, kernel, mode="full")[:n] * prefactor
+        return np.convolve(g_arr, kernel[::-1], mode="full")[k_max : k_max + n] * prefactor
 
     def aktualisiere_betriebspunkt(self, b_field_tesla=0.0, temp_celsius=50.0, alpha_neu=None):
         """Aktualisiert Zeeman-Aufspaltung und optional alpha ohne Neuaufbau des Energiegitters."""
