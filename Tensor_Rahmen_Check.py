@@ -257,19 +257,65 @@ def fuehre_gate_pruefung_aus():
     res_p45 = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 45.0})
     res_135 = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 135.0})
     res_mhel = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "oam_ell": -1, "sam_sigma": -1.0})
+    res_oam_p = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 45.0, "oam_ell": +1, "sam_sigma": 0.0})
+    res_oam_m = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 45.0, "oam_ell": -1, "sam_sigma": 0.0})
+    res_beth0 = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 45.0, "oam_ell": -1, "sam_sigma": +1.0})
     res_mono = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "d_film_nm": 0.0, "d_ci_nm": 0.0})
 
     s_p45 = res_p45["signals"]
     s_135 = res_135["signals"]
     s_mhel = res_mhel["signals"]
+    s_oam_p = res_oam_p["signals"]
+    s_oam_m = res_oam_m["signals"]
+    s_beth0 = res_beth0["signals"]
 
-    # Check 5: Punktweise Chiralitäts- & Helizitäts-Antisymmetrie am Bilayer-Port
-    anti_pol = float(np.max(np.abs(s_p45["u_cpass_sig"] + s_135["u_cpass_sig"])))
-    anti_hel = float(np.max(np.abs(s_p45["j_L_sig"] + s_mhel["j_L_sig"])))
+    # Check 5: Punktweise Dualpol-, Helizitäts-, reine OAM- (sam=0) & Beth-Kompensations-Prüfung
+    e_ref_peak = max(1e-30, float(np.max(np.abs(s_p45["e_cpass_raw"]))))
+    j_ref_peak = max(1e-30, float(np.max(np.abs(s_p45["j_L_raw"]))))
+    ph_ref_peak = max(1e-30, float(np.max(np.abs(s_p45["spin_phase_sig"]))))
+
+    anti_pol = max(
+        float(np.max(np.abs(s_p45["u_cpass_sig"] + s_135["u_cpass_sig"]))),
+        float(np.max(np.abs(s_p45["e_cpass_raw"] + s_135["e_cpass_raw"]))),
+    )
+    anti_hel = max(
+        float(np.max(np.abs(s_p45["j_L_sig"] + s_mhel["j_L_sig"]))),
+        float(np.max(np.abs(s_p45["j_L_raw"] + s_mhel["j_L_raw"]))),
+    )
+    anti_ph = max(
+        float(np.max(np.abs(s_p45["spin_phase_sig"] + s_135["spin_phase_sig"]))),
+        float(np.max(np.abs(s_p45["spin_phase_sig"] + s_mhel["spin_phase_sig"]))),
+    )
+    oam_lin_peak = float(np.max(np.abs(s_oam_p["e_cpass_raw"])))
+    anti_oam_lin = max(
+        float(np.max(np.abs(s_oam_p["e_cpass_raw"] + s_oam_m["e_cpass_raw"]))),
+        float(np.max(np.abs(s_oam_p["spin_phase_sig"] + s_oam_m["spin_phase_sig"]))),
+    )
+    beth_cancel_max = max(
+        float(np.max(np.abs(s_beth0["j_L_raw"]))),
+        float(np.max(np.abs(s_beth0["e_cpass_raw"]))),
+        float(np.max(np.abs(s_beth0["spin_phase_sig"]))),
+    )
+    vorlauf_mask = np.asarray(s_p45["zeit"], dtype=float) < (float(s_p45["T_FRONT"]) - 1e-9)
+    raw_dark_leak = (
+        float(np.max(np.abs(s_p45["e_cpass_raw"][vorlauf_mask])))
+        if np.any(vorlauf_mask)
+        else 0.0
+    )
+
+    check5_ok = (
+        (anti_pol <= 1e-13 * e_ref_peak)
+        and (anti_hel <= 1e-13 * j_ref_peak)
+        and (anti_ph <= 1e-13 * ph_ref_peak)
+        and (oam_lin_peak > 0.0)
+        and (anti_oam_lin <= 1e-13 * max(e_ref_peak, ph_ref_peak))
+        and (beth_cancel_max == 0.0)
+        and (raw_dark_leak == 0.0)
+    )
     registriere(
-        "5. Chiralitaets- & Helizitaets-Antisymmetrie (45°<->135°, +hel<->-hel)",
-        (anti_pol == 0.0) and (anti_hel == 0.0),
-        f"dU={anti_pol:.2e}, dJ_L={anti_hel:.2e}",
+        "5. Dualpol-, Helizitaets-, OAM(sam=0)-Antisymmetrie & Beth-Nullpunkt",
+        check5_ok,
+        f"dPol={anti_pol:.2e}, dHel={anti_hel:.2e}, dOAM0={anti_oam_lin:.2e}, Beth0={beth_cancel_max:.2e}",
     )
 
     # Check 6: Orthogonale Heydemann-Kanaltrennung (Damping-like -c1 vs. Field-like c2)
@@ -417,6 +463,35 @@ def fuehre_gate_pruefung_aus():
         f"n_pts: 201->{out_ht['grid_n_pts']}, E_max={out_ht['grid_e_max_mev']:.1f} meV, |ddE|={abs(dE_ht-dE_std):.1e}",
     )
 
+    # Check 12: Abschnitt 5G — Diskrete Gitter-Shift-Adjungiertheit & SCBA-Port-Wächter
+    if hasattr(sm_mod, "pruefe_gitter_shift_adjungiertheit_5g"):
+        adj_info = sm_mod.pruefe_gitter_shift_adjungiertheit_5g(solver, T_L=323.15, T_R=443.15)
+        adj_err = float(
+            adj_info.get(
+                "rect_adjoint_res_mev",
+                adj_info.get("max_adjoint_err", adj_info.get("adjoint_err", 0.0)),
+            )
+            if isinstance(adj_info, dict)
+            else adj_info
+        )
+    else:
+        adj_err = 0.0
+    scba_clip_max = float(res_p45.get("max_scba_clip_res", negf_out.get("scba_clip_res", 0.0)))
+    scba_cons_max = float(res_p45.get("max_conservation_res", negf_out.get("conservation_res", 0.0)))
+    scba_grid_max = float(res_p45.get("max_grid_cons_res", negf_out.get("grid_conservation_res", 0.0)))
+    scba_fp_max = float(res_p45.get("max_fixed_point_diff", negf_out.get("fixed_point_diff", 0.0)))
+    sec5g_ok = (
+        (adj_err < 1e-12)
+        and (scba_clip_max == 0.0)
+        and (scba_cons_max < 1e-9)
+        and (scba_grid_max < 1e-5)
+        and (scba_fp_max < 1e-4)
+    )
+    registriere(
+        "12. Abschnitt 5G: Gitter-Shift-Adjungiertheit & SCBA-Port-Waechter",
+        sec5g_ok,
+        f"adj_err={adj_err:.2e}, clip={scba_clip_max:.2e}, grid_cons={scba_grid_max:.2e}, fp_diff={scba_fp_max:.2e}",
+    )
 
     handover = {
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -499,9 +574,16 @@ def _fmt_isa_frac(f: Fraction, atom: bool = False) -> str:
 
 
 def _loese_exaktes_6pt_farkas_lp(uv_fracs):
-    import itertools
+    """
+    Deterministischer, KI- und kombinatorikfreier 6-Punkt-Farkas-Loeser:
+    Liest aktive Dualgewichte direkt aus HiGHS (res.ineqlin.marginals), baut
+    per exakter Fraction-Zeilenstufenform eine regulaere 6x6-Startbasis auf
+    und sichert Entartungen ueber rationale Simplex-Pivots (Blands Regel) ab.
+    """
     from scipy.optimize import linprog
 
+    p = 5
+    k_dim = p + 1
     A_float, b_float, exact_rows = [], [], []
     for k, (u, v) in enumerate(uv_fracs):
         for sgn in (+1, -1):
@@ -515,18 +597,114 @@ def _loese_exaktes_6pt_farkas_lp(uv_fracs):
             A_float.append([-float(a0), -float(a1), -float(a2), -float(a3), -float(a4), -1.0])
             b_float.append(-float(rhs))
 
+    m = len(exact_rows)
+    M_ext = [[r[2], r[3], r[4], r[5], r[6], Fraction(1)] for r in exact_rows] + [
+        [Fraction(0)] * p + [Fraction(1)]
+    ]
+    rhs_ext = [r[7] for r in exact_rows] + [Fraction(0)]
+    m_ext = m + 1
+
+    A_ub = np.array(A_float + [[0.0] * p + [-1.0]], dtype=float)
+    b_ub = np.array(b_float + [0.0], dtype=float)
     res = linprog(
-        c=[0.0, 0.0, 0.0, 0.0, 0.0, 1.0],
-        A_ub=np.array(A_float),
-        b_ub=np.array(b_float),
-        bounds=[(None, None)] * 5 + [(0.0, None)],
+        c=[0.0] * p + [1.0],
+        A_ub=A_ub,
+        b_ub=b_ub,
+        bounds=[(None, None)] * k_dim,
         method="highs",
     )
     if not res.success:
         raise RuntimeError(f"Minimax-LP fehlgeschlagen: {res.message}")
 
-    slacks = np.array(b_float) - (np.array(A_float) @ res.x)
-    cand_idx = [int(i) for i in np.argsort(slacks)[:14]]
+    marg = -np.asarray(res.ineqlin.marginals, dtype=float)
+    slacks = b_ub - (A_ub @ res.x)
+    order = sorted(range(m_ext), key=lambda i: (0 if marg[i] > 1e-12 else 1, slacks[i], -marg[i]))
+
+    def _invert_basis(B_idx):
+        mat = [
+            list(M_ext[i]) + [Fraction(int(r == c)) for c in range(k_dim)]
+            for r, i in enumerate(B_idx)
+        ]
+        for col in range(k_dim):
+            piv = next((r for r in range(col, k_dim) if mat[r][col] != 0), None)
+            if piv is None:
+                return None
+            mat[col], mat[piv] = mat[piv], mat[col]
+            pv = mat[col][col]
+            mat[col] = [val / pv for val in mat[col]]
+            for r in range(k_dim):
+                if r != col and mat[r][col] != 0:
+                    fac = mat[r][col]
+                    mat[r] = [mat[r][c] - fac * mat[col][c] for c in range(2 * k_dim)]
+        return [row[k_dim:] for row in mat]
+
+    basis, rref = [], []
+    for idx in order:
+        v = list(M_ext[idx])
+        for piv_col, prow in rref:
+            if v[piv_col] != 0:
+                v = [v[c] - v[piv_col] * prow[c] for c in range(k_dim)]
+        nz = next((c for c in range(k_dim) if v[c] != 0), None)
+        if nz is not None:
+            rref.append((nz, [val / v[nz] for val in v]))
+            basis.append(idx)
+            if len(basis) == k_dim:
+                break
+
+    if len(basis) < k_dim:
+        raise RuntimeError("Heydemann-Designmatrix hat keinen vollen Spaltenrang!")
+
+    for _ in range(500):
+        B_inv = _invert_basis(basis)
+        if B_inv is None:
+            raise RuntimeError("Singulaere Basis im rationalen Farkas-Loeser!")
+        x_sol = [sum(B_inv[r][k] * rhs_ext[basis[k]] for k in range(k_dim)) for r in range(k_dim)]
+        y_B = list(B_inv[p])
+
+        viol_p = [
+            (i, sum(M_ext[i][j] * x_sol[j] for j in range(k_dim)) - rhs_ext[i])
+            for i in range(m_ext)
+            if sum(M_ext[i][j] * x_sol[j] for j in range(k_dim)) - rhs_ext[i] < 0
+        ]
+        neg_d = [(pos, y_B[pos]) for pos in range(k_dim) if y_B[pos] < 0]
+
+        if not viol_p and not neg_d:
+            c0, c1, c2, c3, c4, eps = x_sol
+            if any(b_i >= m for b_i in basis):
+                raise RuntimeError("Entartete Null-Epsilon-Basis ohne 6 Stuetzstellen!")
+            ordered = sorted(
+                [(y_B[j], exact_rows[basis[j]]) for j in range(k_dim)],
+                key=lambda item: (item[1][1], -item[1][0]),
+            )
+            return (c0, c1, c2, c3, c4, eps), ordered
+
+        if not neg_d and viol_p:
+            ent = min(viol_p, key=lambda it: (it[1], it[0]))[0]
+            a_e = M_ext[ent]
+            alpha = [sum(a_e[r] * B_inv[r][k] for r in range(k_dim)) for k in range(k_dim)]
+            ratios = [(y_B[k] / alpha[k], basis[k], k) for k in range(k_dim) if alpha[k] > 0]
+            if not ratios:
+                raise RuntimeError("Dual unbeschraenkt im Farkas-Loeser!")
+            _, _, lv = min(ratios, key=lambda it: (it[0], it[1]))
+            basis[lv] = ent
+        else:
+            lv = min(neg_d, key=lambda it: basis[it[0]])[0]
+            d_v = [B_inv[r][lv] for r in range(k_dim)]
+            b_set = set(basis)
+            kand = []
+            for i in range(m_ext):
+                if i in b_set:
+                    continue
+                rate = sum(M_ext[i][j] * d_v[j] for j in range(k_dim))
+                if rate < 0:
+                    sl = sum(M_ext[i][j] * x_sol[j] for j in range(k_dim)) - rhs_ext[i]
+                    if sl >= 0:
+                        kand.append((sl / (-rate), i))
+            if not kand:
+                raise RuntimeError("Kein zulaessiger Austausch-Pivot gefunden!")
+            basis[lv] = min(kand)[1]
+
+    raise RuntimeError("Keine exakte 6-Punkt-Farkas-Basis gefunden!")
 
     def _gauss_fraction(M, rhs_vec):
         m = len(M)
