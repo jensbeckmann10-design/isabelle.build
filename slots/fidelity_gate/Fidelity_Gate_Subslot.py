@@ -287,10 +287,18 @@ def analysiere_fidelity_gate_slot(sm_mod, sp_mod, slot_key: str, use_cache: bool
     d_sh = np.asarray(sig["d_sheath_sig"], dtype=float)
     ion_flux = np.asarray(sig["ion_flux_sig"], dtype=float)
 
+    # N0 und das 4-Frame-Vorleck auf der ruhenden Rohmaske
     jl_vorlauf_raw = float(np.max(np.abs(jl_raw[vorlauf_mask]))) if np.any(vorlauf_mask) else 0.0
     jl_vorlauf_sig = float(np.max(np.abs(jl_sig[vorlauf_mask]))) if np.any(vorlauf_mask) else 0.0
     ec_vorlauf_raw = float(np.max(np.abs(ec_raw[vorlauf_mask]))) if np.any(vorlauf_mask) else 0.0
     ec_vorlauf_sig = float(np.max(np.abs(ec_sig[vorlauf_mask]))) if np.any(vorlauf_mask) else 0.0
+    quiet_ec_mask = np.abs(ec_raw) == 0.0
+    quiet_jl_mask = np.abs(jl_raw) == 0.0
+    ec_precursor_leak_sig = float(np.max(np.abs(ec_sig[quiet_ec_mask]))) if np.any(quiet_ec_mask) else 0.0
+    jl_precursor_leak_sig = float(np.max(np.abs(jl_sig[quiet_jl_mask]))) if np.any(quiet_jl_mask) else 0.0
+    nz_ec_idx = np.where(np.abs(ec_raw) > 0.0)[0]
+    onset_idx = int(nz_ec_idx[0]) if len(nz_ec_idx) > 0 else -1
+    tau_onset_s = float(tau_arr[onset_idx]) if onset_idx >= 0 else 0.0
     boxcar_diff_ec_max = float(np.max(np.abs(ec_raw - ec_sig)))
     boxcar_diff_jl_max = float(np.max(np.abs(jl_raw - jl_sig)))
 
@@ -317,13 +325,19 @@ def analysiere_fidelity_gate_slot(sm_mod, sp_mod, slot_key: str, use_cache: bool
     ed_probe = float(sig["ed_shift_sig"][int(np.argmax(np.abs(sig["dT_junction_sig"])))])
     negf_probe = solver_5g.loese_selbstkonsistentes_system(t_l_probe, t_r_probe, mu_L=15.0, ed_shift=ed_probe)
 
+    trapz_rand_res_5g = 0.0
     if hasattr(sm_mod, "pruefe_gitter_shift_adjungiertheit_5g"):
         adj_res = sm_mod.pruefe_gitter_shift_adjungiertheit_5g(solver_5g, T_L=t_l_probe, T_R=max(t_l_probe + 10.0, t_r_probe))
-        adj_err_5g = float(
-            adj_res.get("max_adjoint_err", adj_res.get("adjoint_err", 0.0))
-            if isinstance(adj_res, dict)
-            else adj_res
-        )
+        if isinstance(adj_res, dict):
+            adj_err_5g = float(
+                adj_res.get(
+                    "rect_adjoint_res_mev",
+                    adj_res.get("max_adjoint_err", adj_res.get("adjoint_err", 0.0)),
+                )
+            )
+            trapz_rand_res_5g = float(adj_res.get("trapz_rand_res_mev", 0.0))
+        else:
+            adj_err_5g = float(adj_res)
     else:
         rng = np.random.default_rng(2026)
         f_v = rng.normal(size=201) + 1j * rng.normal(size=201)
@@ -355,10 +369,14 @@ def analysiere_fidelity_gate_slot(sm_mod, sp_mod, slot_key: str, use_cache: bool
         "frames": int(len(t_arr)),
         "T_FRONT_s": t_front,
         "raw_vs_boxcar9_fidelity": {
+            "onset_frame_N0": onset_idx,
+            "tau_onset_s": tau_onset_s,
             "j_L_raw_vorlauf_max": jl_vorlauf_raw,
             "j_L_sig_boxcar9_vorlauf_max": jl_vorlauf_sig,
             "e_cpass_raw_vorlauf_max": ec_vorlauf_raw,
             "e_cpass_sig_boxcar9_vorlauf_max": ec_vorlauf_sig,
+            "j_L_sig_boxcar9_precursor_leak_max": jl_precursor_leak_sig,
+            "e_cpass_sig_boxcar9_precursor_leak_max": ec_precursor_leak_sig,
             "max_abs_diff_e_cpass_Vm": boxcar_diff_ec_max,
             "max_abs_diff_j_L_Nm": boxcar_diff_jl_max,
         },
@@ -383,6 +401,7 @@ def analysiere_fidelity_gate_slot(sm_mod, sp_mod, slot_key: str, use_cache: bool
             "max_grid_cons_res_mev": scba_grid_cons,
             "max_fixed_point_diff": scba_fp_diff,
             "grid_shift_adjoint_err": adj_err_5g,
+            "trapz_rand_res_mev": trapz_rand_res_5g,
         },
         "exact_farkas_scheitel_ec_uVm": {
             "c0": f"{c_opt[0].numerator}/{c_opt[0].denominator}",
@@ -473,10 +492,13 @@ def schreibe_fidelity_outputs(ziel_dir: str, dat: dict):
     axes[0, 0].set_ylabel("E_cpass [uV/m]", color="#E0E1DD")
     axes[0, 0].legend(facecolor="#0B132B", edgecolor="#2B3A67", labelcolor="#E0E1DD", fontsize=7.5)
 
-    z_m = (tau >= -0.10) & (tau <= 0.16)
-    axes[0, 1].plot(tau[z_m], np.abs(sig["j_L_raw"][z_m]), color="#00F5D4", lw=2.0, label="|j_L_raw| (Vorlauf == 0)")
-    axes[0, 1].plot(tau[z_m], np.abs(sig["j_L_sig"][z_m]), color="#FFD166", ls="--", lw=1.7, label="|j_L_sig| (Boxcar-9 Randleck)")
-    axes[0, 1].set_title("B. T_FRONT-Randzoom: Drehimpulsstrom j_L_raw vs. j_L_sig", color="#90E0EF", fontsize=10.1)
+    t_on = summ["raw_vs_boxcar9_fidelity"]["tau_onset_s"]
+    z_m = (tau >= t_on - 0.10) & (tau <= t_on + 0.16)
+    axes[0, 1].plot(tau[z_m], np.abs(sig["j_L_raw"][z_m]), color="#00F5D4", lw=2.0, label="|j_L_raw| (vor N0 exakt 0)")
+    axes[0, 1].plot(tau[z_m], np.abs(sig["j_L_sig"][z_m]), color="#FFD166", ls="--", lw=1.7, label="|j_L_sig| (4-Frame Boxcar-9 Vorleck)")
+    axes[0, 1].axvline(t_on, color="#00F5D4", ls=":", lw=1.0, label=f"NEGF-Onset N0 (tau={t_on:.3f} s)")
+    axes[0, 1].set_xlim(t_on - 0.10, t_on + 0.16)
+    axes[0, 1].set_title("B. NEGF-Onset-Zoom (N0): Drehimpulsstrom j_L_raw vs. j_L_sig", color="#90E0EF", fontsize=10.1)
     axes[0, 1].set_ylabel("|J_L| [N/m]", color="#E0E1DD")
     axes[0, 1].legend(facecolor="#0B132B", edgecolor="#2B3A67", labelcolor="#E0E1DD", fontsize=7.5)
 
