@@ -399,13 +399,17 @@ proof -
 
   have p4_eq: "(u ^ 2) ^ 2 = u ^ 4"
     unfolding power_mult[symmetric] by simp
-  show "u ^ 4 = (u * u) * (u * u)"
+  show p4: "u ^ 4 = (u * u) * (u * u)"
     unfolding p4_eq[symmetric] power2_eq_square ..
 
-  have p6_eq: "(u ^ 2) ^ 3 = u ^ 6"
-    unfolding power_mult[symmetric] by simp
-  show "u ^ 6 = (u * u) * ((u * u) * (u * u))"
-    unfolding p6_eq[symmetric] p3 power2_eq_square ..
+  have h24: "(2 :: nat) + 4 = 6" by simp
+  have "u ^ 6 = u ^ ((2 :: nat) + 4)"
+    by (rule arg_cong[where f = "\<lambda>n. u ^ n", OF h24[symmetric]])
+  also have "... = (u ^ 2) * (u ^ 4)"
+    by (rule power_add)
+  also have "... = (u * u) * ((u * u) * (u * u))"
+    unfolding hu2 p4 ..
+  finally show "u ^ 6 = (u * u) * ((u * u) * (u * u))" .
 qed
 
 definition kirchhoff_plate_stress_cu :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
