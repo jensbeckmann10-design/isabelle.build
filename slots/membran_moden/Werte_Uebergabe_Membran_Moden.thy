@@ -334,19 +334,74 @@ qed
 
 (* --- 3. Foeppl-von-Karman Platte-zu-Membran-Zugversteifung (Kubisch) --- *)
 
+lemma div_eq_div_from_cross:
+  fixes a b c d :: real
+  assumes hb: "b \<noteq> 0"
+    and hd: "d \<noteq> 0"
+    and hcross: "a * d = c * b"
+  shows "a / b = c / d"
+proof -
+  have "(a / b) * d = (a * d) / b"
+    by (rule times_divide_eq_left)
+  also have "... = (c * b) / b"
+    by (rule arg_cong[where f = "\<lambda>x. x / b", OF hcross])
+  also have "... = c"
+    by (rule nonzero_mult_div_cancel_right[OF hb])
+  finally have s1: "(a / b) * d = c" .
+  have "a / b = ((a / b) * d) / d"
+    by (rule nonzero_mult_div_cancel_right[OF hd, symmetric])
+  also have "... = c / d"
+    by (rule arg_cong[where f = "\<lambda>x. x / d", OF s1])
+  finally show "a / b = c / d" .
+qed
+
+lemma div_lt_div_from_cross:
+  fixes a b c d :: real
+  assumes hb: "0 < b"
+    and hd: "0 < d"
+    and hcross: "a * d < c * b"
+  shows "a / b < c / d"
+proof -
+  have hb_neq: "b \<noteq> 0" using hb by linarith
+  have hd_neq: "d \<noteq> 0" using hd by linarith
+  have s1: "(a * d) / b < (c * b) / b"
+    by (rule divide_strict_right_mono[OF hcross hb])
+  have eq_l1: "(a / b) * d = (a * d) / b"
+    by (rule times_divide_eq_left)
+  have eq_r1: "(c * b) / b = c"
+    by (rule nonzero_mult_div_cancel_right[OF hb_neq])
+  have s2: "(a / b) * d < c"
+    using s1 unfolding eq_l1[symmetric] eq_r1 .
+  have s3: "((a / b) * d) / d < c / d"
+    by (rule divide_strict_right_mono[OF s2 hd])
+  have eq_l2: "((a / b) * d) / d = a / b"
+    by (rule nonzero_mult_div_cancel_right[OF hd_neq])
+  show "a / b < c / d"
+    using s3 unfolding eq_l2 .
+qed
+
 lemma real_pow3_4_6_expand:
   fixes u :: real
   shows "u ^ 3 = u * (u * u)"
     and "u ^ 4 = (u * u) * (u * u)"
     and "u ^ 6 = (u * u) * ((u * u) * (u * u))"
 proof -
-  have n3: "(3 :: nat) = Suc 2" by simp
-  show p3: "u ^ 3 = u * (u * u)"
-    unfolding n3 by (simp add: power2_eq_square)
+  have h12: "(1 :: nat) + 2 = 3" by simp
+  have hu1: "u ^ 1 = u" by simp
+  have hu2: "u ^ 2 = u * u" by (rule power2_eq_square)
+  have "u ^ 3 = u ^ ((1 :: nat) + 2)"
+    by (rule arg_cong[where f = "\<lambda>n. u ^ n", OF h12[symmetric]])
+  also have "... = (u ^ 1) * (u ^ 2)"
+    by (rule power_add)
+  also have "... = u * (u * u)"
+    unfolding hu1 hu2 ..
+  finally show p3: "u ^ 3 = u * (u * u)" .
+
   have p4_eq: "(u ^ 2) ^ 2 = u ^ 4"
     unfolding power_mult[symmetric] by simp
   show "u ^ 4 = (u * u) * (u * u)"
     unfolding p4_eq[symmetric] power2_eq_square ..
+
   have p6_eq: "(u ^ 2) ^ 3 = u ^ 6"
     unfolding power_mult[symmetric] by simp
   show "u ^ 6 = (u * u) * ((u * u) * (u * u))"
@@ -371,6 +426,10 @@ lemma fvk_membrane_caps_kirchhoff_singularity:
     and "fvk_membrane_stress_cu E_mpa p_mpa R_m d1_m
          < kirchhoff_plate_stress_cu p_mpa R_m d1_m"
 proof -
+  let ?b = "4 * (d1_m ^ 2)"
+  let ?d = "?b ^ 3"
+  let ?k = "4 * (p_mpa ^ 2) * (R_m ^ 2) * (d1_m ^ 2)"
+
   have hp_neq: "p_mpa \<noteq> 0" using hp by linarith
   have hR_neq: "R_m \<noteq> 0" using hR by linarith
   have hd1_neq: "d1_m \<noteq> 0" using hd1 by linarith
@@ -383,77 +442,58 @@ proof -
   have hnum_pos: "0 < E_mpa * (p_mpa ^ 2) * (R_m ^ 2)"
     by (rule mult_pos_pos[OF hEp2_pos hR2_pos])
   have h4_pos: "(0 :: real) < 4" by simp
-  have hden_pos: "0 < 4 * (d1_m ^ 2)"
+  have hden_pos: "0 < ?b"
     by (rule mult_pos_pos[OF h4_pos hd2_pos])
   show "0 < fvk_membrane_stress_cu E_mpa p_mpa R_m d1_m"
     unfolding fvk_membrane_stress_cu_def
     by (rule divide_pos_pos[OF hnum_pos hden_pos])
 
-  have hp2R2_pos: "0 < (p_mpa ^ 2) * (R_m ^ 2)"
-    by (rule mult_pos_pos[OF hp2_pos hR2_pos])
-  have h_num_lt:
-    "(16 * E_mpa * (d1_m ^ 4)) * ((p_mpa ^ 2) * (R_m ^ 2))
-     < (27 * p_mpa * (R_m ^ 4)) * ((p_mpa ^ 2) * (R_m ^ 2))"
-    by (rule mult_strict_right_mono[OF h_thin hp2R2_pos])
-  have hd4_pos: "0 < (d1_m ^ 2) * (d1_m ^ 2)"
-    by (rule mult_pos_pos[OF hd2_pos hd2_pos])
-  have hd6_pos: "0 < (d1_m ^ 2) * ((d1_m ^ 2) * (d1_m ^ 2))"
-    by (rule mult_pos_pos[OF hd2_pos hd4_pos])
-  have h64_pos: "(0 :: real) < 64" by simp
-  have hden64_pos: "0 < 64 * ((d1_m ^ 2) * ((d1_m ^ 2) * (d1_m ^ 2)))"
-    by (rule mult_pos_pos[OF h64_pos hd6_pos])
+  have hb2_pos: "0 < ?b * ?b"
+    by (rule mult_pos_pos[OF hden_pos hden_pos])
+  have hd_prod_pos: "0 < ?b * (?b * ?b)"
+    by (rule mult_pos_pos[OF hden_pos hb2_pos])
+  have hd_pos: "0 < ?d"
+    unfolding real_pow3_4_6_expand(1) by (rule hd_prod_pos)
 
-  have h_div_lt:
-    "((16 * E_mpa * (d1_m ^ 4)) * ((p_mpa ^ 2) * (R_m ^ 2)))
-     / (64 * ((d1_m ^ 2) * ((d1_m ^ 2) * (d1_m ^ 2))))
-     < ((27 * p_mpa * (R_m ^ 4)) * ((p_mpa ^ 2) * (R_m ^ 2)))
-       / (64 * ((d1_m ^ 2) * ((d1_m ^ 2) * (d1_m ^ 2))))"
-    by (rule divide_strict_right_mono[OF h_num_lt hden64_pos])
+  have h4p2_pos: "0 < 4 * (p_mpa ^ 2)"
+    by (rule mult_pos_pos[OF h4_pos hp2_pos])
+  have h4p2R2_pos: "0 < 4 * (p_mpa ^ 2) * (R_m ^ 2)"
+    by (rule mult_pos_pos[OF h4p2_pos hR2_pos])
+  have hk_pos: "0 < ?k"
+    by (rule mult_pos_pos[OF h4p2R2_pos hd2_pos])
 
-  have h16d4_neq: "16 * ((d1_m ^ 2) * (d1_m ^ 2)) \<noteq> 0"
-    using hd4_pos by linarith
-  have lhs_id:
-    "((16 * E_mpa * (d1_m ^ 4)) * ((p_mpa ^ 2) * (R_m ^ 2)))
-     / (64 * ((d1_m ^ 2) * ((d1_m ^ 2) * (d1_m ^ 2))))
-     = fvk_membrane_stress_cu E_mpa p_mpa R_m d1_m"
-  proof -
-    have n_eq:
-      "(16 * E_mpa * (d1_m ^ 4)) * ((p_mpa ^ 2) * (R_m ^ 2))
-       = (E_mpa * (p_mpa ^ 2) * (R_m ^ 2)) * (16 * ((d1_m ^ 2) * (d1_m ^ 2)))"
-      unfolding real_pow3_4_6_expand power2_eq_square by (simp add: algebra_simps)
-    have d_eq:
-      "64 * ((d1_m ^ 2) * ((d1_m ^ 2) * (d1_m ^ 2)))
-       = (4 * (d1_m ^ 2)) * (16 * ((d1_m ^ 2) * (d1_m ^ 2)))"
-      by (simp add: algebra_simps)
-    show ?thesis
-      unfolding fvk_membrane_stress_cu_def n_eq d_eq
-      using h16d4_neq by simp
-  qed
+  have h_mul_k:
+    "(16 * E_mpa * (d1_m ^ 4)) * ?k < (27 * p_mpa * (R_m ^ 4)) * ?k"
+    by (rule mult_strict_right_mono[OF h_thin hk_pos])
+  have id_ad:
+    "(16 * E_mpa * (d1_m ^ 4)) * ?k
+     = (E_mpa * (p_mpa ^ 2) * (R_m ^ 2)) * ?d"
+    unfolding real_pow3_4_6_expand power2_eq_square by (simp add: algebra_simps)
+  have id_cb:
+    "(27 * p_mpa * (R_m ^ 4)) * ?k
+     = ((3 * p_mpa * (R_m ^ 2)) ^ 3) * ?b"
+    unfolding real_pow3_4_6_expand power2_eq_square by (simp add: algebra_simps)
+  have h_cross:
+    "(E_mpa * (p_mpa ^ 2) * (R_m ^ 2)) * ?d
+     < ((3 * p_mpa * (R_m ^ 2)) ^ 3) * ?b"
+    using h_mul_k unfolding id_ad id_cb .
 
-  have rhs_id:
-    "((27 * p_mpa * (R_m ^ 4)) * ((p_mpa ^ 2) * (R_m ^ 2)))
-     / (64 * ((d1_m ^ 2) * ((d1_m ^ 2) * (d1_m ^ 2))))
-     = kirchhoff_plate_stress_cu p_mpa R_m d1_m"
-  proof -
-    have base_frac:
-      "kirchhoff_sigma_b p_mpa R_m d1_m
-       = (3 * p_mpa * (R_m ^ 2)) / (4 * (d1_m ^ 2))"
-      unfolding kirchhoff_sigma_b_def power_divide by simp
-    have num_cu:
-      "(3 * p_mpa * (R_m ^ 2)) ^ 3
-       = (27 * p_mpa * (R_m ^ 4)) * ((p_mpa ^ 2) * (R_m ^ 2))"
-      unfolding real_pow3_4_6_expand power2_eq_square by (simp add: algebra_simps)
-    have den_cu:
-      "(4 * (d1_m ^ 2)) ^ 3
-       = 64 * ((d1_m ^ 2) * ((d1_m ^ 2) * (d1_m ^ 2)))"
-      unfolding real_pow3_4_6_expand power2_eq_square by (simp add: algebra_simps)
-    show ?thesis
-      unfolding kirchhoff_plate_stress_cu_def base_frac power_divide num_cu den_cu ..
-  qed
+  have h_frac_lt:
+    "(E_mpa * (p_mpa ^ 2) * (R_m ^ 2)) / ?b
+     < ((3 * p_mpa * (R_m ^ 2)) ^ 3) / ?d"
+    by (rule div_lt_div_from_cross[OF hden_pos hd_pos h_cross])
+
+  have base_frac:
+    "kirchhoff_sigma_b p_mpa R_m d1_m = (3 * p_mpa * (R_m ^ 2)) / ?b"
+    unfolding kirchhoff_sigma_b_def power_divide by simp
+  have rhs_frac:
+    "kirchhoff_plate_stress_cu p_mpa R_m d1_m
+     = ((3 * p_mpa * (R_m ^ 2)) ^ 3) / ?d"
+    unfolding kirchhoff_plate_stress_cu_def base_frac power_divide ..
 
   show "fvk_membrane_stress_cu E_mpa p_mpa R_m d1_m
         < kirchhoff_plate_stress_cu p_mpa R_m d1_m"
-    using h_div_lt unfolding lhs_id rhs_id .
+    unfolding fvk_membrane_stress_cu_def rhs_frac by (rule h_frac_lt)
 qed
 
 (* --- 4. 2D-Bessel-Chladni-Eigenmoden (m = |ell|, n) & HHT-Resonanzluecke --- *)
@@ -480,46 +520,72 @@ lemma bessel_mode_monotonic_and_resonance_gap:
          = (alpha_1 * v_sound) / (R_m * omega_hht)"
     and "M_gap < (bessel_mode_freq_hz alpha_1 v_sound R_m) / (hht_ref_freq_hz omega_hht)"
 proof -
+  let ?fb = "bessel_mode_freq_hz alpha_1 v_sound R_m"
+  let ?fh = "hht_ref_freq_hz omega_hht"
+
   have hpi_pos: "0 < pi" by (rule pi_gt_zero)
-  have hpi_neq: "pi \<noteq> 0" using hpi_pos by linarith
   have h2pi_pos: "0 < 2 * pi" using hpi_pos by linarith
-  have h2pi_neq: "(2 :: real) * pi \<noteq> 0" using hpi_neq by simp
-  have hden_grp: "0 < (2 * pi) * R_m"
-    by (rule mult_pos_pos[OF h2pi_pos hR])
-  have hden_eq: "(2 * pi) * R_m = 2 * pi * R_m"
-    by (simp add: mult.assoc)
+  have h2pi_neq: "2 * pi \<noteq> 0" using h2pi_pos by linarith
   have hden_pos: "0 < 2 * pi * R_m"
-    using hden_grp unfolding hden_eq .
+    by (rule mult_pos_pos[OF h2pi_pos hR])
+  have hden_neq: "2 * pi * R_m \<noteq> 0"
+    using hden_pos by linarith
 
   have hnum1_pos: "0 < alpha_1 * v_sound"
     by (rule mult_pos_pos[OF ha1 hvs])
-  show "0 < bessel_mode_freq_hz alpha_1 v_sound R_m"
+  show "0 < ?fb"
     unfolding bessel_mode_freq_hz_def
     by (rule divide_pos_pos[OF hnum1_pos hden_pos])
 
   have hnum_lt: "alpha_1 * v_sound < alpha_2 * v_sound"
     by (rule mult_strict_right_mono[OF ha12 hvs])
-  show "bessel_mode_freq_hz alpha_1 v_sound R_m
-        < bessel_mode_freq_hz alpha_2 v_sound R_m"
+  show "?fb < bessel_mode_freq_hz alpha_2 v_sound R_m"
     unfolding bessel_mode_freq_hz_def
     by (rule divide_strict_right_mono[OF hnum_lt hden_pos])
 
-  show "0 < hht_ref_freq_hz omega_hht"
+  show hfh_pos: "0 < ?fh"
     unfolding hht_ref_freq_hz_def
     by (rule divide_pos_pos[OF hom h2pi_pos])
-
-  have hR_neq: "R_m \<noteq> 0" using hR by linarith
-  have hom_neq: "omega_hht \<noteq> 0" using hom by linarith
-  show ratio_id:
-    "(bessel_mode_freq_hz alpha_1 v_sound R_m) / (hht_ref_freq_hz omega_hht)
-     = (alpha_1 * v_sound) / (R_m * omega_hht)"
-    unfolding bessel_mode_freq_hz_def hht_ref_freq_hz_def
-    using hpi_neq h2pi_neq hR_neq hom_neq by (simp add: field_simps)
+  have hfh_neq: "?fh \<noteq> 0"
+    using hfh_pos by linarith
 
   have hRom_pos: "0 < R_m * omega_hht"
     by (rule mult_pos_pos[OF hR hom])
   have hRom_neq: "R_m * omega_hht \<noteq> 0"
     using hRom_pos by linarith
+
+  have h_fb_mul: "?fb * (2 * pi * R_m) = alpha_1 * v_sound"
+  proof -
+    have "?fb * (2 * pi * R_m) = ((alpha_1 * v_sound) * (2 * pi * R_m)) / (2 * pi * R_m)"
+      unfolding bessel_mode_freq_hz_def by (rule times_divide_eq_left)
+    also have "... = alpha_1 * v_sound"
+      by (rule nonzero_mult_div_cancel_right[OF hden_neq])
+    finally show ?thesis .
+  qed
+
+  have h_fh_mul: "?fh * (2 * pi) = omega_hht"
+  proof -
+    have "?fh * (2 * pi) = (omega_hht * (2 * pi)) / (2 * pi)"
+      unfolding hht_ref_freq_hz_def by (rule times_divide_eq_left)
+    also have "... = omega_hht"
+      by (rule nonzero_mult_div_cancel_right[OF h2pi_neq])
+    finally show ?thesis .
+  qed
+
+  have h_cross_freq: "?fb * (R_m * omega_hht) = (alpha_1 * v_sound) * ?fh"
+  proof -
+    have "?fb * (R_m * omega_hht) = ?fb * (R_m * (?fh * (2 * pi)))"
+      by (rule arg_cong[where f = "\<lambda>x. ?fb * (R_m * x)", OF h_fh_mul[symmetric]])
+    also have "... = (?fb * (2 * pi * R_m)) * ?fh"
+      by (simp add: algebra_simps)
+    also have "... = (alpha_1 * v_sound) * ?fh"
+      by (rule arg_cong[where f = "\<lambda>x. x * ?fh", OF h_fb_mul])
+    finally show ?thesis .
+  qed
+
+  show ratio_id: "?fb / ?fh = (alpha_1 * v_sound) / (R_m * omega_hht)"
+    by (rule div_eq_div_from_cross[OF hfh_neq hRom_neq h_cross_freq])
+
   have h_div_gap:
     "(M_gap * (R_m * omega_hht)) / (R_m * omega_hht)
      < (alpha_1 * v_sound) / (R_m * omega_hht)"
@@ -527,7 +593,7 @@ proof -
   have h_cancel_M:
     "(M_gap * (R_m * omega_hht)) / (R_m * omega_hht) = M_gap"
     by (rule nonzero_mult_div_cancel_right[OF hRom_neq])
-  show "M_gap < (bessel_mode_freq_hz alpha_1 v_sound R_m) / (hht_ref_freq_hz omega_hht)"
+  show "M_gap < ?fb / ?fh"
     using h_div_gap unfolding h_cancel_M ratio_id[symmetric] .
 qed
 
@@ -550,13 +616,59 @@ lemma membrane_encoder_and_kapitza_bridge:
 proof -
   have hpi_pos: "0 < pi" by (rule pi_gt_zero)
   have hpi_neq: "pi \<noteq> 0" using hpi_pos by linarith
-  show "encoder_pos_um (membrane_disp_phase delta_d_um) = delta_d_um"
-    unfolding encoder_pos_um_def membrane_disp_phase_def
-    using hpi_neq by simp
-  show "membrane_disp_phase 20 = 2 * pi"
-    unfolding membrane_disp_phase_def by simp
-
   have h10_pos: "(0 :: real) < 10" by simp
+  have h10_neq: "(10 :: real) \<noteq> 0" by simp
+
+  have h_pi10: "((pi :: real) / 10) * 10 = pi"
+  proof -
+    have "((pi :: real) / 10) * 10 = (pi * 10) / 10"
+      by (rule times_divide_eq_left)
+    also have "... = pi"
+      by (rule nonzero_mult_div_cancel_right[OF h10_neq])
+    finally show ?thesis .
+  qed
+
+  have h_unit: "((10 :: real) / pi) * (pi / 10) = 1"
+  proof -
+    have h_comm: "(10 :: real) * (pi / 10) = (pi / 10) * 10"
+      by (rule mult.commute)
+    have "((10 :: real) / pi) * (pi / 10) = (10 * (pi / 10)) / pi"
+      by (rule times_divide_eq_left)
+    also have "... = ((pi / 10) * 10) / pi"
+      by (rule arg_cong[where f = "\<lambda>x. x / pi", OF h_comm])
+    also have "... = pi / pi"
+      by (rule arg_cong[where f = "\<lambda>x. x / pi", OF h_pi10])
+    also have "... = 1"
+      by (rule divide_self[OF hpi_neq])
+    finally show ?thesis .
+  qed
+
+  show "encoder_pos_um (membrane_disp_phase delta_d_um) = delta_d_um"
+  proof -
+    have "encoder_pos_um (membrane_disp_phase delta_d_um)
+          = (((10 / pi) * (pi / 10)) * delta_d_um)"
+      unfolding encoder_pos_um_def membrane_disp_phase_def
+      by (rule mult.assoc[symmetric])
+    also have "... = 1 * delta_d_um"
+      by (rule arg_cong[where f = "\<lambda>x. x * delta_d_um", OF h_unit])
+    also have "... = delta_d_um"
+      by simp
+    finally show ?thesis .
+  qed
+
+  show "membrane_disp_phase 20 = 2 * pi"
+  proof -
+    have h20_split: "pi * (20 :: real) = (2 * pi) * 10"
+      by (simp add: algebra_simps)
+    have "membrane_disp_phase 20 = (pi * 20) / 10"
+      unfolding membrane_disp_phase_def by (rule times_divide_eq_left)
+    also have "... = ((2 * pi) * 10) / 10"
+      by (rule arg_cong[where f = "\<lambda>x. x / 10", OF h20_split])
+    also have "... = 2 * pi"
+      by (rule nonzero_mult_div_cancel_right[OF h10_neq])
+    finally show ?thesis .
+  qed
+
   have hscale_pos: "0 < pi / 10"
     by (rule divide_pos_pos[OF hpi_pos h10_pos])
   have hscale_nn: "0 \<le> pi / 10"
