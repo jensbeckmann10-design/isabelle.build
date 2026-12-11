@@ -341,8 +341,10 @@ proof -
   have hc_nn: "0 \<le> ?c" using hc_pos by linarith
   have hc_sq_mul: "?c * ?c = 1 - ?s ^ 2"
     unfolding cos_theta_eff_5h_def using h_om_s2_nn by simp
+  have hc2_eq: "?c ^ 2 = ?c * ?c"
+    by (rule power2_eq_square)
   have hc_sq: "?c ^ 2 = 1 - ?s ^ 2"
-    unfolding power2_eq_square by (rule hc_sq_mul)
+    unfolding hc2_eq by (rule hc_sq_mul)
 
   have hc_lt1: "?c < 1"
   proof (rule ccontr)
