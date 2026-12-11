@@ -463,7 +463,8 @@ proof -
   have tk_norm:
     "\<And>g. tinkham_G0_trans alpha_qed G_0 g
          = 1 / ((1 + (2 * alpha_qed * g) / G_0) ^ 2)"
-    unfolding tinkham_G0_trans_def by (simp add: algebra_simps)
+    unfolding tinkham_G0_trans_def
+    by (simp add: times_divide_eq_right times_divide_eq_left algebra_simps)
 
   have h1_pos: "(0 :: real) < 1" by simp
   have h2_pos: "(0 :: real) < 2" by simp
