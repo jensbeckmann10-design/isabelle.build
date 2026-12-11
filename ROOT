@@ -53,6 +53,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     "grasp_dualpol"
     "fidelity_gate"
     "membran_moden"
+    "planck_airy_5h"
     (* Weitere Subslot-Ordner unterhalb von slots/ hier ergaenzen *)
   theories
     algebra_am_gm_01
@@ -95,3 +96,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
    (* --- 9. Subslot Membran Moden (slots/membran_moden/) --- *)
     Werte_Uebergabe_Membran_Moden
     Vertex_Slot_Membran_Moden
+
+   (* --- 10. Subslot Planck Airy (slots/planck_airy_5h/) --- *)
+    Werte_Uebergabe_Planck_Airy_5H
+    Vertex_Slot_Planck_Airy_5H
