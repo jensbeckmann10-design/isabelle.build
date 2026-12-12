@@ -100,10 +100,16 @@ next
   have h_signed: "s * (y - fb_poly2 c0 c1 c2 u) \<le> eps"
   proof (rule disjE[OF h_s])
     assume hs1: "s = 1"
-    show ?thesis unfolding hs1 using h_hi by linarith
+    have h_id1: "1 * (y - fb_poly2 c0 c1 c2 u) = y - fb_poly2 c0 c1 c2 u"
+      by simp
+    show ?thesis
+      unfolding hs1 h_id1 by (rule h_hi)
   next
     assume hsm1: "s = - 1"
-    show ?thesis unfolding hsm1 using h_lo by linarith
+    have h_idm1: "(- 1) * (y - fb_poly2 c0 c1 c2 u) = fb_poly2 c0 c1 c2 u - y"
+      by simp
+    show ?thesis
+      unfolding hsm1 h_idm1 by (rule h_lo)
   qed
 
   have h_w_mul: "w * (s * (y - fb_poly2 c0 c1 c2 u)) \<le> w * eps"
@@ -277,31 +283,14 @@ proof -
     unfolding fb_db_screen_amp_def using hty_pos by linarith
 qed
 
-lemma fb_tanh_lt_one:
-  fixes x :: real
-  shows "tanh x < 1"
-proof -
-  have hexp_pos: "0 < exp x" by simp
-  have hexp_neg_pos: "0 < exp (- x)" by simp
-  have hcosh_pos: "0 < cosh x"
-    unfolding cosh_def using hexp_pos hexp_neg_pos by linarith
-  have hsinh_lt_cosh: "sinh x < cosh x"
-    unfolding sinh_def cosh_def using hexp_neg_pos by linarith
-  have hdiv: "sinh x / cosh x < cosh x / cosh x"
-    by (rule divide_strict_right_mono[OF hsinh_lt_cosh hcosh_pos])
-  have hself: "cosh x / cosh x = 1"
-    using hcosh_pos by simp
-  show ?thesis
-    unfolding tanh_def using hdiv hself by linarith
-qed
-
 lemma fb_helmholtz_trans_upper_inv:
   fixes x :: real
   assumes hx: "0 < x"
   shows "helmholtz_trans x < 1 / x"
 proof -
   have hx_neq: "x \<noteq> 0" using hx by linarith
-  have ht_lt1: "tanh x < 1" by (rule fb_tanh_lt_one)
+  have ht_lt1: "tanh x < 1"
+    by (rule tanh_strict_bounds_pos(2)[OF hx])
   have hdiv: "tanh x / x < 1 / x"
     by (rule divide_strict_right_mono[OF ht_lt1 hx])
   show ?thesis
