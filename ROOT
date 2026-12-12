@@ -54,6 +54,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     "fidelity_gate"
     "membran_moden"
     "planck_airy_5h"
+    "front_back_daempfung"
     (* Weitere Subslot-Ordner unterhalb von slots/ hier ergaenzen *)
   theories
     algebra_am_gm_01
@@ -100,3 +101,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
    (* --- 10. Subslot Planck Airy (slots/planck_airy_5h/) --- *)
     Werte_Uebergabe_Planck_Airy_5H
     Vertex_Slot_Planck_Airy_5H
+
+   (* --- 11. Subslot Front Back Daempfung (slots/front_back_daempfung/) --- *)
+    Werte_Uebergabe_Front_Back_Daempfung
+    Vertex_Slot_Front_Back_Daempfung
