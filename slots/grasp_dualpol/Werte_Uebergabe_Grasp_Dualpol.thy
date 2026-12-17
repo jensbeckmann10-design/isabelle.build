@@ -52,6 +52,25 @@ proof -
   show "s3 = 0" using hs3_z by simp
 qed
 
+(* Auf der Poincare-Kugel s1^2 + s2^2 + s3^2 <= 1 erzwingt reine Zirkularpolarisation
+   an Nord- und Suedpol (s3^2 = 1, sam_sigma = +-1) verschwindende Linearanteile s1 = s2 = 0 *)
+lemma poincare_circular_pole_implies_zero_linear:
+  fixes s1 s2 s3 :: real
+  assumes h_sphere: "s1 ^ 2 + s2 ^ 2 + s3 ^ 2 \<le> 1"
+    and h_pole: "s3 ^ 2 = 1"
+  shows "s1 = 0"
+    and "s2 = 0"
+proof -
+  have hs1_nn: "0 \<le> s1 ^ 2" by simp
+  have hs2_nn: "0 \<le> s2 ^ 2" by simp
+  have hs1_z: "s1 ^ 2 = 0"
+    using h_sphere h_pole hs1_nn hs2_nn by linarith
+  have hs2_z: "s2 ^ 2 = 0"
+    using h_sphere h_pole hs1_nn hs2_nn by linarith
+  show "s1 = 0" using hs1_z by simp
+  show "s2 = 0" using hs2_z by simp
+qed
+
 (* --- 2. Dualpol-Chiralitaet & Beth-Spin-Orbit-Drehimpuls (ell + sam) --- *)
 
 definition beth_jz_hbar :: "real \<Rightarrow> real \<Rightarrow> real" where
