@@ -67,8 +67,9 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     Werte_Uebergabe_Dunkelfenster
     Vertex_Heydemann_Slot_Dunkelfenster
 
-    (* --- 2. Einheiten-, Millikan- & Landauer-Quantenport-Bruecke (slots/) --- *)
+    (* --- 2. Einheiten-, Millikan-, Landauer- & Driftfreie OES-Boltzmann-Bruecke (slots/) --- *)
     Drehimpuls_Quantenport_Bridge
+    OES_Boltzmann_Driftfrei_Bridge
 
     (* --- 3. Live-Zwei-Linien-OES Subslot Kobalt (slots/oes_kobalt_50c/) --- *)
     Werte_Uebergabe_OES_Kobalt_50C
