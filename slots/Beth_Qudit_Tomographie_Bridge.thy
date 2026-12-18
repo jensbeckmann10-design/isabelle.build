@@ -2,7 +2,7 @@ theory Beth_Qudit_Tomographie_Bridge
   imports
     Chiral_Magneto_Suite.Toolbar_API_Core
     Chiral_Magneto_Suite.Spintronic_Sammeltheorie
-    Werte_Uebergabe_Grasp_Dualpol
+    Beth_Qudit_Tomographie_Bridge
 begin
 
 (* =========================================================================
