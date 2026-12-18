@@ -1460,4 +1460,1204 @@ proof -
     by (rule ring_pythagoras_norm_sq[where N = 32 and f = f])
 qed
 
+(* =========================================================================
+   BAUSTEIN 3 VON 5:
+     3.1 Diskrete Winkelgitter-Trigonometrie ring_phi & zeitunabhaengiges
+         Zwei-Knoten-Nichtverschwindungslemma (0 < 2 * k_tr_r < pi)
+     3.2 Raeumliche update_schild-Paritaet aus Spintronic.py (ell_bessel_sgn,
+         Ungerade Moden auf J_even / 1D-Summe vs. Gerade Moden auf 2D-J_odd)
+     3.3 Strikte 32-Punkte-Normpositivitaet & antipodale Vorzeichentrennung
+         fuer alle OAM-Ordnungen 1 <= m <= 15 + Kobalt-50C-Ringzertifikat
+   ========================================================================= *)
+
+(* --- 3.1 Gitter-Kongruenz, Winkelspiegelung & Zwei-Knoten-Trigonometrie --- *)
+
+lemma ring_inner_prod_cong_left:
+  fixes N :: nat
+    and u ua v :: "nat \<Rightarrow> real"
+  assumes h_eq: "\<And>w. w < N \<Longrightarrow> u w = ua w"
+  shows "ring_inner_prod N u v = ring_inner_prod N ua v"
+  unfolding ring_inner_prod_def
+proof (rule sum.cong[OF refl])
+  fix w :: nat
+  assume "w \<in> {..<N}"
+  then have hw: "w < N" by simp
+  have hu: "u w = ua w"
+    by (rule h_eq[OF hw])
+  show "u w * v w = ua w * v w"
+    unfolding hu ..
+qed
+
+lemma ring_negated_on_grid_inner_prod:
+  fixes N :: nat
+    and u ref :: "nat \<Rightarrow> real"
+  assumes h_neg: "\<And>w. w < N \<Longrightarrow> u w = - ref w"
+  shows "ring_inner_prod N u ref = - ring_norm_sq N ref"
+proof -
+  have h_cong:
+    "ring_inner_prod N u ref = ring_inner_prod N (\<lambda>w. (- 1) * ref w) ref"
+  proof (rule ring_inner_prod_cong_left)
+    fix w :: nat
+    assume hw: "w < N"
+    have hu: "u w = - ref w"
+      by (rule h_neg[OF hw])
+    show "u w = (- 1) * ref w"
+      unfolding hu by simp
+  qed
+  have h_sc:
+    "ring_inner_prod N (\<lambda>w. (- 1) * ref w) ref = (- 1) * ring_inner_prod N ref ref"
+    by (rule ring_inner_prod_scale_left[where N = N and c = "- 1" and f = ref and g = ref])
+  show ?thesis
+    unfolding h_cong h_sc ring_norm_sq_def by simp
+qed
+
+lemma ring_same_on_grid_inner_prod:
+  fixes N :: nat
+    and u ref :: "nat \<Rightarrow> real"
+  assumes h_id: "\<And>w. w < N \<Longrightarrow> u w = ref w"
+  shows "ring_inner_prod N u ref = ring_norm_sq N ref"
+proof -
+  have h_cong: "ring_inner_prod N u ref = ring_inner_prod N ref ref"
+    by (rule ring_inner_prod_cong_left[OF h_id])
+  show ?thesis
+    unfolding h_cong ring_norm_sq_def ..
+qed
+
+lemma ring_norm_sq_pos_from_two_candidates:
+  fixes N wa wb :: nat
+    and f :: "nat \<Rightarrow> real"
+  assumes hwa: "wa < N"
+    and hwb: "wb < N"
+    and h_or: "f wa \<noteq> 0 \<or> f wb \<noteq> 0"
+  shows "0 < ring_norm_sq N f"
+proof (rule disjE[OF h_or])
+  assume h_fa: "f wa \<noteq> 0"
+  show "0 < ring_norm_sq N f"
+    by (rule ring_norm_sq_nonneg_and_witness_pos(2)[where N = N and wk = wa and f = f, OF hwa h_fa])
+next
+  assume h_fb: "f wb \<noteq> 0"
+  show "0 < ring_norm_sq N f"
+    by (rule ring_norm_sq_nonneg_and_witness_pos(2)[where N = N and wk = wb and f = f, OF hwb h_fb])
+qed
+
+lemma ring_scaled_mirror_even_odd_and_sum:
+  fixes N w :: nat
+    and s :: real
+    and f :: "nat \<Rightarrow> real"
+  shows "(\<Sum>u < N. s * f (ring_mirror N u)) = s * (\<Sum>u < N. f u)"
+    and "w < N \<Longrightarrow> ring_even_part N (\<lambda>u. s * f (ring_mirror N u)) w = s * ring_even_part N f w"
+    and "w < N \<Longrightarrow> ring_odd_part N (\<lambda>u. s * f (ring_mirror N u)) w = (- s) * ring_odd_part N f w"
+proof -
+  have h_mir_sum: "(\<Sum>u < N. f (ring_mirror N u)) = (\<Sum>u < N. f u)"
+    by (rule ring_mirror_sum_invariance[where N = N and g = f])
+  have "(\<Sum>u < N. s * f (ring_mirror N u)) = s * (\<Sum>u < N. f (ring_mirror N u))"
+    by (rule sum_distrib_left[symmetric])
+  also have "... = s * (\<Sum>u < N. f u)"
+    unfolding h_mir_sum ..
+  finally show "(\<Sum>u < N. s * f (ring_mirror N u)) = s * (\<Sum>u < N. f u)" .
+
+  show "w < N \<Longrightarrow> ring_even_part N (\<lambda>u. s * f (ring_mirror N u)) w = s * ring_even_part N f w"
+  proof -
+    assume hw: "w < N"
+    have h_inv: "ring_mirror N (ring_mirror N w) = w"
+      by (rule ring_mirror_involutive[OF hw])
+    have h_fac:
+      "s * f (ring_mirror N w) + s * f w = s * (f w + f (ring_mirror N w))"
+    proof -
+      have "s * f (ring_mirror N w) + s * f w = s * (f (ring_mirror N w) + f w)"
+        by (rule distrib_left[symmetric])
+      also have "... = s * (f w + f (ring_mirror N w))"
+        unfolding add.commute[of "f (ring_mirror N w)" "f w"] ..
+      finally show ?thesis .
+    qed
+    have "ring_even_part N (\<lambda>u. s * f (ring_mirror N u)) w
+          = (1 / 2) * (s * f (ring_mirror N w) + s * f w)"
+      unfolding ring_even_part_def h_inv ..
+    also have "... = (1 / 2) * (s * (f w + f (ring_mirror N w)))"
+      unfolding h_fac ..
+    also have "... = s * ((1 / 2) * (f w + f (ring_mirror N w)))"
+      by (simp only: mult.assoc mult.commute mult.left_commute)
+    also have "... = s * ring_even_part N f w"
+      unfolding ring_even_part_def ..
+    finally show "ring_even_part N (\<lambda>u. s * f (ring_mirror N u)) w = s * ring_even_part N f w" .
+  qed
+
+  show "w < N \<Longrightarrow> ring_odd_part N (\<lambda>u. s * f (ring_mirror N u)) w = (- s) * ring_odd_part N f w"
+  proof -
+    assume hw: "w < N"
+    have h_inv: "ring_mirror N (ring_mirror N w) = w"
+      by (rule ring_mirror_involutive[OF hw])
+    have h_fac:
+      "s * f (ring_mirror N w) - s * f w = s * (f (ring_mirror N w) - f w)"
+      by (rule right_diff_distrib[symmetric])
+    have h_swap:
+      "(1 / 2) * (f (ring_mirror N w) - f w) = - ((1 / 2) * (f w - f (ring_mirror N w)))"
+      by (rule real_half_identities(3))
+    have "ring_odd_part N (\<lambda>u. s * f (ring_mirror N u)) w
+          = (1 / 2) * (s * f (ring_mirror N w) - s * f w)"
+      unfolding ring_odd_part_def h_inv ..
+    also have "... = (1 / 2) * (s * (f (ring_mirror N w) - f w))"
+      unfolding h_fac ..
+    also have "... = s * ((1 / 2) * (f (ring_mirror N w) - f w))"
+      by (simp only: mult.assoc mult.commute mult.left_commute)
+    also have "... = s * (- ring_odd_part N f w)"
+      unfolding ring_odd_part_def[symmetric] h_swap ..
+    also have "... = (- s) * ring_odd_part N f w"
+      by simp
+    finally show "ring_odd_part N (\<lambda>u. s * f (ring_mirror N u)) w = (- s) * ring_odd_part N f w" .
+  qed
+qed
+
+definition ring_phi :: "nat \<Rightarrow> nat \<Rightarrow> real" where
+  "ring_phi N w = (2 * pi * real w) / real N"
+
+lemma ring_phi_mirror_eval:
+  fixes N w :: nat
+  shows "ring_phi N 0 = 0"
+    and "\<lbrakk>0 < w; w < N\<rbrakk> \<Longrightarrow> ring_phi N (ring_mirror N w) = 2 * pi - ring_phi N w"
+proof -
+  show "ring_phi N 0 = 0"
+    unfolding ring_phi_def by simp
+
+  show "\<lbrakk>0 < w; w < N\<rbrakk> \<Longrightarrow> ring_phi N (ring_mirror N w) = 2 * pi - ring_phi N w"
+  proof -
+    assume hw_pos: "0 < w" and hw_lt: "w < N"
+    have hN_pos: "0 < N"
+      using hw_lt by linarith
+    have hrN_pos: "(0 :: real) < real N"
+      using hN_pos by simp
+    have hrN_neq: "real N \<noteq> (0 :: real)"
+      using hrN_pos by linarith
+    have hw_nz: "w \<noteq> 0"
+      using hw_pos by linarith
+
+    have hmir_raw: "ring_mirror N w = (if w = 0 then 0 else N - w)"
+      by (rule ring_mirror_if_eval[OF hw_lt])
+    have hmir_if: "(if w = 0 then 0 else N - w) = N - w"
+      by (rule if_not_P[OF hw_nz])
+    have hmir: "ring_mirror N w = N - w"
+      unfolding hmir_raw hmir_if ..
+
+    have h_nat_sum: "(N - w) + w = N"
+      using hw_lt by linarith
+    have "real ((N - w) + w) = real N"
+      unfolding h_nat_sum ..
+    then have "real (N - w) + real w = real N"
+      by simp
+    then have h_real_diff: "real (N - w) = real N - real w"
+      by linarith
+
+    have h_canc: "((2 * pi) * real N) / real N = 2 * pi"
+      by (rule nonzero_mult_div_cancel_right[OF hrN_neq])
+
+    have "ring_phi N (ring_mirror N w) = (2 * pi * (real N - real w)) / real N"
+      unfolding hmir ring_phi_def h_real_diff ..
+    also have "... = (2 * pi * real N - 2 * pi * real w) / real N"
+      unfolding right_diff_distrib ..
+    also have "... = (2 * pi * real N) / real N - (2 * pi * real w) / real N"
+      by (rule diff_divide_distrib)
+    also have "... = 2 * pi - ring_phi N w"
+      unfolding h_canc ring_phi_def ..
+    finally show "ring_phi N (ring_mirror N w) = 2 * pi - ring_phi N w" .
+  qed
+qed
+
+lemma sin_cos_two_pi_basic:
+  shows "sin (2 * pi) = 0"
+    and "cos (2 * pi) = 1"
+proof -
+  have h2pi: "2 * pi = pi + pi"
+    by linarith
+  have hs_pi: "sin pi = 0" by simp
+  have hc_pi: "cos pi = - 1" by simp
+
+  have "sin (2 * pi) = sin (pi + pi)"
+    unfolding h2pi ..
+  also have "... = sin pi * cos pi + cos pi * sin pi"
+    by (rule sin_add)
+  also have "... = 0"
+    unfolding hs_pi hc_pi by simp
+  finally show "sin (2 * pi) = 0" .
+
+  have "cos (2 * pi) = cos (pi + pi)"
+    unfolding h2pi ..
+  also have "... = cos pi * cos pi - sin pi * sin pi"
+    by (rule cos_add)
+  also have "... = 1"
+    unfolding hs_pi hc_pi by simp
+  finally show "cos (2 * pi) = 1" .
+qed
+
+lemma cos_sin_two_pi_nat_eval:
+  fixes m :: nat
+  shows "cos (real m * (2 * pi)) = 1 \<and> sin (real m * (2 * pi)) = 0"
+proof (induct m)
+  case 0
+  show ?case by simp
+next
+  case (Suc m)
+  have hc_m: "cos (real m * (2 * pi)) = 1"
+    by (rule conjunct1[OF Suc])
+  have hs_m: "sin (real m * (2 * pi)) = 0"
+    by (rule conjunct2[OF Suc])
+  have hs_2pi: "sin (2 * pi) = 0"
+    by (rule sin_cos_two_pi_basic(1))
+  have hc_2pi: "cos (2 * pi) = 1"
+    by (rule sin_cos_two_pi_basic(2))
+  have h_arg: "real (Suc m) * (2 * pi) = real m * (2 * pi) + 2 * pi"
+    by (simp add: algebra_simps)
+
+  have hc_suc: "cos (real (Suc m) * (2 * pi)) = 1"
+  proof -
+    have "cos (real (Suc m) * (2 * pi)) = cos (real m * (2 * pi) + 2 * pi)"
+      unfolding h_arg ..
+    also have "... = cos (real m * (2 * pi)) * cos (2 * pi)
+                     - sin (real m * (2 * pi)) * sin (2 * pi)"
+      by (rule cos_add)
+    also have "... = 1"
+      unfolding hc_m hs_m hc_2pi hs_2pi by simp
+    finally show ?thesis .
+  qed
+
+  have hs_suc: "sin (real (Suc m) * (2 * pi)) = 0"
+  proof -
+    have "sin (real (Suc m) * (2 * pi)) = sin (real m * (2 * pi) + 2 * pi)"
+      unfolding h_arg ..
+    also have "... = sin (real m * (2 * pi)) * cos (2 * pi)
+                     + cos (real m * (2 * pi)) * sin (2 * pi)"
+      by (rule sin_add)
+    also have "... = 0"
+      unfolding hc_m hs_m hc_2pi hs_2pi by simp
+    finally show ?thesis .
+  qed
+
+  show ?case
+    by (rule conjI[OF hc_suc hs_suc])
+qed
+
+lemma cos_sin_nat_two_pi_mirror:
+  fixes m :: nat
+    and x :: real
+  shows "cos (real m * (2 * pi - x)) = cos (real m * x)"
+    and "sin (real m * (2 * pi - x)) = - sin (real m * x)"
+    and "cos (2 * pi - x) = cos x"
+proof -
+  have h_both: "cos (real m * (2 * pi)) = 1 \<and> sin (real m * (2 * pi)) = 0"
+    by (rule cos_sin_two_pi_nat_eval)
+  have hc_m: "cos (real m * (2 * pi)) = 1"
+    by (rule conjunct1[OF h_both])
+  have hs_m: "sin (real m * (2 * pi)) = 0"
+    by (rule conjunct2[OF h_both])
+  have h_arg: "real m * (2 * pi - x) = real m * (2 * pi) - real m * x"
+    by (rule right_diff_distrib)
+
+  show "cos (real m * (2 * pi - x)) = cos (real m * x)"
+  proof -
+    have "cos (real m * (2 * pi - x)) = cos (real m * (2 * pi) - real m * x)"
+      unfolding h_arg ..
+    also have "... = cos (real m * (2 * pi)) * cos (real m * x)
+                     + sin (real m * (2 * pi)) * sin (real m * x)"
+      by (rule cos_diff)
+    also have "... = cos (real m * x)"
+      unfolding hc_m hs_m by simp
+    finally show ?thesis .
+  qed
+
+  show "sin (real m * (2 * pi - x)) = - sin (real m * x)"
+  proof -
+    have "sin (real m * (2 * pi - x)) = sin (real m * (2 * pi) - real m * x)"
+      unfolding h_arg ..
+    also have "... = sin (real m * (2 * pi)) * cos (real m * x)
+                     - cos (real m * (2 * pi)) * sin (real m * x)"
+      by (rule sin_diff)
+    also have "... = - sin (real m * x)"
+      unfolding hc_m hs_m by simp
+    finally show ?thesis .
+  qed
+
+  have hs_2pi: "sin (2 * pi) = 0"
+    by (rule sin_cos_two_pi_basic(1))
+  have hc_2pi: "cos (2 * pi) = 1"
+    by (rule sin_cos_two_pi_basic(2))
+  have "cos (2 * pi - x) = cos (2 * pi) * cos x + sin (2 * pi) * sin x"
+    by (rule cos_diff)
+  also have "... = cos x"
+    unfolding hc_2pi hs_2pi by simp
+  finally show "cos (2 * pi - x) = cos x" .
+qed
+
+lemma cos_sin_pi_nat_eval:
+  fixes m :: nat
+  shows "cos (real m * pi) = (- 1) ^ m \<and> sin (real m * pi) = 0"
+    and "cos (real m * pi) \<noteq> 0"
+proof -
+  show h_main: "cos (real m * pi) = (- 1) ^ m \<and> sin (real m * pi) = 0"
+  proof (induct m)
+    case 0
+    show ?case by simp
+  next
+    case (Suc m)
+    have hc_m: "cos (real m * pi) = (- 1) ^ m"
+      by (rule conjunct1[OF Suc])
+    have hs_m: "sin (real m * pi) = 0"
+      by (rule conjunct2[OF Suc])
+    have hs_pi: "sin pi = 0" by simp
+    have hc_pi: "cos pi = - 1" by simp
+    have h_arg: "real (Suc m) * pi = real m * pi + pi"
+      by (simp add: algebra_simps)
+
+    have hc_suc: "cos (real (Suc m) * pi) = (- 1) ^ (Suc m)"
+    proof -
+      have "cos (real (Suc m) * pi) = cos (real m * pi + pi)"
+        unfolding h_arg ..
+      also have "... = cos (real m * pi) * cos pi - sin (real m * pi) * sin pi"
+        by (rule cos_add)
+      also have "... = (- 1) ^ (Suc m)"
+        unfolding hc_m hs_m hc_pi hs_pi by simp
+      finally show ?thesis .
+    qed
+
+    have hs_suc: "sin (real (Suc m) * pi) = 0"
+    proof -
+      have "sin (real (Suc m) * pi) = sin (real m * pi + pi)"
+        unfolding h_arg ..
+      also have "... = sin (real m * pi) * cos pi + cos (real m * pi) * sin pi"
+        by (rule sin_add)
+      also have "... = 0"
+        unfolding hc_m hs_m hc_pi hs_pi by simp
+      finally show ?thesis .
+    qed
+
+    show ?case
+      by (rule conjI[OF hc_suc hs_suc])
+  qed
+
+  have hc_eq: "cos (real m * pi) = (- 1) ^ m"
+    by (rule conjunct1[OF h_main])
+  show "cos (real m * pi) \<noteq> 0"
+    unfolding hc_eq by simp
+qed
+
+lemma cos_pi_minus_and_sin_nat_pi_minus:
+  fixes m :: nat
+    and x :: real
+  shows "cos (pi - x) = - cos x"
+    and "sin (real m * (pi - x)) = - (((- 1) ^ m) * sin (real m * x))"
+proof -
+  have hs_pi: "sin pi = 0" by simp
+  have hc_pi: "cos pi = - 1" by simp
+  have "cos (pi - x) = cos pi * cos x + sin pi * sin x"
+    by (rule cos_diff)
+  also have "... = - cos x"
+    unfolding hc_pi hs_pi by simp
+  finally show "cos (pi - x) = - cos x" .
+
+  have h_both: "cos (real m * pi) = (- 1) ^ m \<and> sin (real m * pi) = 0"
+    by (rule cos_sin_pi_nat_eval(1))
+  have hc_m: "cos (real m * pi) = (- 1) ^ m"
+    by (rule conjunct1[OF h_both])
+  have hs_m: "sin (real m * pi) = 0"
+    by (rule conjunct2[OF h_both])
+  have h_arg: "real m * (pi - x) = real m * pi - real m * x"
+    by (rule right_diff_distrib)
+
+  have "sin (real m * (pi - x)) = sin (real m * pi - real m * x)"
+    unfolding h_arg ..
+  also have "... = sin (real m * pi) * cos (real m * x)
+                   - cos (real m * pi) * sin (real m * x)"
+    by (rule sin_diff)
+  also have "... = - (((- 1) ^ m) * sin (real m * x))"
+    unfolding hc_m hs_m by simp
+  finally show "sin (real m * (pi - x)) = - (((- 1) ^ m) * sin (real m * x))" .
+qed
+
+lemma ring_phi_mirror_trig_sym:
+  fixes N w m :: nat
+  assumes hw: "w < N"
+  shows "cos (ring_phi N (ring_mirror N w)) = cos (ring_phi N w)"
+    and "cos (real m * ring_phi N (ring_mirror N w)) = cos (real m * ring_phi N w)"
+    and "sin (real m * ring_phi N (ring_mirror N w)) = - sin (real m * ring_phi N w)"
+proof -
+  show "cos (ring_phi N (ring_mirror N w)) = cos (ring_phi N w)"
+  proof (cases "w = 0")
+    case True
+    show ?thesis
+      unfolding True ring_mirror_zero ..
+  next
+    case False
+    have hw_pos: "0 < w" using False by linarith
+    have h_mir: "ring_phi N (ring_mirror N w) = 2 * pi - ring_phi N w"
+      by (rule ring_phi_mirror_eval(2)[OF hw_pos hw])
+    show ?thesis
+      unfolding h_mir by (rule cos_sin_nat_two_pi_mirror(3))
+  qed
+
+  show "cos (real m * ring_phi N (ring_mirror N w)) = cos (real m * ring_phi N w)"
+  proof (cases "w = 0")
+    case True
+    show ?thesis
+      unfolding True ring_mirror_zero ..
+  next
+    case False
+    have hw_pos: "0 < w" using False by linarith
+    have h_mir: "ring_phi N (ring_mirror N w) = 2 * pi - ring_phi N w"
+      by (rule ring_phi_mirror_eval(2)[OF hw_pos hw])
+    show ?thesis
+      unfolding h_mir by (rule cos_sin_nat_two_pi_mirror(1))
+  qed
+
+  show "sin (real m * ring_phi N (ring_mirror N w)) = - sin (real m * ring_phi N w)"
+  proof (cases "w = 0")
+    case True
+    have h_p0: "ring_phi N 0 = 0"
+      by (rule ring_phi_mirror_eval(1))
+    show ?thesis
+      unfolding True ring_mirror_zero h_p0 by simp
+  next
+    case False
+    have hw_pos: "0 < w" using False by linarith
+    have h_mir: "ring_phi N (ring_mirror N w) = 2 * pi - ring_phi N w"
+      by (rule ring_phi_mirror_eval(2)[OF hw_pos hw])
+    show ?thesis
+      unfolding h_mir by (rule cos_sin_nat_two_pi_mirror(2))
+  qed
+qed
+
+lemma sin_or_cos_pair_nonvanishing:
+  fixes u v :: real
+  assumes h_gt: "0 < u - v"
+    and h_lt: "u - v < pi"
+  shows "sin u \<noteq> 0 \<or> sin v \<noteq> 0"
+    and "cos u \<noteq> 0 \<or> cos v \<noteq> 0"
+proof -
+  have h_sin_pos: "0 < sin (u - v)"
+    by (rule sin_gt_zero[OF h_gt h_lt])
+  have h_sin_neq: "sin (u - v) \<noteq> 0"
+    using h_sin_pos by linarith
+  have h_exp: "sin (u - v) = sin u * cos v - cos u * sin v"
+    by (rule sin_diff)
+
+  show "sin u \<noteq> 0 \<or> sin v \<noteq> 0"
+  proof (rule ccontr)
+    assume "\<not> (sin u \<noteq> 0 \<or> sin v \<noteq> 0)"
+    then have hu: "sin u = 0" and hv: "sin v = 0"
+      by simp_all
+    have "sin (u - v) = 0"
+      unfolding h_exp hu hv by simp
+    then show False
+      using h_sin_neq by simp
+  qed
+
+  show "cos u \<noteq> 0 \<or> cos v \<noteq> 0"
+  proof (rule ccontr)
+    assume "\<not> (cos u \<noteq> 0 \<or> cos v \<noteq> 0)"
+    then have hu: "cos u = 0" and hv: "cos v = 0"
+      by simp_all
+    have "sin (u - v) = 0"
+      unfolding h_exp hu hv by simp
+    then show False
+      using h_sin_neq by simp
+  qed
+qed
+
+lemma cos_pi_over_16_bounds:
+  shows "0 < cos (pi / 16)"
+    and "cos (pi / 16) \<le> 1"
+proof -
+  have h_pi_pos: "0 < pi"
+    by (rule pi_gt_zero)
+  have h_num7: "8 * pi - pi = 7 * pi"
+    by linarith
+  have "pi / 2 - pi / 16 = (8 * pi) / 16 - pi / 16"
+    by simp
+  also have "... = (8 * pi - pi) / 16"
+    by (rule diff_divide_distrib[symmetric])
+  also have "... = (7 * pi) / 16"
+    unfolding h_num7 ..
+  finally have h_arg_eq: "pi / 2 - pi / 16 = (7 * pi) / 16" .
+
+  have h7_pos: "0 < 7 * pi"
+    using h_pi_pos by linarith
+  have h16_pos: "(0 :: real) < 16"
+    by simp
+  have h_gt: "0 < (7 * pi) / 16"
+    by (rule divide_pos_pos[OF h7_pos h16_pos])
+
+  have h7_lt: "7 * pi < 16 * pi"
+    using h_pi_pos by linarith
+  have h_div_lt: "(7 * pi) / 16 < (16 * pi) / 16"
+    by (rule divide_strict_right_mono[OF h7_lt h16_pos])
+  have h_16_eq: "(16 * pi) / 16 = pi"
+    by simp
+  have h_lt_pi: "(7 * pi) / 16 < pi"
+    using h_div_lt unfolding h_16_eq .
+
+  have h_sin7_pos: "0 < sin ((7 * pi) / 16)"
+    by (rule sin_gt_zero[OF h_gt h_lt_pi])
+  have h_spi2: "sin (pi / 2) = 1"
+    by simp
+  have h_cpi2: "cos (pi / 2) = 0"
+    by simp
+  have "sin ((7 * pi) / 16) = sin (pi / 2 - pi / 16)"
+    unfolding h_arg_eq ..
+  also have "... = sin (pi / 2) * cos (pi / 16) - cos (pi / 2) * sin (pi / 16)"
+    by (rule sin_diff)
+  also have "... = cos (pi / 16)"
+    unfolding h_spi2 h_cpi2 by simp
+  finally have h_sin_eq_cos: "sin ((7 * pi) / 16) = cos (pi / 16)" .
+
+  show "0 < cos (pi / 16)"
+    using h_sin7_pos unfolding h_sin_eq_cos .
+  show "cos (pi / 16) \<le> 1"
+    by simp
+qed
+
+(* --- 3.2 Raeumliche update_schild-Paritaet (Ungerade vs. Gerade OAM-Moden) --- *)
+
+definition ell_bessel_sgn :: "int \<Rightarrow> real" where
+  "ell_bessel_sgn ell = (if ell < 0 \<and> odd (abs ell) then - 1 else 1)"
+
+definition spp_parity_sgn :: "bool \<Rightarrow> int \<Rightarrow> real" where
+  "spp_parity_sgn hat_spp ell = (if hat_spp then ell_bessel_sgn ell else 1)"
+
+definition spintronic_phi_eff :: "nat \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> real" where
+  "spintronic_phi_eff N ell w =
+     (if ell < 0 then ring_phi N (ring_mirror N w) else ring_phi N w)"
+
+definition spintronic_spatial_phase :: "real \<Rightarrow> int \<Rightarrow> real \<Rightarrow> real" where
+  "spintronic_spatial_phase k_tr_r ell phi_e =
+     k_tr_r * cos phi_e + real_of_int (abs ell) * phi_e"
+
+definition spintronic_jf_ring ::
+  "nat \<Rightarrow> bool \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> int \<Rightarrow> nat \<Rightarrow> real"
+where
+  "spintronic_jf_ring N hat_spp A_rad om_tau k_tr_r ell w =
+     A_rad * spp_parity_sgn hat_spp ell
+     * cos (om_tau + spintronic_spatial_phase k_tr_r ell (spintronic_phi_eff N ell w))"
+
+lemma spp_parity_sgn_cases:
+  fixes hat_spp :: bool
+    and m :: nat
+  shows "spp_parity_sgn hat_spp (int m) = 1"
+    and "\<lbrakk>0 < m; hat_spp; odd m\<rbrakk> \<Longrightarrow> spp_parity_sgn hat_spp (- int m) = - 1"
+    and "even m \<or> \<not> hat_spp \<Longrightarrow> spp_parity_sgn hat_spp (- int m) = 1"
+proof -
+  show "spp_parity_sgn hat_spp (int m) = 1"
+    unfolding spp_parity_sgn_def ell_bessel_sgn_def by simp
+
+  show "\<lbrakk>0 < m; hat_spp; odd m\<rbrakk> \<Longrightarrow> spp_parity_sgn hat_spp (- int m) = - 1"
+  proof -
+    assume hm: "0 < m" and h_spp: "hat_spp" and h_odd: "odd m"
+    have h_neg: "- int m < 0"
+      using hm by simp
+    have h_abs: "abs (- int m) = int m"
+      by simp
+    have h_odd_int: "odd (int m)"
+      using h_odd by simp
+    show "spp_parity_sgn hat_spp (- int m) = - 1"
+      unfolding spp_parity_sgn_def ell_bessel_sgn_def
+      using h_spp h_neg h_abs h_odd_int by simp
+  qed
+
+  show "even m \<or> \<not> hat_spp \<Longrightarrow> spp_parity_sgn hat_spp (- int m) = 1"
+  proof -
+    assume h_disj: "even m \<or> \<not> hat_spp"
+    show "spp_parity_sgn hat_spp (- int m) = 1"
+    proof (cases hat_spp)
+      case False
+      show ?thesis
+        unfolding spp_parity_sgn_def using False by simp
+    next
+      case True
+      have h_ev: "even m"
+        using h_disj True by simp
+      have h_ev_abs: "even (abs (- int m))"
+        using h_ev by simp
+      show ?thesis
+        unfolding spp_parity_sgn_def ell_bessel_sgn_def
+        using True h_ev_abs by simp
+    qed
+  qed
+qed
+
+lemma spintronic_jf_ring_neg_oam_mirror_id:
+  fixes N w m :: nat
+    and hat_spp :: bool
+    and A_rad om_tau k_tr_r :: real
+  assumes hm: "0 < m"
+  shows "spintronic_jf_ring N hat_spp A_rad om_tau k_tr_r (- int m) w
+         = spp_parity_sgn hat_spp (- int m)
+           * spintronic_jf_ring N hat_spp A_rad om_tau k_tr_r (int m) (ring_mirror N w)"
+proof -
+  have h_neg: "- int m < 0"
+    using hm by simp
+  have h_nneg: "\<not> (int m < 0)"
+    by simp
+  have h_phi_m: "spintronic_phi_eff N (- int m) w = ring_phi N (ring_mirror N w)"
+    unfolding spintronic_phi_eff_def by (rule if_P[OF h_neg])
+  have h_phi_p: "spintronic_phi_eff N (int m) (ring_mirror N w) = ring_phi N (ring_mirror N w)"
+    unfolding spintronic_phi_eff_def by (rule if_not_P[OF h_nneg])
+  have h_ph_eq:
+    "spintronic_spatial_phase k_tr_r (- int m) (ring_phi N (ring_mirror N w))
+     = spintronic_spatial_phase k_tr_r (int m) (ring_phi N (ring_mirror N w))"
+    unfolding spintronic_spatial_phase_def by simp
+  have h_sgn_p: "spp_parity_sgn hat_spp (int m) = 1"
+    by (rule spp_parity_sgn_cases(1))
+  show ?thesis
+    unfolding spintronic_jf_ring_def h_phi_m h_phi_p h_ph_eq h_sgn_p
+    by (simp add: mult.assoc mult.commute mult.left_commute)
+qed
+
+lemma spintronic_jf_ring_pos_even_odd_closed_form:
+  fixes N w m :: nat
+    and hat_spp :: bool
+    and A_rad om_tau k_tr_r :: real
+  assumes hw: "w < N"
+  shows "ring_even_part N (spintronic_jf_ring N hat_spp A_rad om_tau k_tr_r (int m)) w
+         = A_rad * cos (om_tau + k_tr_r * cos (ring_phi N w)) * cos (real m * ring_phi N w)"
+    and "ring_odd_part N (spintronic_jf_ring N hat_spp A_rad om_tau k_tr_r (int m)) w
+         = - (A_rad * sin (om_tau + k_tr_r * cos (ring_phi N w)) * sin (real m * ring_phi N w))"
+proof -
+  let ?ev = "A_rad * cos (om_tau + k_tr_r * cos (ring_phi N w)) * cos (real m * ring_phi N w)"
+  let ?od = "- (A_rad * sin (om_tau + k_tr_r * cos (ring_phi N w)) * sin (real m * ring_phi N w))"
+
+  have h_expand:
+    "\<And>u. spintronic_jf_ring N hat_spp A_rad om_tau k_tr_r (int m) u
+          = A_rad * cos (om_tau + k_tr_r * cos (ring_phi N u)) * cos (real m * ring_phi N u)
+            - A_rad * sin (om_tau + k_tr_r * cos (ring_phi N u)) * sin (real m * ring_phi N u)"
+  proof -
+    fix u :: nat
+    have h_nneg: "\<not> (int m < 0)"
+      by simp
+    have h_phi: "spintronic_phi_eff N (int m) u = ring_phi N u"
+      unfolding spintronic_phi_eff_def by (rule if_not_P[OF h_nneg])
+    have h_sgn: "spp_parity_sgn hat_spp (int m) = 1"
+      by (rule spp_parity_sgn_cases(1))
+    have h_abs: "real_of_int (abs (int m)) = real m"
+      by simp
+    have h_arg:
+      "om_tau + spintronic_spatial_phase k_tr_r (int m) (ring_phi N u)
+       = (om_tau + k_tr_r * cos (ring_phi N u)) + real m * ring_phi N u"
+      unfolding spintronic_spatial_phase_def h_abs by linarith
+    have h_cos:
+      "cos ((om_tau + k_tr_r * cos (ring_phi N u)) + real m * ring_phi N u)
+       = cos (om_tau + k_tr_r * cos (ring_phi N u)) * cos (real m * ring_phi N u)
+         - sin (om_tau + k_tr_r * cos (ring_phi N u)) * sin (real m * ring_phi N u)"
+      by (rule cos_add)
+    show "spintronic_jf_ring N hat_spp A_rad om_tau k_tr_r (int m) u
+          = A_rad * cos (om_tau + k_tr_r * cos (ring_phi N u)) * cos (real m * ring_phi N u)
+            - A_rad * sin (om_tau + k_tr_r * cos (ring_phi N u)) * sin (real m * ring_phi N u)"
+      unfolding spintronic_jf_ring_def h_phi h_sgn h_arg h_cos
+      by (simp add: right_diff_distrib mult.assoc)
+  qed
+
+  have h_c_phi: "cos (ring_phi N (ring_mirror N w)) = cos (ring_phi N w)"
+    by (rule ring_phi_mirror_trig_sym(1)[OF hw])
+  have h_cm_phi: "cos (real m * ring_phi N (ring_mirror N w)) = cos (real m * ring_phi N w)"
+    by (rule ring_phi_mirror_trig_sym(2)[OF hw])
+  have h_sm_phi: "sin (real m * ring_phi N (ring_mirror N w)) = - sin (real m * ring_phi N w)"
+    by (rule ring_phi_mirror_trig_sym(3)[OF hw])
+
+  have hf_w:
+    "spintronic_jf_ring N hat_spp A_rad om_tau k_tr_r (int m) w = ?ev + ?od"
+    unfolding h_expand[of w] by linarith
+  have hf_mir:
+    "spintronic_jf_ring N hat_spp A_rad om_tau k_tr_r (int m) (ring_mirror N w) = ?ev - ?od"
+    unfolding h_expand[of "ring_mirror N w"] h_c_phi h_cm_phi h_sm_phi
+    by simp
+
+  have h_sum_ev: "(?ev + ?od) + (?ev - ?od) = ?ev + ?ev"
+    by linarith
+  have h_dif_od: "(?ev + ?od) - (?ev - ?od) = ?od + ?od"
+    by linarith
+
+  show "ring_even_part N (spintronic_jf_ring N hat_spp A_rad om_tau k_tr_r (int m)) w = ?ev"
+    unfolding ring_even_part_def hf_w hf_mir h_sum_ev
+    by (rule real_half_identities(2))
+  show "ring_odd_part N (spintronic_jf_ring N hat_spp A_rad om_tau k_tr_r (int m)) w = ?od"
+    unfolding ring_odd_part_def hf_w hf_mir h_dif_od
+    by (rule real_half_identities(2))
+qed
+
+theorem spintronic_oam_parity_channel_dichotomy:
+  fixes N w m :: nat
+    and hat_spp :: bool
+    and A_rad om_tau k_tr_r :: real
+  assumes hm: "0 < m"
+  defines "jf_pos \<equiv> spintronic_jf_ring N hat_spp A_rad om_tau k_tr_r (int m)"
+    and "jf_neg \<equiv> spintronic_jf_ring N hat_spp A_rad om_tau k_tr_r (- int m)"
+  shows "(\<Sum>u < N. jf_neg (ring_mirror N u)) = (\<Sum>u < N. jf_neg u)"
+    and "\<lbrakk>hat_spp; odd m\<rbrakk> \<Longrightarrow> (\<Sum>u < N. jf_neg u) = - (\<Sum>u < N. jf_pos u)"
+    and "\<lbrakk>hat_spp; odd m; w < N\<rbrakk> \<Longrightarrow> ring_even_part N jf_neg w = - ring_even_part N jf_pos w"
+    and "\<lbrakk>hat_spp; odd m; w < N\<rbrakk> \<Longrightarrow> ring_odd_part N jf_neg w = ring_odd_part N jf_pos w"
+    and "even m \<or> \<not> hat_spp \<Longrightarrow> (\<Sum>u < N. jf_neg u) = (\<Sum>u < N. jf_pos u)"
+    and "\<lbrakk>even m \<or> \<not> hat_spp; w < N\<rbrakk> \<Longrightarrow> ring_even_part N jf_neg w = ring_even_part N jf_pos w"
+    and "\<lbrakk>even m \<or> \<not> hat_spp; w < N\<rbrakk> \<Longrightarrow> ring_odd_part N jf_neg w = - ring_odd_part N jf_pos w"
+proof -
+  let ?s = "spp_parity_sgn hat_spp (- int m)"
+
+  show "(\<Sum>u < N. jf_neg (ring_mirror N u)) = (\<Sum>u < N. jf_neg u)"
+    by (rule ring_mirror_sum_invariance[where N = N and g = jf_neg])
+
+  have h_fn_eq: "jf_neg = (\<lambda>u. ?s * jf_pos (ring_mirror N u))"
+  proof (rule ext)
+    fix u :: nat
+    show "jf_neg u = ?s * jf_pos (ring_mirror N u)"
+      unfolding jf_neg_def jf_pos_def
+      by (rule spintronic_jf_ring_neg_oam_mirror_id[OF hm])
+  qed
+
+  have h_sum_gen: "(\<Sum>u < N. jf_neg u) = ?s * (\<Sum>u < N. jf_pos u)"
+    unfolding h_fn_eq
+    by (rule ring_scaled_mirror_even_odd_and_sum(1)[where N = N and s = ?s and f = jf_pos])
+
+  show "\<lbrakk>hat_spp; odd m\<rbrakk> \<Longrightarrow> (\<Sum>u < N. jf_neg u) = - (\<Sum>u < N. jf_pos u)"
+  proof -
+    assume h_spp: "hat_spp" and h_odd: "odd m"
+    have hs_m1: "?s = - 1"
+      by (rule spp_parity_sgn_cases(2)[OF hm h_spp h_odd])
+    show "(\<Sum>u < N. jf_neg u) = - (\<Sum>u < N. jf_pos u)"
+      unfolding h_sum_gen hs_m1 by simp
+  qed
+
+  show "\<lbrakk>hat_spp; odd m; w < N\<rbrakk> \<Longrightarrow> ring_even_part N jf_neg w = - ring_even_part N jf_pos w"
+  proof -
+    assume h_spp: "hat_spp" and h_odd: "odd m" and hw: "w < N"
+    have hs_m1: "?s = - 1"
+      by (rule spp_parity_sgn_cases(2)[OF hm h_spp h_odd])
+    have h_ev: "ring_even_part N jf_neg w = ?s * ring_even_part N jf_pos w"
+      unfolding h_fn_eq
+      by (rule ring_scaled_mirror_even_odd_and_sum(2)[where N = N and w = w and s = ?s and f = jf_pos, OF hw])
+    show "ring_even_part N jf_neg w = - ring_even_part N jf_pos w"
+      unfolding h_ev hs_m1 by simp
+  qed
+
+  show "\<lbrakk>hat_spp; odd m; w < N\<rbrakk> \<Longrightarrow> ring_odd_part N jf_neg w = ring_odd_part N jf_pos w"
+  proof -
+    assume h_spp: "hat_spp" and h_odd: "odd m" and hw: "w < N"
+    have hs_m1: "?s = - 1"
+      by (rule spp_parity_sgn_cases(2)[OF hm h_spp h_odd])
+    have h_od: "ring_odd_part N jf_neg w = (- ?s) * ring_odd_part N jf_pos w"
+      unfolding h_fn_eq
+      by (rule ring_scaled_mirror_even_odd_and_sum(3)[where N = N and w = w and s = ?s and f = jf_pos, OF hw])
+    show "ring_odd_part N jf_neg w = ring_odd_part N jf_pos w"
+      unfolding h_od hs_m1 by simp
+  qed
+
+  show "even m \<or> \<not> hat_spp \<Longrightarrow> (\<Sum>u < N. jf_neg u) = (\<Sum>u < N. jf_pos u)"
+  proof -
+    assume h_ev_or: "even m \<or> \<not> hat_spp"
+    have hs_p1: "?s = 1"
+      by (rule spp_parity_sgn_cases(3)[OF h_ev_or])
+    show "(\<Sum>u < N. jf_neg u) = (\<Sum>u < N. jf_pos u)"
+      unfolding h_sum_gen hs_p1 by simp
+  qed
+
+  show "\<lbrakk>even m \<or> \<not> hat_spp; w < N\<rbrakk> \<Longrightarrow> ring_even_part N jf_neg w = ring_even_part N jf_pos w"
+  proof -
+    assume h_ev_or: "even m \<or> \<not> hat_spp" and hw: "w < N"
+    have hs_p1: "?s = 1"
+      by (rule spp_parity_sgn_cases(3)[OF h_ev_or])
+    have h_ev: "ring_even_part N jf_neg w = ?s * ring_even_part N jf_pos w"
+      unfolding h_fn_eq
+      by (rule ring_scaled_mirror_even_odd_and_sum(2)[where N = N and w = w and s = ?s and f = jf_pos, OF hw])
+    show "ring_even_part N jf_neg w = ring_even_part N jf_pos w"
+      unfolding h_ev hs_p1 by simp
+  qed
+
+  show "\<lbrakk>even m \<or> \<not> hat_spp; w < N\<rbrakk> \<Longrightarrow> ring_odd_part N jf_neg w = - ring_odd_part N jf_pos w"
+  proof -
+    assume h_ev_or: "even m \<or> \<not> hat_spp" and hw: "w < N"
+    have hs_p1: "?s = 1"
+      by (rule spp_parity_sgn_cases(3)[OF h_ev_or])
+    have h_od: "ring_odd_part N jf_neg w = (- ?s) * ring_odd_part N jf_pos w"
+      unfolding h_fn_eq
+      by (rule ring_scaled_mirror_even_odd_and_sum(3)[where N = N and w = w and s = ?s and f = jf_pos, OF hw])
+    show "ring_odd_part N jf_neg w = - ring_odd_part N jf_pos w"
+      unfolding h_od hs_p1 by simp
+  qed
+qed
+
+(* --- 3.3 32-Punkte-Normpositivitaet & antipodale Vorzeichentrennung --- *)
+
+theorem spintronic_32pt_even_odd_norms_positive:
+  fixes hat_spp :: bool
+    and A_rad om_tau k_tr_r :: real
+    and m :: nat
+  assumes hA: "A_rad \<noteq> 0"
+    and hk_gt: "0 < k_tr_r"
+    and hk_lt: "2 * k_tr_r < pi"
+    and hm_lo: "1 \<le> m"
+    and hm_hi: "m \<le> 15"
+  shows "0 < ring_norm_sq 32
+               (ring_even_part 32 (spintronic_jf_ring 32 hat_spp A_rad om_tau k_tr_r (int m)))"
+    and "0 < ring_norm_sq 32
+               (ring_odd_part 32 (spintronic_jf_ring 32 hat_spp A_rad om_tau k_tr_r (int m)))"
+proof -
+  let ?jf_p = "spintronic_jf_ring 32 hat_spp A_rad om_tau k_tr_r (int m)"
+  let ?ref_ev = "ring_even_part 32 ?jf_p"
+  let ?ref_od = "ring_odd_part 32 ?jf_p"
+
+  have h_pi_pos: "0 < pi"
+    by (rule pi_gt_zero)
+
+  (* 1. Gerade Komponente J_even auf dem Knotenpaar (wa = 0, wb = 16) *)
+  have hw_z: "(0 :: nat) < 32" by simp
+  have hw_h: "(16 :: nat) < 32" by simp
+  have hphi_z: "ring_phi 32 0 = 0"
+    unfolding ring_phi_def by simp
+  have hphi_h: "ring_phi 32 16 = pi"
+    unfolding ring_phi_def by simp
+
+  have hev_z:
+    "?ref_ev 0 = A_rad * cos (om_tau + k_tr_r) * 1"
+  proof -
+    have "cos (ring_phi 32 0) = 1"
+      unfolding hphi_z by simp
+    moreover have "cos (real m * ring_phi 32 0) = 1"
+      unfolding hphi_z by simp
+    ultimately show ?thesis
+      using spintronic_jf_ring_pos_even_odd_closed_form(1)[where N = 32 and w = 0 and m = m
+              and hat_spp = hat_spp and A_rad = A_rad and om_tau = om_tau and k_tr_r = k_tr_r, OF hw_z]
+      by simp
+  qed
+
+  have hev_h:
+    "?ref_ev 16 = A_rad * cos (om_tau - k_tr_r) * cos (real m * pi)"
+  proof -
+    have hc_p: "cos (ring_phi 32 16) = - 1"
+      unfolding hphi_h by simp
+    have h_arg_h: "om_tau + k_tr_r * (- 1) = om_tau - k_tr_r"
+      by linarith
+    show ?thesis
+      using spintronic_jf_ring_pos_even_odd_closed_form(1)[where N = 32 and w = 16 and m = m
+              and hat_spp = hat_spp and A_rad = A_rad and om_tau = om_tau and k_tr_r = k_tr_r, OF hw_h]
+      unfolding hc_p h_arg_h hphi_h .
+  qed
+
+  have h_diff_ev_gt: "0 < (om_tau + k_tr_r) - (om_tau - k_tr_r)"
+    using hk_gt by linarith
+  have h_diff_ev_lt: "(om_tau + k_tr_r) - (om_tau - k_tr_r) < pi"
+    using hk_lt by linarith
+  have h_cos_pair:
+    "cos (om_tau + k_tr_r) \<noteq> 0 \<or> cos (om_tau - k_tr_r) \<noteq> 0"
+    by (rule sin_or_cos_pair_nonvanishing(2)[OF h_diff_ev_gt h_diff_ev_lt])
+  have h_cmpi_nz: "cos (real m * pi) \<noteq> 0"
+    by (rule cos_sin_pi_nat_eval(2))
+
+  have h_ev_or: "?ref_ev 0 \<noteq> 0 \<or> ?ref_ev 16 \<noteq> 0"
+  proof (rule disjE[OF h_cos_pair])
+    assume hc_z: "cos (om_tau + k_tr_r) \<noteq> 0"
+    have "?ref_ev 0 \<noteq> 0"
+      unfolding hev_z using hA hc_z by simp
+    then show ?thesis by (rule disjI1)
+  next
+    assume hc_h: "cos (om_tau - k_tr_r) \<noteq> 0"
+    have "?ref_ev 16 \<noteq> 0"
+      unfolding hev_h using hA hc_h h_cmpi_nz by simp
+    then show ?thesis by (rule disjI2)
+  qed
+
+  show "0 < ring_norm_sq 32 ?ref_ev"
+    by (rule ring_norm_sq_pos_from_two_candidates[where N = 32 and wa = 0 and wb = 16 and f = ?ref_ev,
+          OF hw_z hw_h h_ev_or])
+
+  (* 2. Ungerade Komponente J_odd auf dem Knotenpaar (wa = 1, wb = 15) *)
+  have hw_a: "(1 :: nat) < 32" by simp
+  have hw_b: "(15 :: nat) < 32" by simp
+  have hphi_a: "ring_phi 32 1 = pi / 16"
+    unfolding ring_phi_def by simp
+  have hphi_b: "ring_phi 32 15 = pi - pi / 16"
+  proof -
+    have h_num15: "2 * pi * 15 = 32 * pi - 2 * pi"
+      by linarith
+    have "ring_phi 32 15 = (2 * pi * 15) / 32"
+      unfolding ring_phi_def by simp
+    also have "... = (32 * pi - 2 * pi) / 32"
+      unfolding h_num15 ..
+    also have "... = (32 * pi) / 32 - (2 * pi) / 32"
+      by (rule diff_divide_distrib)
+    also have "... = pi - pi / 16"
+      by simp
+    finally show ?thesis .
+  qed
+
+  have hm_pos: "0 < m"
+    using hm_lo by linarith
+  have hrm_pos: "(0 :: real) < real m"
+    using hm_pos by simp
+  have hrm_le15: "real m \<le> (15 :: real)"
+    using hm_hi by simp
+  have hrm_lt16: "real m < (16 :: real)"
+    using hrm_le15 by linarith
+  have h16_pos: "(0 :: real) < 16"
+    by simp
+
+  have h_mp_eq: "real m * (pi / 16) = (real m * pi) / 16"
+    by (rule times_divide_eq_right)
+  have h_mp_num_pos: "0 < real m * pi"
+    by (rule mult_pos_pos[OF hrm_pos h_pi_pos])
+  have h_mp_gt: "0 < real m * (pi / 16)"
+    unfolding h_mp_eq by (rule divide_pos_pos[OF h_mp_num_pos h16_pos])
+  have h_mp_num_lt: "real m * pi < 16 * pi"
+    by (rule mult_strict_right_mono[OF hrm_lt16 h_pi_pos])
+  have h_mp_div_lt: "(real m * pi) / 16 < (16 * pi) / 16"
+    by (rule divide_strict_right_mono[OF h_mp_num_lt h16_pos])
+  have h_16pi_eq: "(16 * pi) / 16 = pi"
+    by simp
+  have h_mp_lt: "real m * (pi / 16) < pi"
+    using h_mp_div_lt unfolding h_mp_eq[symmetric] h_16pi_eq .
+
+  have h_sin_ma_pos: "0 < sin (real m * (pi / 16))"
+    by (rule sin_gt_zero[OF h_mp_gt h_mp_lt])
+  have h_sin_ma_nz: "sin (real m * ring_phi 32 1) \<noteq> 0"
+    unfolding hphi_a using h_sin_ma_pos by linarith
+
+  have h_sin_mb_eq:
+    "sin (real m * ring_phi 32 15) = - (((- 1) ^ m) * sin (real m * (pi / 16)))"
+    unfolding hphi_b by (rule cos_pi_minus_and_sin_nat_pi_minus(2))
+  have h_pow_nz: "(- 1 :: real) ^ m \<noteq> 0"
+    by simp
+  have h_sin_mb_nz: "sin (real m * ring_phi 32 15) \<noteq> 0"
+    unfolding h_sin_mb_eq using h_pow_nz h_sin_ma_pos by simp
+
+  have hc_p16_pos: "0 < cos (pi / 16)"
+    by (rule cos_pi_over_16_bounds(1))
+  have hc_p16_le1: "cos (pi / 16) \<le> 1"
+    by (rule cos_pi_over_16_bounds(2))
+  have hc_b_eq: "cos (ring_phi 32 15) = - cos (pi / 16)"
+    unfolding hphi_b by (rule cos_pi_minus_and_sin_nat_pi_minus(1))
+
+  let ?ua = "om_tau + k_tr_r * cos (ring_phi 32 1)"
+  let ?ub = "om_tau + k_tr_r * cos (ring_phi 32 15)"
+  have h_uab_eq: "?ua - ?ub = (2 * k_tr_r) * cos (pi / 16)"
+    unfolding hphi_a hc_b_eq by linarith
+  have h2k_pos: "0 < 2 * k_tr_r"
+    using hk_gt by linarith
+  have h2k_nn: "0 \<le> 2 * k_tr_r"
+    using hk_gt by linarith
+  have h_uab_gt: "0 < ?ua - ?ub"
+    unfolding h_uab_eq by (rule mult_pos_pos[OF h2k_pos hc_p16_pos])
+  have h_uab_le_2k: "(2 * k_tr_r) * cos (pi / 16) \<le> (2 * k_tr_r) * 1"
+    by (rule mult_left_mono[OF hc_p16_le1 h2k_nn])
+  have h_uab_lt: "?ua - ?ub < pi"
+    unfolding h_uab_eq using h_uab_le_2k hk_lt by linarith
+
+  have h_sin_pair: "sin ?ua \<noteq> 0 \<or> sin ?ub \<noteq> 0"
+    by (rule sin_or_cos_pair_nonvanishing(1)[OF h_uab_gt h_uab_lt])
+
+  have hod_a: "?ref_od 1 = - (A_rad * sin ?ua * sin (real m * ring_phi 32 1))"
+    by (rule spintronic_jf_ring_pos_even_odd_closed_form(2)[where N = 32 and w = 1 and m = m
+          and hat_spp = hat_spp and A_rad = A_rad and om_tau = om_tau and k_tr_r = k_tr_r, OF hw_a])
+  have hod_b: "?ref_od 15 = - (A_rad * sin ?ub * sin (real m * ring_phi 32 15))"
+    by (rule spintronic_jf_ring_pos_even_odd_closed_form(2)[where N = 32 and w = 15 and m = m
+          and hat_spp = hat_spp and A_rad = A_rad and om_tau = om_tau and k_tr_r = k_tr_r, OF hw_b])
+
+  have h_od_or: "?ref_od 1 \<noteq> 0 \<or> ?ref_od 15 \<noteq> 0"
+  proof (rule disjE[OF h_sin_pair])
+    assume hs_a: "sin ?ua \<noteq> 0"
+    have "?ref_od 1 \<noteq> 0"
+      unfolding hod_a using hA hs_a h_sin_ma_nz by simp
+    then show ?thesis by (rule disjI1)
+  next
+    assume hs_b: "sin ?ub \<noteq> 0"
+    have "?ref_od 15 \<noteq> 0"
+      unfolding hod_b using hA hs_b h_sin_mb_nz by simp
+    then show ?thesis by (rule disjI2)
+  qed
+
+  show "0 < ring_norm_sq 32 ?ref_od"
+    by (rule ring_norm_sq_pos_from_two_candidates[where N = 32 and wa = 1 and wb = 15 and f = ?ref_od,
+          OF hw_a hw_b h_od_or])
+qed
+
+theorem spintronic_32pt_oam_sign_correlator_separation:
+  fixes hat_spp :: bool
+    and A_rad om_tau k_tr_r :: real
+    and m :: nat
+  assumes hA: "A_rad \<noteq> 0"
+    and hk_gt: "0 < k_tr_r"
+    and hk_lt: "2 * k_tr_r < pi"
+    and hm_lo: "1 \<le> m"
+    and hm_hi: "m \<le> 15"
+  defines "jf_pos \<equiv> spintronic_jf_ring 32 hat_spp A_rad om_tau k_tr_r (int m)"
+    and "jf_neg \<equiv> spintronic_jf_ring 32 hat_spp A_rad om_tau k_tr_r (- int m)"
+  shows "0 < ring_inner_prod 32 (ring_even_part 32 jf_pos) (ring_even_part 32 jf_pos)"
+    and "0 < ring_inner_prod 32 (ring_odd_part 32 jf_pos) (ring_odd_part 32 jf_pos)"
+    and "\<lbrakk>hat_spp; odd m\<rbrakk>
+         \<Longrightarrow> ring_inner_prod 32 (ring_even_part 32 jf_neg) (ring_even_part 32 jf_pos) < 0"
+    and "even m \<or> \<not> hat_spp
+         \<Longrightarrow> ring_inner_prod 32 (ring_odd_part 32 jf_neg) (ring_odd_part 32 jf_pos) < 0"
+    and "\<not> (ring_inner_prod 32 (ring_even_part 32 jf_neg) (ring_even_part 32 jf_pos)
+             = ring_inner_prod 32 (ring_even_part 32 jf_pos) (ring_even_part 32 jf_pos)
+           \<and> ring_inner_prod 32 (ring_odd_part 32 jf_neg) (ring_odd_part 32 jf_pos)
+             = ring_inner_prod 32 (ring_odd_part 32 jf_pos) (ring_odd_part 32 jf_pos))"
+proof -
+  have hm_pos: "0 < m"
+    using hm_lo by linarith
+  have h_norm_ev: "0 < ring_norm_sq 32 (ring_even_part 32 jf_pos)"
+    unfolding jf_pos_def
+    by (rule spintronic_32pt_even_odd_norms_positive(1)[OF hA hk_gt hk_lt hm_lo hm_hi])
+  have h_norm_od: "0 < ring_norm_sq 32 (ring_odd_part 32 jf_pos)"
+    unfolding jf_pos_def
+    by (rule spintronic_32pt_even_odd_norms_positive(2)[OF hA hk_gt hk_lt hm_lo hm_hi])
+
+  show h_pos_ev:
+    "0 < ring_inner_prod 32 (ring_even_part 32 jf_pos) (ring_even_part 32 jf_pos)"
+    using h_norm_ev unfolding ring_norm_sq_def .
+  show h_pos_od:
+    "0 < ring_inner_prod 32 (ring_odd_part 32 jf_pos) (ring_odd_part 32 jf_pos)"
+    using h_norm_od unfolding ring_norm_sq_def .
+
+  show h_neg_ev_branch:
+    "\<lbrakk>hat_spp; odd m\<rbrakk>
+     \<Longrightarrow> ring_inner_prod 32 (ring_even_part 32 jf_neg) (ring_even_part 32 jf_pos) < 0"
+  proof -
+    assume h_spp: "hat_spp" and h_odd: "odd m"
+    have h_flip_ev:
+      "ring_inner_prod 32 (ring_even_part 32 jf_neg) (ring_even_part 32 jf_pos)
+       = - ring_norm_sq 32 (ring_even_part 32 jf_pos)"
+    proof (rule ring_negated_on_grid_inner_prod)
+      fix w :: nat
+      assume hw: "w < 32"
+      show "ring_even_part 32 jf_neg w = - ring_even_part 32 jf_pos w"
+        unfolding jf_neg_def jf_pos_def
+        by (rule spintronic_oam_parity_channel_dichotomy(3)[OF hm_pos h_spp h_odd hw])
+    qed
+    show "ring_inner_prod 32 (ring_even_part 32 jf_neg) (ring_even_part 32 jf_pos) < 0"
+      unfolding h_flip_ev using h_norm_ev by linarith
+  qed
+
+  show h_neg_od_branch:
+    "even m \<or> \<not> hat_spp
+     \<Longrightarrow> ring_inner_prod 32 (ring_odd_part 32 jf_neg) (ring_odd_part 32 jf_pos) < 0"
+  proof -
+    assume h_ev_or: "even m \<or> \<not> hat_spp"
+    have h_flip_od:
+      "ring_inner_prod 32 (ring_odd_part 32 jf_neg) (ring_odd_part 32 jf_pos)
+       = - ring_norm_sq 32 (ring_odd_part 32 jf_pos)"
+    proof (rule ring_negated_on_grid_inner_prod)
+      fix w :: nat
+      assume hw: "w < 32"
+      show "ring_odd_part 32 jf_neg w = - ring_odd_part 32 jf_pos w"
+        unfolding jf_neg_def jf_pos_def
+        by (rule spintronic_oam_parity_channel_dichotomy(7)[OF hm_pos h_ev_or hw])
+    qed
+    show "ring_inner_prod 32 (ring_odd_part 32 jf_neg) (ring_odd_part 32 jf_pos) < 0"
+      unfolding h_flip_od using h_norm_od by linarith
+  qed
+
+  show "\<not> (ring_inner_prod 32 (ring_even_part 32 jf_neg) (ring_even_part 32 jf_pos)
+            = ring_inner_prod 32 (ring_even_part 32 jf_pos) (ring_even_part 32 jf_pos)
+          \<and> ring_inner_prod 32 (ring_odd_part 32 jf_neg) (ring_odd_part 32 jf_pos)
+            = ring_inner_prod 32 (ring_odd_part 32 jf_pos) (ring_odd_part 32 jf_pos))"
+  proof
+    assume h_both_eq:
+      "ring_inner_prod 32 (ring_even_part 32 jf_neg) (ring_even_part 32 jf_pos)
+       = ring_inner_prod 32 (ring_even_part 32 jf_pos) (ring_even_part 32 jf_pos)
+       \<and> ring_inner_prod 32 (ring_odd_part 32 jf_neg) (ring_odd_part 32 jf_pos)
+       = ring_inner_prod 32 (ring_odd_part 32 jf_pos) (ring_odd_part 32 jf_pos)"
+    have h_eq_ev:
+      "ring_inner_prod 32 (ring_even_part 32 jf_neg) (ring_even_part 32 jf_pos)
+       = ring_inner_prod 32 (ring_even_part 32 jf_pos) (ring_even_part 32 jf_pos)"
+      by (rule conjunct1[OF h_both_eq])
+    have h_eq_od:
+      "ring_inner_prod 32 (ring_odd_part 32 jf_neg) (ring_odd_part 32 jf_pos)
+       = ring_inner_prod 32 (ring_odd_part 32 jf_pos) (ring_odd_part 32 jf_pos)"
+      by (rule conjunct2[OF h_both_eq])
+
+    show False
+    proof (cases "hat_spp \<and> odd m")
+      case True
+      have h_spp: "hat_spp" by (rule conjunct1[OF True])
+      have h_odd: "odd m" by (rule conjunct2[OF True])
+      have "ring_inner_prod 32 (ring_even_part 32 jf_neg) (ring_even_part 32 jf_pos) < 0"
+        by (rule h_neg_ev_branch[OF h_spp h_odd])
+      then show False
+        using h_eq_ev h_pos_ev by linarith
+    next
+      case False
+      have h_ev_or: "even m \<or> \<not> hat_spp"
+        using False by blast
+      have "ring_inner_prod 32 (ring_odd_part 32 jf_neg) (ring_odd_part 32 jf_pos) < 0"
+        by (rule h_neg_od_branch[OF h_ev_or])
+      then show False
+        using h_eq_od h_pos_od by linarith
+    qed
+  qed
+qed
+
+definition r_ring_first_kobalt_m :: real where
+  "r_ring_first_kobalt_m = 3 / 380"
+
+corollary kobalt_50c_ring_step_oam_sign_cert:
+  fixes A_rad om_tau :: real
+  assumes hA: "A_rad \<noteq> 0"
+  defines "k_tr_r \<equiv> k_trans_kobalt_45_rat * r_ring_first_kobalt_m"
+  shows "0 < k_tr_r \<and> 2 * k_tr_r < pi"
+    and "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 1) u)
+         = - (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r 1 u)"
+    and "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 2) u)
+         = (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r 2 u)"
+    and "ring_inner_prod 32
+           (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 2)))
+           (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r 2)) < 0"
+    and "ring_inner_prod 32
+           (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 4)))
+           (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r 4)) < 0"
+proof -
+  have hk_gt: "0 < k_tr_r"
+    unfolding k_tr_r_def k_trans_kobalt_45_rat_def r_ring_first_kobalt_m_def by simp
+  have h2k_lt2: "2 * k_tr_r < 2"
+    unfolding k_tr_r_def k_trans_kobalt_45_rat_def r_ring_first_kobalt_m_def by simp
+  have hk_lt: "2 * k_tr_r < pi"
+    using h2k_lt2 pi_ge_two by linarith
+  show "0 < k_tr_r \<and> 2 * k_tr_r < pi"
+    by (rule conjI[OF hk_gt hk_lt])
+
+  have h_spp: "True" by simp
+  have h1_pos: "(0 :: nat) < 1" by simp
+  have h1_odd: "odd (1 :: nat)" by simp
+  have "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- int 1) u)
+        = - (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (int 1) u)"
+    by (rule spintronic_oam_parity_channel_dichotomy(2)[OF h1_pos h_spp h1_odd])
+  then show "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 1) u)
+             = - (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r 1 u)"
+    by simp
+
+  have h2_pos: "(0 :: nat) < 2" by simp
+  have h2_ev: "even (2 :: nat) \<or> \<not> True" by simp
+  have "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- int 2) u)
+        = (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (int 2) u)"
+    by (rule spintronic_oam_parity_channel_dichotomy(5)[OF h2_pos h2_ev])
+  then show "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 2) u)
+             = (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r 2 u)"
+    by simp
+
+  have h2_lo: "(1 :: nat) \<le> 2" by simp
+  have h2_hi: "(2 :: nat) \<le> 15" by simp
+  have "ring_inner_prod 32
+          (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- int 2)))
+          (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (int 2))) < 0"
+    by (rule spintronic_32pt_oam_sign_correlator_separation(4)[OF hA hk_gt hk_lt h2_lo h2_hi h2_ev])
+  then show "ring_inner_prod 32
+               (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 2)))
+               (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r 2)) < 0"
+    by simp
+
+  have h4_lo: "(1 :: nat) \<le> 4" by simp
+  have h4_hi: "(4 :: nat) \<le> 15" by simp
+  have h4_ev: "even (4 :: nat) \<or> \<not> True" by simp
+  have "ring_inner_prod 32
+          (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- int 4)))
+          (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (int 4))) < 0"
+    by (rule spintronic_32pt_oam_sign_correlator_separation(4)[OF hA hk_gt hk_lt h4_lo h4_hi h4_ev])
+  then show "ring_inner_prod 32
+               (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 4)))
+               (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r 4)) < 0"
+    by simp
+qed
+
+end
+
 end
