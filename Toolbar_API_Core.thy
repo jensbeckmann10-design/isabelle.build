@@ -6,6 +6,4 @@ theory Toolbar_API_Core
     Beth_Qudit_Tomographie_Bridge
 begin
 
-    Beth_Qudit_Tomographie_Bridge
-
 end
