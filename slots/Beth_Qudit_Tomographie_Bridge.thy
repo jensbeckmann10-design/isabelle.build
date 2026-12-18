@@ -990,6 +990,46 @@ lemma ring_mirror_sum_invariance:
 
 (* --- 2.2 Spiegel-Paritaetszerlegung, Summen-Nullgesetz & L2-Orthogonalitaet --- *)
 
+lemma real_half_identities:
+  fixes a b :: real
+  shows "(1 / 2) * (a + b) + (1 / 2) * (a - b) = a"
+    and "(1 / 2) * (a + a) = a"
+    and "(1 / 2) * (b - a) = - ((1 / 2) * (a - b))"
+    and "(1 / 2) * (a - (- a)) = a"
+proof -
+  have h_two_a: "a + a = 2 * a"
+    by linarith
+  have h_div2: "(2 * a) / 2 = a"
+    by simp
+  have h_half_mul: "\<And>x :: real. (1 / 2) * x = x / 2"
+    by simp
+
+  show h_aa: "(1 / 2) * (a + a) = a"
+    unfolding h_half_mul h_two_a by (rule h_div2)
+
+  have h_pm_sum: "(a + b) + (a - b) = 2 * a"
+    by linarith
+  have "(1 / 2) * (a + b) + (1 / 2) * (a - b) = (a + b) / 2 + (a - b) / 2"
+    unfolding h_half_mul ..
+  also have "... = ((a + b) + (a - b)) / 2"
+    by (rule add_divide_distrib[symmetric])
+  also have "... = (2 * a) / 2"
+    unfolding h_pm_sum ..
+  also have "... = a"
+    by (rule h_div2)
+  finally show "(1 / 2) * (a + b) + (1 / 2) * (a - b) = a" .
+
+  have h_ba: "b - a = - (a - b)"
+    by linarith
+  show "(1 / 2) * (b - a) = - ((1 / 2) * (a - b))"
+    unfolding h_ba by (rule mult_minus_right)
+
+  have h_ama: "a - (- a) = a + a"
+    by simp
+  show "(1 / 2) * (a - (- a)) = a"
+    unfolding h_ama by (rule h_aa)
+qed
+
 definition ring_even_part :: "nat \<Rightarrow> (nat \<Rightarrow> real) \<Rightarrow> nat \<Rightarrow> real" where
   "ring_even_part N f w = (1 / 2) * (f w + f (ring_mirror N w))"
 
@@ -1011,7 +1051,8 @@ lemma ring_even_odd_pointwise_props:
     and "ring_mirror N w = w \<Longrightarrow> ring_odd_part N f w = 0"
 proof -
   show "ring_even_part N f w + ring_odd_part N f w = f w"
-    unfolding ring_even_part_def ring_odd_part_def by linarith
+    unfolding ring_even_part_def ring_odd_part_def
+    by (rule real_half_identities(1))
 
   show "w < N \<Longrightarrow> ring_even_part N f (ring_mirror N w) = ring_even_part N f w"
   proof -
@@ -1019,7 +1060,7 @@ proof -
     have h_inv: "ring_mirror N (ring_mirror N w) = w"
       by (rule ring_mirror_involutive[OF hw])
     show "ring_even_part N f (ring_mirror N w) = ring_even_part N f w"
-      unfolding ring_even_part_def h_inv by linarith
+      unfolding ring_even_part_def h_inv add.commute[of "f (ring_mirror N w)" "f w"] ..
   qed
 
   show "w < N \<Longrightarrow> ring_odd_part N f (ring_mirror N w) = - ring_odd_part N f w"
@@ -1028,7 +1069,8 @@ proof -
     have h_inv: "ring_mirror N (ring_mirror N w) = w"
       by (rule ring_mirror_involutive[OF hw])
     show "ring_odd_part N f (ring_mirror N w) = - ring_odd_part N f w"
-      unfolding ring_odd_part_def h_inv by linarith
+      unfolding ring_odd_part_def h_inv
+      by (rule real_half_identities(3))
   qed
 
   show "ring_mirror N w = w \<Longrightarrow> ring_odd_part N f w = 0"
@@ -1042,7 +1084,6 @@ qed
 lemma ring_even_odd_projection_idempotent:
   fixes N w :: nat
     and u v :: "nat \<Rightarrow> real"
-  assumes hw: "w < N"
   shows "u (ring_mirror N w) = u w \<Longrightarrow> ring_even_part N u w = u w \<and> ring_odd_part N u w = 0"
     and "v (ring_mirror N w) = - v w \<Longrightarrow> ring_even_part N v w = 0 \<and> ring_odd_part N v w = v w"
 proof -
@@ -1050,7 +1091,7 @@ proof -
   proof -
     assume hu: "u (ring_mirror N w) = u w"
     have h1: "ring_even_part N u w = u w"
-      unfolding ring_even_part_def hu by linarith
+      unfolding ring_even_part_def hu by (rule real_half_identities(2))
     have h2: "ring_odd_part N u w = 0"
       unfolding ring_odd_part_def hu by simp
     show "ring_even_part N u w = u w \<and> ring_odd_part N u w = 0"
@@ -1063,7 +1104,7 @@ proof -
     have h1: "ring_even_part N v w = 0"
       unfolding ring_even_part_def hv by simp
     have h2: "ring_odd_part N v w = v w"
-      unfolding ring_odd_part_def hv by linarith
+      unfolding ring_odd_part_def hv by (rule real_half_identities(4))
     show "ring_even_part N v w = 0 \<and> ring_odd_part N v w = v w"
       by (rule conjI[OF h1 h2])
   qed
@@ -1075,19 +1116,19 @@ theorem ring_odd_part_sum_zero:
   shows "(\<Sum>w < N. ring_odd_part N f w) = 0"
     and "(\<Sum>w < N. ring_even_part N f w) = (\<Sum>w < N. f w)"
 proof -
-  let ?S = "\<Sum>w < N. f w"
-  let ?Sm = "\<Sum>w < N. f (ring_mirror N w)"
-  have h_mir_eq: "?Sm = ?S"
-    by (rule ring_mirror_sum_invariance)
+  have h_mir_eq: "(\<Sum>w < N. f (ring_mirror N w)) = (\<Sum>w < N. f w)"
+    by (rule ring_mirror_sum_invariance[where N = N and g = f])
 
-  have h_odd_sum: "(\<Sum>w < N. ring_odd_part N f w) = (1 / 2) * (?S - ?Sm)"
+  have h_odd_sum:
+    "(\<Sum>w < N. ring_odd_part N f w)
+     = (1 / 2) * ((\<Sum>w < N. f w) - (\<Sum>w < N. f (ring_mirror N w)))"
   proof -
     have "(\<Sum>w < N. ring_odd_part N f w)
           = (\<Sum>w < N. (1 / 2) * (f w - f (ring_mirror N w)))"
       unfolding ring_odd_part_def ..
     also have "... = (1 / 2) * (\<Sum>w < N. f w - f (ring_mirror N w))"
       by (rule sum_distrib_left[symmetric])
-    also have "... = (1 / 2) * (?S - ?Sm)"
+    also have "... = (1 / 2) * ((\<Sum>w < N. f w) - (\<Sum>w < N. f (ring_mirror N w)))"
       unfolding sum_subtractf ..
     finally show ?thesis .
   qed
@@ -1099,11 +1140,12 @@ proof -
   proof (rule sum.cong[OF refl])
     fix w :: nat
     have "ring_even_part N f w + ring_odd_part N f w = f w"
-      by (rule ring_even_odd_pointwise_props(1))
+      by (rule ring_even_odd_pointwise_props(1)[where N = N and f = f and w = w])
     then show "f w = ring_even_part N f w + ring_odd_part N f w"
       by (rule sym)
   qed
-  have "(\<Sum>w < N. f w) = (\<Sum>w < N. ring_even_part N f w) + (\<Sum>w < N. ring_odd_part N f w)"
+  have "(\<Sum>w < N. f w)
+        = (\<Sum>w < N. ring_even_part N f w) + (\<Sum>w < N. ring_odd_part N f w)"
     unfolding h_decomp_sum by (rule sum.distrib)
   also have "... = (\<Sum>w < N. ring_even_part N f w)"
     unfolding h_odd0 by simp
@@ -1129,10 +1171,11 @@ lemma ring_mirror_even_odd_orthogonal:
     and h_odd:  "\<And>w. w < N \<Longrightarrow> v (ring_mirror N w) = - v w"
   shows "ring_inner_prod N u v = 0"
 proof -
-  let ?S = "\<Sum>w < N. u w * v w"
-  have h_reidx: "(\<Sum>w < N. u (ring_mirror N w) * v (ring_mirror N w)) = ?S"
-    by (rule ring_mirror_sum_invariance[of N "\<lambda>w. u w * v w"])
-  have "?S + ?S = ?S + (\<Sum>w < N. u (ring_mirror N w) * v (ring_mirror N w))"
+  have h_reidx:
+    "(\<Sum>w < N. u (ring_mirror N w) * v (ring_mirror N w)) = (\<Sum>w < N. u w * v w)"
+    by (rule ring_mirror_sum_invariance[where N = N and g = "\<lambda>w. u w * v w"])
+  have "(\<Sum>w < N. u w * v w) + (\<Sum>w < N. u w * v w)
+        = (\<Sum>w < N. u w * v w) + (\<Sum>w < N. u (ring_mirror N w) * v (ring_mirror N w))"
     unfolding h_reidx ..
   also have "... = (\<Sum>w < N. u w * v w + u (ring_mirror N w) * v (ring_mirror N w))"
     by (rule sum.distrib[symmetric])
@@ -1150,7 +1193,7 @@ proof -
   qed
   also have "... = 0"
     by simp
-  finally have h_two_S: "?S + ?S = 0" .
+  finally have h_two_S: "(\<Sum>w < N. u w * v w) + (\<Sum>w < N. u w * v w) = 0" .
   show ?thesis
     unfolding ring_inner_prod_def using h_two_S by linarith
 qed
@@ -1164,71 +1207,90 @@ theorem ring_even_odd_inner_prod_split:
          = ring_inner_prod N (ring_even_part N f) (ring_even_part N g)
            + ring_inner_prod N (ring_odd_part N f) (ring_odd_part N g)"
 proof -
-  let ?fe = "ring_even_part N f"
-  let ?fo = "ring_odd_part N f"
-  let ?ge = "ring_even_part N g"
-  let ?go = "ring_odd_part N g"
-
-  show h_orth1: "ring_inner_prod N ?fe ?go = 0"
+  show h_orth1: "ring_inner_prod N (ring_even_part N f) (ring_odd_part N g) = 0"
   proof (rule ring_mirror_even_odd_orthogonal)
     fix w :: nat
     assume hw: "w < N"
-    show "?fe (ring_mirror N w) = ?fe w"
+    show "ring_even_part N f (ring_mirror N w) = ring_even_part N f w"
       by (rule ring_even_odd_pointwise_props(2)[OF hw])
   next
     fix w :: nat
     assume hw: "w < N"
-    show "?go (ring_mirror N w) = - ?go w"
+    show "ring_odd_part N g (ring_mirror N w) = - ring_odd_part N g w"
       by (rule ring_even_odd_pointwise_props(3)[OF hw])
   qed
 
-  have h_orth2_rev: "ring_inner_prod N ?ge ?fo = 0"
+  have h_orth2_rev: "ring_inner_prod N (ring_even_part N g) (ring_odd_part N f) = 0"
   proof (rule ring_mirror_even_odd_orthogonal)
     fix w :: nat
     assume hw: "w < N"
-    show "?ge (ring_mirror N w) = ?ge w"
+    show "ring_even_part N g (ring_mirror N w) = ring_even_part N g w"
       by (rule ring_even_odd_pointwise_props(2)[OF hw])
   next
     fix w :: nat
     assume hw: "w < N"
-    show "?fo (ring_mirror N w) = - ?fo w"
+    show "ring_odd_part N f (ring_mirror N w) = - ring_odd_part N f w"
       by (rule ring_even_odd_pointwise_props(3)[OF hw])
   qed
-  show h_orth2: "ring_inner_prod N ?fo ?ge = 0"
-    unfolding ring_inner_prod_commute[of N ?fo ?ge] by (rule h_orth2_rev)
+  show h_orth2: "ring_inner_prod N (ring_odd_part N f) (ring_even_part N g) = 0"
+    unfolding ring_inner_prod_commute[where N = N and u = "ring_odd_part N f" and v = "ring_even_part N g"]
+    by (rule h_orth2_rev)
 
   have h_fg_expand:
     "(\<Sum>w < N. f w * g w)
-     = (\<Sum>w < N. (?fe w * ?ge w + ?fo w * ?go w) + (?fe w * ?go w + ?fo w * ?ge w))"
+     = (\<Sum>w < N. (ring_even_part N f w * ring_even_part N g w
+                  + ring_odd_part N f w * ring_odd_part N g w)
+                + (ring_even_part N f w * ring_odd_part N g w
+                  + ring_odd_part N f w * ring_even_part N g w))"
   proof (rule sum.cong[OF refl])
     fix w :: nat
-    have hf: "f w = ?fe w + ?fo w"
-      using ring_even_odd_pointwise_props(1)[of N f w] by (rule sym)
-    have hg: "g w = ?ge w + ?go w"
-      using ring_even_odd_pointwise_props(1)[of N g w] by (rule sym)
-    have "f w * g w = (?fe w + ?fo w) * (?ge w + ?go w)"
-      by (rule arg_cong2[OF hf hg])
-    also have "... = (?fe w * ?ge w + ?fo w * ?go w) + (?fe w * ?go w + ?fo w * ?ge w)"
+    have hf: "f w = ring_even_part N f w + ring_odd_part N f w"
+      using ring_even_odd_pointwise_props(1)[where N = N and f = f and w = w] by (rule sym)
+    have hg: "g w = ring_even_part N g w + ring_odd_part N g w"
+      using ring_even_odd_pointwise_props(1)[where N = N and f = g and w = w] by (rule sym)
+    have "f w * g w
+          = (ring_even_part N f w + ring_odd_part N f w)
+            * (ring_even_part N g w + ring_odd_part N g w)"
+      unfolding hf hg ..
+    also have "... = (ring_even_part N f w * ring_even_part N g w
+                      + ring_odd_part N f w * ring_odd_part N g w)
+                     + (ring_even_part N f w * ring_odd_part N g w
+                      + ring_odd_part N f w * ring_even_part N g w)"
       by (simp only: distrib_left distrib_right add.assoc add.commute add.left_commute)
-    finally show "f w * g w = (?fe w * ?ge w + ?fo w * ?go w) + (?fe w * ?go w + ?fo w * ?ge w)" .
+    finally show "f w * g w
+          = (ring_even_part N f w * ring_even_part N g w
+             + ring_odd_part N f w * ring_odd_part N g w)
+            + (ring_even_part N f w * ring_odd_part N g w
+             + ring_odd_part N f w * ring_even_part N g w)" .
   qed
 
   have "ring_inner_prod N f g
-        = (\<Sum>w < N. (?fe w * ?ge w + ?fo w * ?go w) + (?fe w * ?go w + ?fo w * ?ge w))"
+        = (\<Sum>w < N. (ring_even_part N f w * ring_even_part N g w
+                     + ring_odd_part N f w * ring_odd_part N g w)
+                   + (ring_even_part N f w * ring_odd_part N g w
+                     + ring_odd_part N f w * ring_even_part N g w))"
     unfolding ring_inner_prod_def by (rule h_fg_expand)
-  also have "... = (\<Sum>w < N. ?fe w * ?ge w + ?fo w * ?go w)
-                   + (\<Sum>w < N. ?fe w * ?go w + ?fo w * ?ge w)"
+  also have "... = (\<Sum>w < N. ring_even_part N f w * ring_even_part N g w
+                      + ring_odd_part N f w * ring_odd_part N g w)
+                   + (\<Sum>w < N. ring_even_part N f w * ring_odd_part N g w
+                      + ring_odd_part N f w * ring_even_part N g w)"
     by (rule sum.distrib)
-  also have "... = ((\<Sum>w < N. ?fe w * ?ge w) + (\<Sum>w < N. ?fo w * ?go w))
-                   + ((\<Sum>w < N. ?fe w * ?go w) + (\<Sum>w < N. ?fo w * ?ge w))"
+  also have "... = ((\<Sum>w < N. ring_even_part N f w * ring_even_part N g w)
+                    + (\<Sum>w < N. ring_odd_part N f w * ring_odd_part N g w))
+                   + ((\<Sum>w < N. ring_even_part N f w * ring_odd_part N g w)
+                    + (\<Sum>w < N. ring_odd_part N f w * ring_even_part N g w))"
     unfolding sum.distrib ..
-  also have "... = (ring_inner_prod N ?fe ?ge + ring_inner_prod N ?fo ?go)
-                   + (ring_inner_prod N ?fe ?go + ring_inner_prod N ?fo ?ge)"
+  also have "... = (ring_inner_prod N (ring_even_part N f) (ring_even_part N g)
+                    + ring_inner_prod N (ring_odd_part N f) (ring_odd_part N g))
+                   + (ring_inner_prod N (ring_even_part N f) (ring_odd_part N g)
+                    + ring_inner_prod N (ring_odd_part N f) (ring_even_part N g))"
     unfolding ring_inner_prod_def ..
-  also have "... = ring_inner_prod N ?fe ?ge + ring_inner_prod N ?fo ?go"
+  also have "... = ring_inner_prod N (ring_even_part N f) (ring_even_part N g)
+                   + ring_inner_prod N (ring_odd_part N f) (ring_odd_part N g)"
     unfolding h_orth1 h_orth2 by simp
   finally show "ring_inner_prod N f g
-                = ring_inner_prod N ?fe ?ge + ring_inner_prod N ?fo ?go" .
+                = ring_inner_prod N (ring_even_part N f) (ring_even_part N g)
+                  + ring_inner_prod N (ring_odd_part N f) (ring_odd_part N g)" .
 qed
 
 corollary ring_pythagoras_norm_sq:
@@ -1309,6 +1371,25 @@ proof -
   qed
 qed
 
+lemma ring_inner_prod_scale_left:
+  fixes N :: nat
+    and c :: real
+    and f g :: "nat \<Rightarrow> real"
+  shows "ring_inner_prod N (\<lambda>w. c * f w) g = c * ring_inner_prod N f g"
+proof -
+  have "ring_inner_prod N (\<lambda>w. c * f w) g = (\<Sum>w < N. c * (f w * g w))"
+  proof (unfold ring_inner_prod_def, rule sum.cong[OF refl])
+    fix w :: nat
+    show "(c * f w) * g w = c * (f w * g w)"
+      by (simp only: mult.assoc)
+  qed
+  also have "... = c * (\<Sum>w < N. f w * g w)"
+    by (rule sum_distrib_left[symmetric])
+  also have "... = c * ring_inner_prod N f g"
+    unfolding ring_inner_prod_def ..
+  finally show ?thesis .
+qed
+
 lemma ring_antipodal_inner_prod_sign:
   fixes N w0 :: nat
     and ref :: "nat \<Rightarrow> real"
@@ -1322,30 +1403,15 @@ lemma ring_antipodal_inner_prod_sign:
     and "0 < ring_inner_prod N (\<lambda>w. c_pos * ref w) ref"
     and "ring_inner_prod N (\<lambda>w. (- c_neg) * ref w) ref < 0"
 proof -
-  have h_scale:
-    "\<And>c :: real. ring_inner_prod N (\<lambda>w. c * ref w) ref = c * ring_norm_sq N ref"
-  proof -
-    fix c :: real
-    have "ring_inner_prod N (\<lambda>w. c * ref w) ref = (\<Sum>w < N. c * (ref w * ref w))"
-    proof (unfold ring_inner_prod_def, rule sum.cong[OF refl])
-      fix w :: nat
-      show "(c * ref w) * ref w = c * (ref w * ref w)"
-        by (simp only: mult.assoc)
-    qed
-    also have "... = c * (\<Sum>w < N. ref w * ref w)"
-      by (rule sum_distrib_left[symmetric])
-    also have "... = c * ring_norm_sq N ref"
-      unfolding ring_norm_sq_def ring_inner_prod_def ..
-    finally show "ring_inner_prod N (\<lambda>w. c * ref w) ref = c * ring_norm_sq N ref" .
-  qed
-
   show h_eq_p: "ring_inner_prod N (\<lambda>w. c_pos * ref w) ref = c_pos * ring_norm_sq N ref"
-    by (rule h_scale)
+    unfolding ring_norm_sq_def
+    by (rule ring_inner_prod_scale_left[where N = N and c = c_pos and f = ref and g = ref])
   show h_eq_m: "ring_inner_prod N (\<lambda>w. (- c_neg) * ref w) ref = (- c_neg) * ring_norm_sq N ref"
-    by (rule h_scale)
+    unfolding ring_norm_sq_def
+    by (rule ring_inner_prod_scale_left[where N = N and c = "- c_neg" and f = ref and g = ref])
 
   have h_norm_pos: "0 < ring_norm_sq N ref"
-    by (rule ring_norm_sq_nonneg_and_witness_pos(2)[OF hw0 h_nz])
+    by (rule ring_norm_sq_nonneg_and_witness_pos(2)[where N = N and w0 = w0 and f = ref, OF hw0 h_nz])
   show "0 < ring_inner_prod N (\<lambda>w. c_pos * ref w) ref"
     unfolding h_eq_p by (rule mult_pos_pos[OF hc_pos h_norm_pos])
   have h_mneg: "- c_neg < 0"
@@ -1379,9 +1445,9 @@ proof -
     by (rule conjI[OF hm4 hm8])
 
   have ho0: "ring_odd_part 32 f 0 = 0"
-    by (rule ring_even_odd_pointwise_props(4)[OF hm0])
+    by (rule ring_even_odd_pointwise_props(4)[where N = 32 and f = f and w = 0, OF hm0])
   have ho16: "ring_odd_part 32 f 16 = 0"
-    by (rule ring_even_odd_pointwise_props(4)[OF hm16])
+    by (rule ring_even_odd_pointwise_props(4)[where N = 32 and f = f and w = 16, OF hm16])
   show "ring_odd_part 32 f 0 = 0 \<and> ring_odd_part 32 f 16 = 0"
     by (rule conjI[OF ho0 ho16])
 
