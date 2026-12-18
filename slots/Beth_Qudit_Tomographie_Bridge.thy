@@ -9,7 +9,7 @@ begin
    FORMALE 2D-GITTER-TOMOGRAPHIE- & BETH-/QUDIT-BRUECKE (SESSION TOOLBAR_TESTS)
    Verbindet Spinmodul.py, Spintronic.py und Beth_Qudit_Tomographie_Gate.py
    ohne Eingriff in das gecachte Basis-Image Chiral_Magneto_Suite.
-   Reines 7-Bit-ASCII ohne linarith+.
+   Reines 7-Bit-ASCII ohne linarith+ und ohne simp-Bruchumformung.
 
    BAUSTEIN 1 VON 5:
      1.1 Quadrat-Monotonie & OAM-Betrags-Injektivitaet auf helix_g_phiphi & -c1
@@ -19,6 +19,33 @@ begin
    ========================================================================= *)
 
 (* --- 1.1 Nichtnegative Quadrat-Monotonie & OAM-Betrags-Injektivitaet --- *)
+
+lemma real_div_eq_iff_pos:
+  fixes a b c :: real
+  assumes hc: "0 < c"
+  shows "(a / c = b / c) \<longleftrightarrow> (a = b)"
+proof
+  assume h_eq: "a / c = b / c"
+  have hc_neq: "c \<noteq> 0"
+    using hc by linarith
+  have c1: "(a / c) * c = a"
+    unfolding times_divide_eq_left
+    by (rule nonzero_mult_div_cancel_right[OF hc_neq])
+  have c2: "(b / c) * c = b"
+    unfolding times_divide_eq_left
+    by (rule nonzero_mult_div_cancel_right[OF hc_neq])
+  have "a = (a / c) * c"
+    using c1 by (rule sym)
+  also have "... = (b / c) * c"
+    unfolding h_eq ..
+  also have "... = b"
+    by (rule c2)
+  finally show "a = b" .
+next
+  assume "a = b"
+  then show "a / c = b / c"
+    by simp
+qed
 
 lemma nonneg_sq_strict_mono_and_inj:
   fixes x y :: real
@@ -332,13 +359,13 @@ proof -
     have hs2_nn: "0 \<le> sqrt g_phi2" using hg2 by simp
     have h_sq2: "(sqrt g_phi2) ^ 2 = g_phi2" using hg2 by simp
     have hb_pos: "0 < (1 / 2) * sqrt g_rr" using hsrr_pos by linarith
-    have hb_neq: "(1 / 2) * sqrt g_rr \<noteq> 0" using hb_pos by linarith
     have ha1_nn: "0 \<le> (1 / 2) * sqrt g_phi1 + mod0" using hs1_nn hm0 by linarith
     have ha2_nn: "0 \<le> (1 / 2) * sqrt g_phi2 + mod0" using hs2_nn hm0 by linarith
     have hq1_nn: "0 \<le> ((1 / 2) * sqrt g_phi1 + mod0) / ((1 / 2) * sqrt g_rr)"
       by (rule divide_nonneg_pos[OF ha1_nn hb_pos])
     have hq2_nn: "0 \<le> ((1 / 2) * sqrt g_phi2 + mod0) / ((1 / 2) * sqrt g_rr)"
       by (rule divide_nonneg_pos[OF ha2_nn hb_pos])
+
     have h_q_sq_iff:
       "(((1 / 2) * sqrt g_phi1 + mod0) / ((1 / 2) * sqrt g_rr)
         = ((1 / 2) * sqrt g_phi2 + mod0) / ((1 / 2) * sqrt g_rr))
@@ -349,44 +376,22 @@ proof -
     have h_div_eq_iff:
       "(((1 / 2) * sqrt g_phi1 + mod0) / ((1 / 2) * sqrt g_rr)
         = ((1 / 2) * sqrt g_phi2 + mod0) / ((1 / 2) * sqrt g_rr))
+       \<longleftrightarrow> ((1 / 2) * sqrt g_phi1 + mod0 = (1 / 2) * sqrt g_phi2 + mod0)"
+      by (rule real_div_eq_iff_pos[OF hb_pos])
+    have h_lin_eq_iff:
+      "((1 / 2) * sqrt g_phi1 + mod0 = (1 / 2) * sqrt g_phi2 + mod0)
        \<longleftrightarrow> (sqrt g_phi1 = sqrt g_phi2)"
-    proof
-      assume h_eq_q:
-        "((1 / 2) * sqrt g_phi1 + mod0) / ((1 / 2) * sqrt g_rr)
-         = ((1 / 2) * sqrt g_phi2 + mod0) / ((1 / 2) * sqrt g_rr)"
-      have c1:
-        "(((1 / 2) * sqrt g_phi1 + mod0) / ((1 / 2) * sqrt g_rr)) * ((1 / 2) * sqrt g_rr)
-         = (1 / 2) * sqrt g_phi1 + mod0"
-        unfolding times_divide_eq_left
-        by (rule nonzero_mult_div_cancel_right[OF hb_neq])
-      have c2:
-        "(((1 / 2) * sqrt g_phi2 + mod0) / ((1 / 2) * sqrt g_rr)) * ((1 / 2) * sqrt g_rr)
-         = (1 / 2) * sqrt g_phi2 + mod0"
-        unfolding times_divide_eq_left
-        by (rule nonzero_mult_div_cancel_right[OF hb_neq])
-      have h_mul_both:
-        "(((1 / 2) * sqrt g_phi1 + mod0) / ((1 / 2) * sqrt g_rr)) * ((1 / 2) * sqrt g_rr)
-         = (((1 / 2) * sqrt g_phi2 + mod0) / ((1 / 2) * sqrt g_rr)) * ((1 / 2) * sqrt g_rr)"
-        unfolding h_eq_q ..
-      have "(1 / 2) * sqrt g_phi1 + mod0 = (1 / 2) * sqrt g_phi2 + mod0"
-        using h_mul_both unfolding c1 c2 .
-      then show "sqrt g_phi1 = sqrt g_phi2"
-        by linarith
-    next
-      assume "sqrt g_phi1 = sqrt g_phi2"
-      then show
-        "((1 / 2) * sqrt g_phi1 + mod0) / ((1 / 2) * sqrt g_rr)
-         = ((1 / 2) * sqrt g_phi2 + mod0) / ((1 / 2) * sqrt g_rr)"
-        by simp
-    qed
+      by linarith
+    have h_sqrt_sq_iff:
+      "(sqrt g_phi1 = sqrt g_phi2) \<longleftrightarrow> ((sqrt g_phi1) ^ 2 = (sqrt g_phi2) ^ 2)"
+      by (rule nonneg_sq_strict_mono_and_inj(2)[OF hs1_nn hs2_nn])
     have h_sqrt_eq_iff:
       "(sqrt g_phi1 = sqrt g_phi2) \<longleftrightarrow> (g_phi1 = g_phi2)"
-      using nonneg_sq_strict_mono_and_inj(2)[OF hs1_nn hs2_nn]
-      unfolding h_sq1 h_sq2 .
+      using h_sqrt_sq_iff h_sq1 h_sq2 by simp
     show "(heyd_neg_c1_from_metric g_phi1 g_rr mod0
            = heyd_neg_c1_from_metric g_phi2 g_rr mod0)
           \<longleftrightarrow> (g_phi1 = g_phi2)"
-      using h_q_sq_iff h_div_eq_iff h_sqrt_eq_iff by blast
+      using h_q_sq_iff h_div_eq_iff h_lin_eq_iff h_sqrt_eq_iff by blast
   qed
 qed
 
@@ -469,7 +474,10 @@ proof -
   show "0 \<le> vortex_peak_radius ell k_trans"
   proof (cases "ell = 0")
     case True
-    then show ?thesis unfolding vortex_peak_radius_def by simp
+    have h_if0: "vortex_peak_radius ell k_trans = 0"
+      unfolding vortex_peak_radius_def by (rule if_P[OF True])
+    show ?thesis
+      unfolding h_if0 by simp
   next
     case False
     have h_abs_nn: "(0 :: int) \<le> abs ell" by simp
@@ -479,8 +487,10 @@ proof -
       using h_real_nn by linarith
     have h_div_pos: "0 < (real_of_int (abs ell) + 4 / 5) / k_trans"
       by (rule divide_pos_pos[OF h_num_pos hk])
+    have h_if: "vortex_peak_radius ell k_trans = (real_of_int (abs ell) + 4 / 5) / k_trans"
+      unfolding vortex_peak_radius_def by (rule if_not_P[OF False])
     show ?thesis
-      unfolding vortex_peak_radius_def using False h_div_pos by linarith
+      unfolding h_if using h_div_pos by linarith
   qed
 
   show "abs ell1 < abs ell2
@@ -500,8 +510,13 @@ proof -
         using h_real2_pos by linarith
       have h_div2_pos: "0 < (real_of_int (abs ell2) + 4 / 5) / k_trans"
         by (rule divide_pos_pos[OF h_num2_pos hk])
+      have h_if1: "vortex_peak_radius ell1 k_trans = 0"
+        unfolding vortex_peak_radius_def by (rule if_P[OF True])
+      have h_if2:
+        "vortex_peak_radius ell2 k_trans = (real_of_int (abs ell2) + 4 / 5) / k_trans"
+        unfolding vortex_peak_radius_def by (rule if_not_P[OF h_e2_nz])
       show ?thesis
-        unfolding vortex_peak_radius_def using True h_e2_nz h_div2_pos by simp
+        unfolding h_if1 h_if2 by (rule h_div2_pos)
     next
       case False
       have h_int_lt: "real_of_int (abs ell1) < real_of_int (abs ell2)"
@@ -513,8 +528,14 @@ proof -
         "(real_of_int (abs ell1) + 4 / 5) / k_trans
          < (real_of_int (abs ell2) + 4 / 5) / k_trans"
         by (rule divide_strict_right_mono[OF h_num_lt hk])
+      have h_if1:
+        "vortex_peak_radius ell1 k_trans = (real_of_int (abs ell1) + 4 / 5) / k_trans"
+        unfolding vortex_peak_radius_def by (rule if_not_P[OF False])
+      have h_if2:
+        "vortex_peak_radius ell2 k_trans = (real_of_int (abs ell2) + 4 / 5) / k_trans"
+        unfolding vortex_peak_radius_def by (rule if_not_P[OF h_e2_nz])
       show ?thesis
-        unfolding vortex_peak_radius_def using False h_e2_nz h_div_lt by simp
+        unfolding h_if1 h_if2 by (rule h_div_lt)
     qed
   qed
 qed
@@ -635,7 +656,10 @@ proof -
     show "vortex_peak_radius ell k_trans < 3 / 20"
     proof (cases "ell = 0")
       case True
-      then show ?thesis unfolding vortex_peak_radius_def by simp
+      have h_if0: "vortex_peak_radius ell k_trans = 0"
+        unfolding vortex_peak_radius_def by (rule if_P[OF True])
+      show ?thesis
+        unfolding h_if0 by simp
     next
       case False
       have h_int_le: "real_of_int (abs ell) \<le> real_of_int 5"
@@ -650,13 +674,13 @@ proof -
         using hk_lo by linarith
       have h_num_lt_prod: "real_of_int (abs ell) + 4 / 5 < (3 / 20) * k_trans"
         using h_num_le h_29_lt h_40_le by linarith
-      have h_div_lt:
-        "(real_of_int (abs ell) + 4 / 5) / k_trans < ((3 / 20) * k_trans) / k_trans"
+      have "vortex_peak_radius ell k_trans = (real_of_int (abs ell) + 4 / 5) / k_trans"
+        unfolding vortex_peak_radius_def by (rule if_not_P[OF False])
+      also have "... < ((3 / 20) * k_trans) / k_trans"
         by (rule divide_strict_right_mono[OF h_num_lt_prod hk_pos])
-      have h_cancel: "((3 / 20) * k_trans) / k_trans = 3 / 20"
+      also have "... = 3 / 20"
         by (rule nonzero_mult_div_cancel_right[OF hk_neq])
-      show ?thesis
-        unfolding vortex_peak_radius_def using False h_div_lt h_cancel by simp
+      finally show ?thesis .
     qed
   qed
 
@@ -689,13 +713,25 @@ proof -
       using h_real_ge6 by linarith
     have h_prod_lt_num: "(3 / 20) * k_trans < real_of_int (abs m) + 4 / 5"
       using h_prod_le h_45_lt h_34_le by linarith
-    have h_div_gt:
-      "((3 / 20) * k_trans) / k_trans < (real_of_int (abs m) + 4 / 5) / k_trans"
+    have h_cancel_sym: "3 / 20 = ((3 / 20) * k_trans) / k_trans"
+    proof -
+      have "((3 / 20) * k_trans) / k_trans = 3 / 20"
+        by (rule nonzero_mult_div_cancel_right[OF hk_neq])
+      then show ?thesis by (rule sym)
+    qed
+    have h_if_sym: "(real_of_int (abs m) + 4 / 5) / k_trans = vortex_peak_radius m k_trans"
+    proof -
+      have "vortex_peak_radius m k_trans = (real_of_int (abs m) + 4 / 5) / k_trans"
+        unfolding vortex_peak_radius_def by (rule if_not_P[OF h_nz])
+      then show ?thesis by (rule sym)
+    qed
+    have "3 / 20 = ((3 / 20) * k_trans) / k_trans"
+      by (rule h_cancel_sym)
+    also have "... < (real_of_int (abs m) + 4 / 5) / k_trans"
       by (rule divide_strict_right_mono[OF h_prod_lt_num hk_pos])
-    have h_cancel: "((3 / 20) * k_trans) / k_trans = 3 / 20"
-      by (rule nonzero_mult_div_cancel_right[OF hk_neq])
-    show "3 / 20 < vortex_peak_radius m k_trans"
-      unfolding vortex_peak_radius_def using h_nz h_div_gt h_cancel by simp
+    also have "... = vortex_peak_radius m k_trans"
+      by (rule h_if_sym)
+    finally show "3 / 20 < vortex_peak_radius m k_trans" .
   qed
 
   show "6 \<le> abs ell
