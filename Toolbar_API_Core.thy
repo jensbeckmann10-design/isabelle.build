@@ -5,7 +5,7 @@ theory Toolbar_API_Core
     "HOL-Computational_Algebra.Computational_Algebra"
 begin
 
-(* Kompiliertes Basis-Interface fuer Toolbar_Tests:
-   Stellt reelle/komplexe Analysis, Wurzeln, Zahlentheorie und Polynom-Algebra bereit. *)
+(* --- 12. 2D-Gitter-Tomographie- & Beth-/Qudit-Bruecke (slots/) --- *)
+    Beth_Qudit_Tomographie_Bridge
 
 end
