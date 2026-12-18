@@ -106,3 +106,6 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
    (* --- 11. Subslot Front Back Daempfung (slots/front_back_daempfung/) --- *)
     Werte_Uebergabe_Front_Back_Daempfung
     Vertex_Slot_Front_Back_Daempfung
+
+   (* --- 12. 2D-Gitter-Tomographie- & Beth-/Qudit-Bruecke (slots/) --- *)
+    Beth_Qudit_Tomographie_Bridge
