@@ -2659,5 +2659,3 @@ proof -
 qed
 
 end
-
-end
