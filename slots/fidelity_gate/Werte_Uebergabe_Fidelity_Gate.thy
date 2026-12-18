@@ -12,18 +12,18 @@ begin
 (* --- 1. 4-Punkt-Farkas-Minimax-Zertifikat auf e_cpass_raw [uV/m] ---
    21 Scheitel-Stuetzstellen tau in [3.50, 6.50] s (u = tau - 5 in [-3/2, 3/2],
    du = 3/20 s) des leckfreien ISHE-Rohkanals e_cpass_raw aus Spintronic.py:
-     c0 = 6967 / 1120, c1 = 9627 / 14000, c2 = - (7913 / 12600),
-     eps = 2547 / 28000 (~ 0.090964 uV/m).
+     c0 = 3569 / 560, c1 = 2959 / 4200, c2 = - (811 / 1260),
+     eps = 1299 / 14000 (~ 0.092786 uV/m).
    Aktive 4-Punkt-Farkas-Alternante:
-     j=0 | k= 0 | u=-3/2  | ober  | y_dat=3867/1000 | y0 = 3 / 14
-     j=1 | k= 4 | u=-9/10 | unter | y_dat=2501/500  | y1 = 3 / 8
-     j=2 | k=14 | u=3/5   | ober  | y_dat=3249/500  | y2 = 2 / 7
-     j=3 | k=20 | u=3/2   | unter | y_dat=1437/250  | y3 = 1 / 8 *)
+     j=0 | k= 0 | u=- (3 / 2) | ober  | y_dat=3961 / 1000 | y0 = 3 / 14
+     j=1 | k= 4 | u=- (9 / 10) | unter | y_dat=41 / 8    | y1 = 3 / 8
+     j=2 | k=14 | u=3 / 5  | ober  | y_dat=6657 / 1000 | y2 = 2 / 7
+     j=3 | k=20 | u=3 / 2  | unter | y_dat=5889 / 1000 | y3 = 1 / 8 *)
 
-definition c0_fg_kobalt_50c :: real where "c0_fg_kobalt_50c = 6967 / 1120"
-definition c1_fg_kobalt_50c :: real where "c1_fg_kobalt_50c = 9627 / 14000"
-definition c2_fg_kobalt_50c :: real where "c2_fg_kobalt_50c = - (7913 / 12600)"
-definition eps_fg_kobalt_50c :: real where "eps_fg_kobalt_50c = 2547 / 28000"
+definition c0_fg_kobalt_50c :: real where "c0_fg_kobalt_50c = 3569 / 560"
+definition c1_fg_kobalt_50c :: real where "c1_fg_kobalt_50c = 2959 / 4200"
+definition c2_fg_kobalt_50c :: real where "c2_fg_kobalt_50c = - (811 / 1260)"
+definition eps_fg_kobalt_50c :: real where "eps_fg_kobalt_50c = 1299 / 14000"
 
 definition reg_fg_lp_kobalt_50c :: lp_kalib_register where
   "reg_fg_lp_kobalt_50c = \<lparr>
@@ -33,58 +33,58 @@ definition reg_fg_lp_kobalt_50c :: lp_kalib_register where
      reg_eps = eps_fg_kobalt_50c \<rparr>"
 
 lemma fg_kobalt_50c_ecpass_primal_42rows:
-  shows "(3867 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 2) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (3867 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 2)"
-    and "(2087 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 27 / 20) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (2087 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 27 / 20)"
-    and "(4449 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 6 / 5) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (4449 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 6 / 5)"
-    and "(4743 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 21 / 20) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (4743 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 21 / 20)"
-    and "(2501 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 9 / 10) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (2501 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 9 / 10)"
-    and "(527 / 100) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 4) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (527 / 100) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 4)"
-    and "(2751 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 5) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (2751 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 5)"
-    and "(1433 / 250) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 9 / 20) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (1433 / 250) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 9 / 20)"
-    and "(1481 / 250) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 10) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (1481 / 250) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 10)"
-    and "(3051 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 20) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (3051 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 20)"
-    and "(1249 / 200) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c 0 \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (1249 / 200) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c 0"
-    and "(159 / 25) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 20) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (159 / 25) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 20)"
-    and "(3221 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 10) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (3221 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 10)"
-    and "(1621 / 250) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (9 / 20) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (1621 / 250) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (9 / 20)"
-    and "(3249 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 5) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (3249 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 5)"
-    and "(6461 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 4) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (6461 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 4)"
-    and "(3201 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (9 / 10) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (3201 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (9 / 10)"
-    and "(6283 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (21 / 20) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (6283 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (21 / 20)"
-    and "(6151 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (6 / 5) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (6151 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (6 / 5)"
-    and "(119 / 20) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (27 / 20) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (119 / 20) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (27 / 20)"
-    and "(1437 / 250) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 2) \<le> eps_fg_kobalt_50c"
-    and "- eps_fg_kobalt_50c \<le> (1437 / 250) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 2)"
+  shows "(3961 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 2) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (3961 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 2)"
+      and "(1069 / 250) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 27 / 20) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (1069 / 250) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 27 / 20)"
+      and "(2279 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 6 / 5) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (2279 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 6 / 5)"
+      and "(4859 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 21 / 20) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (4859 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 21 / 20)"
+      and "(41 / 8) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 9 / 10) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (41 / 8) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 9 / 10)"
+      and "(5399 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 4) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (5399 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 4)"
+      and "(5637 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 5) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (5637 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 5)"
+      and "(734 / 125) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 9 / 20) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (734 / 125) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 9 / 20)"
+      and "(6069 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 10) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (6069 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 10)"
+      and "(1563 / 250) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 20) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (1563 / 250) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (- 3 / 20)"
+      and "(6397 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c 0 \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (6397 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c 0"
+      and "(1303 / 200) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 20) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (1303 / 200) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 20)"
+      and "(6599 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 10) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (6599 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 10)"
+      and "(6643 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (9 / 20) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (6643 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (9 / 20)"
+      and "(6657 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 5) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (6657 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 5)"
+      and "(6619 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 4) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (6619 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 4)"
+      and "(6559 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (9 / 10) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (6559 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (9 / 10)"
+      and "(6437 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (21 / 20) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (6437 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (21 / 20)"
+      and "(3151 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (6 / 5) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (3151 / 500) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (6 / 5)"
+      and "(762 / 125) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (27 / 20) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (762 / 125) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (27 / 20)"
+      and "(5889 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 2) \<le> eps_fg_kobalt_50c"
+    and "- eps_fg_kobalt_50c \<le> (5889 / 1000) - drift_poly c0_fg_kobalt_50c c1_fg_kobalt_50c c2_fg_kobalt_50c (3 / 2)"
   unfolding drift_poly_def c0_fg_kobalt_50c_def c1_fg_kobalt_50c_def
             c2_fg_kobalt_50c_def eps_fg_kobalt_50c_def
   by (simp_all add: power2_eq_square)
 
 lemma fg_kobalt_50c_ecpass_farkas_optimal:
   fixes c0 c1 c2 eps :: real
-  assumes h_k0_ober:   "(3867 / 1000) - drift_poly c0 c1 c2 (- 3 / 2) \<le> eps"
-    and h_k4_unter:  "- eps \<le> (2501 / 500) - drift_poly c0 c1 c2 (- 9 / 10)"
-    and h_k14_ober:  "(3249 / 500) - drift_poly c0 c1 c2 (3 / 5) \<le> eps"
-    and h_k20_unter: "- eps \<le> (1437 / 250) - drift_poly c0 c1 c2 (3 / 2)"
+  assumes h_k0_ober: "(3961 / 1000) - drift_poly c0 c1 c2 (- 3 / 2) \<le> eps"
+      and h_k4_unter: "- eps \<le> (41 / 8) - drift_poly c0 c1 c2 (- 9 / 10)"
+      and h_k14_ober: "(6657 / 1000) - drift_poly c0 c1 c2 (3 / 5) \<le> eps"
+      and h_k20_unter: "- eps \<le> (5889 / 1000) - drift_poly c0 c1 c2 (3 / 2)"
   shows "eps_fg_kobalt_50c \<le> eps"
 proof -
   let ?y0 = "3 / 14 :: real"
@@ -92,13 +92,13 @@ proof -
   let ?y2 = "2 / 7 :: real"
   let ?y3 = "1 / 8 :: real"
 
-  have f0: "0 \<le> lp_row_slack 1 (- 3 / 2) ((- 3 / 2) ^ 2) (3867 / 1000) c0 c1 c2 eps"
+  have f0: "0 \<le> lp_row_slack 1 (- 3 / 2) ((- 3 / 2) ^ 2) (3961 / 1000) c0 c1 c2 eps"
     using h_k0_ober unfolding dark_upper_slack_iff[symmetric] .
-  have f1: "0 \<le> lp_row_slack (- 1) (- (- 9 / 10)) (- ((- 9 / 10) ^ 2)) (- (2501 / 500)) c0 c1 c2 eps"
+  have f1: "0 \<le> lp_row_slack (- 1) (- (- 9 / 10)) (- ((- 9 / 10) ^ 2)) (- (41 / 8)) c0 c1 c2 eps"
     using h_k4_unter unfolding dark_lower_slack_iff[symmetric] .
-  have f2: "0 \<le> lp_row_slack 1 (3 / 5) ((3 / 5) ^ 2) (3249 / 500) c0 c1 c2 eps"
+  have f2: "0 \<le> lp_row_slack 1 (3 / 5) ((3 / 5) ^ 2) (6657 / 1000) c0 c1 c2 eps"
     using h_k14_ober unfolding dark_upper_slack_iff[symmetric] .
-  have f3: "0 \<le> lp_row_slack (- 1) (- (3 / 2)) (- ((3 / 2) ^ 2)) (- (1437 / 250)) c0 c1 c2 eps"
+  have f3: "0 \<le> lp_row_slack (- 1) (- (3 / 2)) (- ((3 / 2) ^ 2)) (- (5889 / 1000)) c0 c1 c2 eps"
     using h_k20_unter unfolding dark_lower_slack_iff[symmetric] .
 
   have hy0: "0 \<le> ?y0" by simp
@@ -118,12 +118,12 @@ proof -
     by simp
 
   have dual_bound:
-    "?y0 * (3867 / 1000) + ?y1 * (- (2501 / 500))
-     + ?y2 * (3249 / 500) + ?y3 * (- (1437 / 250)) \<le> eps"
+    "?y0 * (3961 / 1000) + ?y1 * (- (41 / 8))
+     + ?y2 * (6657 / 1000) + ?y3 * (- (5889 / 1000)) \<le> eps"
     by (rule farkas_4pt_weak_duality[OF hy0 hy1 hy2 hy3 hm0 hm1 hm2 hnorm f0 f1 f2 f3])
   have rhs_eq:
-    "?y0 * (3867 / 1000) + ?y1 * (- (2501 / 500))
-     + ?y2 * (3249 / 500) + ?y3 * (- (1437 / 250)) = eps_fg_kobalt_50c"
+    "?y0 * (3961 / 1000) + ?y1 * (- (41 / 8))
+     + ?y2 * (6657 / 1000) + ?y3 * (- (5889 / 1000)) = eps_fg_kobalt_50c"
     unfolding eps_fg_kobalt_50c_def by simp
   show "eps_fg_kobalt_50c \<le> eps"
     using dual_bound unfolding rhs_eq .
