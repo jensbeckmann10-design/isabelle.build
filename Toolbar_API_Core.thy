@@ -3,9 +3,9 @@ theory Toolbar_API_Core
     Complex_Main
     "HOL-Number_Theory.Number_Theory"
     "HOL-Computational_Algebra.Computational_Algebra"
+    Beth_Qudit_Tomographie_Bridge
 begin
 
-(* --- 12. 2D-Gitter-Tomographie- & Beth-/Qudit-Bruecke (slots/) --- *)
     Beth_Qudit_Tomographie_Bridge
 
 end
