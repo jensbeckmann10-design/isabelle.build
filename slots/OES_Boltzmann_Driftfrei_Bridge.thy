@@ -69,9 +69,14 @@ lemma ir_ignited_pulse_no_clipping:
   shows "0 < Te"
     and "ir_E_u1_322_eV \<le> 50 * Te"
     and "ir_E_u2_459_eV \<le> 50 * Te"
-  using h_ignited
-  unfolding ir_E_u1_322_eV_def ir_E_u2_459_eV_def
-  by linarith+
+proof -
+  show "0 < Te"
+    using h_ignited by linarith
+  show "ir_E_u1_322_eV \<le> 50 * Te"
+    using h_ignited unfolding ir_E_u1_322_eV_def by linarith
+  show "ir_E_u2_459_eV \<le> 50 * Te"
+    using h_ignited unfolding ir_E_u2_459_eV_def by linarith
+qed
 
 (* --- 2. Mewe-Holstein-Fluchtfaktor & Zwei-Regime-OES (pLTE & Corona) --- *)
 
@@ -616,6 +621,8 @@ proof -
     by simp
   have h_ln_pos: "0 < ln (225 / 43 :: real)"
     using h_pos h_gt1 by simp
+  have h_ln_nn: "0 \<le> ln (225 / 43 :: real)"
+    using h_ln_pos by linarith
   have h_ln_neq: "ln (225 / 43 :: real) \<noteq> 0"
     using h_ln_pos by linarith
   have h_te5_eq: "te5 = (3 / 2) / ln (225 / 43 :: real)"
@@ -623,8 +630,24 @@ proof -
 
   have h_ln_ub: "ln (225 / 43 :: real) \<le> 225 / 43 - 1"
     by (rule ln_le_minus_one[OF h_pos])
+  have h_c_nn: "(0 :: real) \<le> 129 / 364"
+    by simp
+  have h_mul_ub:
+    "(129 / 364 :: real) * ln (225 / 43 :: real) \<le> (129 / 364) * (225 / 43 - 1)"
+    by (rule mult_left_mono[OF h_ln_ub h_c_nn])
+  have h_rhs_32: "(129 / 364 :: real) * (225 / 43 - 1) = 3 / 2"
+    by simp
+  have h_prod_le: "(129 / 364 :: real) * ln (225 / 43 :: real) \<le> 3 / 2"
+    using h_mul_ub unfolding h_rhs_32 .
+  have h_div_step:
+    "((129 / 364 :: real) * ln (225 / 43 :: real)) / ln (225 / 43 :: real)
+     \<le> (3 / 2) / ln (225 / 43 :: real)"
+    by (rule divide_right_mono[OF h_prod_le h_ln_nn])
+  have h_cancel_ln:
+    "((129 / 364 :: real) * ln (225 / 43 :: real)) / ln (225 / 43 :: real) = 129 / 364"
+    by (rule nonzero_mult_div_cancel_right[OF h_ln_neq])
   have h_te_lb: "(129 / 364 :: real) \<le> (3 / 2) / ln (225 / 43 :: real)"
-    using h_ln_pos h_ln_ub by (simp add: field_simps, (linarith+)?)
+    using h_div_step unfolding h_cancel_ln .
   have h_12_lt: "(3 / 25 :: real) < 129 / 364"
     by simp
   show "3 / 25 < te5"
