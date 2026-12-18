@@ -55,7 +55,6 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     "membran_moden"
     "planck_airy_5h"
     "front_back_daempfung"
-    (* Weitere Subslot-Ordner unterhalb von slots/ hier ergaenzen *)
   theories
     algebra_am_gm_01
 
