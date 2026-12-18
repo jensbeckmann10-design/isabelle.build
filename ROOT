@@ -84,7 +84,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     Vertex_OES_Slot_Dunkelfenster
 
     (* --- 6. Subslot Grasp Dualpol (slots/grasp_dualpol/) --- *)
-    Werte_Uebergabe_Grasp_Dualpol
+    Beth_Qudit_Tomographie_Bridge
     Vertex_Slot_Grasp_Dualpol
 
     (* --- 2D-Gitter-Tomographie- & Beth-/Qudit-Bruecke (slots/) --- *)
