@@ -86,6 +86,8 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     Werte_Uebergabe_Grasp_Dualpol
     Vertex_Slot_Grasp_Dualpol
 
+    Beth_Qudit_Tomographie_Bridge
+
     (* --- 7. Subslot Talbot Sheath (slots/talbot_sheath/) --- *)
     Werte_Uebergabe_Talbot_Sheath
     Vertex_Slot_Talbot_Sheath
