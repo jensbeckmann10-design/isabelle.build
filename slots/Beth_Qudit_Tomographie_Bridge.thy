@@ -2325,14 +2325,21 @@ proof -
   have hev_h:
     "?ref_ev 16 = A_rad * cos (om_tau - k_tr_r) * cos (real m * pi)"
   proof -
-    have hc_p: "cos (ring_phi 32 16) = - 1"
-      unfolding hphi_h by simp
+    have hc_pi: "cos pi = - 1"
+      by simp
     have h_arg_h: "om_tau + k_tr_r * (- 1) = om_tau - k_tr_r"
       by linarith
-    show ?thesis
-      using spintronic_jf_ring_pos_even_odd_closed_form(1)[where N = 32 and w = 16 and m = m
-              and hat_spp = hat_spp and A_rad = A_rad and om_tau = om_tau and k_tr_r = k_tr_r, OF hw_h]
-      unfolding hc_p h_arg_h hphi_h .
+    have "?ref_ev 16
+          = A_rad * cos (om_tau + k_tr_r * cos (ring_phi 32 16)) * cos (real m * ring_phi 32 16)"
+      by (rule spintronic_jf_ring_pos_even_odd_closed_form(1)[where N = 32 and w = 16 and m = m
+            and hat_spp = hat_spp and A_rad = A_rad and om_tau = om_tau and k_tr_r = k_tr_r, OF hw_h])
+    also have "... = A_rad * cos (om_tau + k_tr_r * cos pi) * cos (real m * pi)"
+      unfolding hphi_h ..
+    also have "... = A_rad * cos (om_tau + k_tr_r * (- 1)) * cos (real m * pi)"
+      unfolding hc_pi ..
+    also have "... = A_rad * cos (om_tau - k_tr_r) * cos (real m * pi)"
+      unfolding h_arg_h ..
+    finally show ?thesis .
   qed
 
   have h_diff_ev_gt: "0 < (om_tau + k_tr_r) - (om_tau - k_tr_r)"
@@ -2369,9 +2376,9 @@ proof -
     unfolding ring_phi_def by simp
   have hphi_b: "ring_phi 32 15 = pi - pi / 16"
   proof -
-    have h_num15: "2 * pi * 15 = 32 * pi - 2 * pi"
+    have h_num15: "30 * pi = 32 * pi - 2 * pi"
       by linarith
-    have "ring_phi 32 15 = (2 * pi * 15) / 32"
+    have "ring_phi 32 15 = (30 * pi) / 32"
       unfolding ring_phi_def by simp
     also have "... = (32 * pi - 2 * pi) / 32"
       unfolding h_num15 ..
@@ -2384,10 +2391,14 @@ proof -
 
   have hm_pos: "0 < m"
     using hm_lo by linarith
+  have hrm_pos_raw: "real (0 :: nat) < real m"
+    unfolding of_nat_less_iff by (rule hm_pos)
   have hrm_pos: "(0 :: real) < real m"
-    using hm_pos by simp
+    using hrm_pos_raw by simp
+  have hrm_le15_raw: "real m \<le> real (15 :: nat)"
+    unfolding of_nat_le_iff by (rule hm_hi)
   have hrm_le15: "real m \<le> (15 :: real)"
-    using hm_hi by simp
+    using hrm_le15_raw by simp
   have hrm_lt16: "real m < (16 :: real)"
     using hrm_le15 by linarith
   have h16_pos: "(0 :: real) < 16"
@@ -2410,8 +2421,10 @@ proof -
 
   have h_sin_ma_pos: "0 < sin (real m * (pi / 16))"
     by (rule sin_gt_zero[OF h_mp_gt h_mp_lt])
+  have h_sin_ma_raw_nz: "sin (real m * (pi / 16)) \<noteq> 0"
+    using h_sin_ma_pos by linarith
   have h_sin_ma_nz: "sin (real m * ring_phi 32 1) \<noteq> 0"
-    unfolding hphi_a using h_sin_ma_pos by linarith
+    unfolding hphi_a by (rule h_sin_ma_raw_nz)
 
   have h_sin_mb_eq:
     "sin (real m * ring_phi 32 15) = - (((- 1) ^ m) * sin (real m * (pi / 16)))"
@@ -2419,7 +2432,7 @@ proof -
   have h_pow_nz: "(- 1 :: real) ^ m \<noteq> 0"
     by simp
   have h_sin_mb_nz: "sin (real m * ring_phi 32 15) \<noteq> 0"
-    unfolding h_sin_mb_eq using h_pow_nz h_sin_ma_pos by simp
+    unfolding h_sin_mb_eq using h_pow_nz h_sin_ma_raw_nz by simp
 
   have hc_p16_pos: "0 < cos (pi / 16)"
     by (rule cos_pi_over_16_bounds(1))
@@ -2430,18 +2443,24 @@ proof -
 
   let ?ua = "om_tau + k_tr_r * cos (ring_phi 32 1)"
   let ?ub = "om_tau + k_tr_r * cos (ring_phi 32 15)"
+  have h_neg_mul: "k_tr_r * (- cos (pi / 16)) = - (k_tr_r * cos (pi / 16))"
+    by (rule mult_minus_right)
+  have h_two_mul: "(2 * k_tr_r) * cos (pi / 16) = 2 * (k_tr_r * cos (pi / 16))"
+    by (simp only: mult.assoc)
   have h_uab_eq: "?ua - ?ub = (2 * k_tr_r) * cos (pi / 16)"
-    unfolding hphi_a hc_b_eq by linarith
+    unfolding hphi_a hc_b_eq h_neg_mul h_two_mul by linarith
   have h2k_pos: "0 < 2 * k_tr_r"
     using hk_gt by linarith
   have h2k_nn: "0 \<le> 2 * k_tr_r"
     using hk_gt by linarith
   have h_uab_gt: "0 < ?ua - ?ub"
     unfolding h_uab_eq by (rule mult_pos_pos[OF h2k_pos hc_p16_pos])
-  have h_uab_le_2k: "(2 * k_tr_r) * cos (pi / 16) \<le> (2 * k_tr_r) * 1"
+  have h_uab_le_raw: "(2 * k_tr_r) * cos (pi / 16) \<le> (2 * k_tr_r) * 1"
     by (rule mult_left_mono[OF hc_p16_le1 h2k_nn])
+  have h_uab_le_2k: "(2 * k_tr_r) * cos (pi / 16) \<le> 2 * k_tr_r"
+    using h_uab_le_raw unfolding mult_1_right .
   have h_uab_lt: "?ua - ?ub < pi"
-    unfolding h_uab_eq using h_uab_le_2k hk_lt by linarith
+    unfolding h_uab_eq by (rule le_less_trans[OF h_uab_le_2k hk_lt])
 
   have h_sin_pair: "sin ?ua \<noteq> 0 \<or> sin ?ub \<noteq> 0"
     by (rule sin_or_cos_pair_nonvanishing(1)[OF h_uab_gt h_uab_lt])
@@ -2471,8 +2490,8 @@ proof -
           OF hw_a hw_b h_od_or])
 qed
 
-theorem spintronic_32pt_oam_sign_correlator_separation:
-  fixes hat_spp :: bool
+xtheorem spintronic_32pt_oam_sign_correlator_separation:
+  fies hat_spp :: bool
     and A_rad om_tau k_tr_r :: real
     and m :: nat
   assumes hA: "A_rad \<noteq> 0"
