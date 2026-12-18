@@ -5402,45 +5402,63 @@ theorem bell_four_states_and_mixtures_complete_separation:
                 bell_tomo_signature u_hel rho_phi_minus_hel,
                 bell_tomo_signature u_hel rho_mix_hel]"
 proof -
-  have pp_z: "rho_psi_plus_beth 0 0 = 0 \<and> rho_psi_plus_beth 3 3 = 0"
+  have pp_a: "rho_psi_plus_beth 0 0 = 0"
     unfolding rho_psi_plus_beth_def mat4_half_outer_def vec4_at_def by simp
-  have pm_z: "rho_psi_minus_beth 0 0 = 0 \<and> rho_psi_minus_beth 3 3 = 0"
+  have pp_d: "rho_psi_plus_beth 3 3 = 0"
+    unfolding rho_psi_plus_beth_def mat4_half_outer_def vec4_at_def by simp
+  have pm_a: "rho_psi_minus_beth 0 0 = 0"
     unfolding rho_psi_minus_beth_def mat4_half_outer_def vec4_at_def by simp
-  have mb_z: "rho_mix_beth 0 0 = 0 \<and> rho_mix_beth 3 3 = 0"
+  have pm_d: "rho_psi_minus_beth 3 3 = 0"
+    unfolding rho_psi_minus_beth_def mat4_half_outer_def vec4_at_def by simp
+  have mb_a: "rho_mix_beth 0 0 = 0"
+    unfolding rho_mix_beth_def mat4_diag_def vec4_at_def by simp
+  have mb_d: "rho_mix_beth 3 3 = 0"
     unfolding rho_mix_beth_def mat4_diag_def vec4_at_def by simp
 
-  have hp_h: "rho_phi_plus_hel 0 0 = 1 / 2 \<and> rho_phi_plus_hel 3 3 = 1 / 2"
+  have hp_a: "rho_phi_plus_hel 0 0 = 1 / 2"
     unfolding rho_phi_plus_hel_def mat4_half_outer_def vec4_at_def by simp
-  have hm_h: "rho_phi_minus_hel 0 0 = 1 / 2 \<and> rho_phi_minus_hel 3 3 = 1 / 2"
+  have hp_d: "rho_phi_plus_hel 3 3 = 1 / 2"
+    unfolding rho_phi_plus_hel_def mat4_half_outer_def vec4_at_def by simp
+  have hm_a: "rho_phi_minus_hel 0 0 = 1 / 2"
     unfolding rho_phi_minus_hel_def mat4_half_outer_def vec4_at_def by simp
-  have mh_h: "rho_mix_hel 0 0 = 1 / 2 \<and> rho_mix_hel 3 3 = 1 / 2"
+  have hm_d: "rho_phi_minus_hel 3 3 = 1 / 2"
+    unfolding rho_phi_minus_hel_def mat4_half_outer_def vec4_at_def by simp
+  have mh_a: "rho_mix_hel 0 0 = 1 / 2"
+    unfolding rho_mix_hel_def mat4_diag_def vec4_at_def by simp
+  have mh_d: "rho_mix_hel 3 3 = 1 / 2"
     unfolding rho_mix_hel_def mat4_diag_def vec4_at_def by simp
 
   have m_pp:
     "mat4_expect rho_psi_plus_beth (bell_U_op u_hel) = 0
      \<and> mat4_variance rho_psi_plus_beth (bell_U_op u_hel) = 0"
-    by (rule bell_subspace_U_and_JF_moments(1)[OF conjunct1[OF pp_z] conjunct2[OF pp_z]])
+    by (rule bell_subspace_U_and_JF_moments(1)[where rho = rho_psi_plus_beth and u_hel = u_hel,
+          OF pp_a pp_d])
   have m_pm:
     "mat4_expect rho_psi_minus_beth (bell_U_op u_hel) = 0
      \<and> mat4_variance rho_psi_minus_beth (bell_U_op u_hel) = 0"
-    by (rule bell_subspace_U_and_JF_moments(1)[OF conjunct1[OF pm_z] conjunct2[OF pm_z]])
+    by (rule bell_subspace_U_and_JF_moments(1)[where rho = rho_psi_minus_beth and u_hel = u_hel,
+          OF pm_a pm_d])
   have m_mb:
     "mat4_expect rho_mix_beth (bell_U_op u_hel) = 0
      \<and> mat4_variance rho_mix_beth (bell_U_op u_hel) = 0"
-    by (rule bell_subspace_U_and_JF_moments(1)[OF conjunct1[OF mb_z] conjunct2[OF mb_z]])
+    by (rule bell_subspace_U_and_JF_moments(1)[where rho = rho_mix_beth and u_hel = u_hel,
+          OF mb_a mb_d])
 
   have m_hp:
     "mat4_expect rho_phi_plus_hel (bell_U_op u_hel) = 0
      \<and> mat4_variance rho_phi_plus_hel (bell_U_op u_hel) = u_hel ^ 2"
-    by (rule bell_subspace_U_and_JF_moments(2)[OF conjunct1[OF hp_h] conjunct2[OF hp_h]])
+    by (rule bell_subspace_U_and_JF_moments(2)[where rho = rho_phi_plus_hel and u_hel = u_hel,
+          OF hp_a hp_d])
   have m_hm:
     "mat4_expect rho_phi_minus_hel (bell_U_op u_hel) = 0
      \<and> mat4_variance rho_phi_minus_hel (bell_U_op u_hel) = u_hel ^ 2"
-    by (rule bell_subspace_U_and_JF_moments(2)[OF conjunct1[OF hm_h] conjunct2[OF hm_h]])
+    by (rule bell_subspace_U_and_JF_moments(2)[where rho = rho_phi_minus_hel and u_hel = u_hel,
+          OF hm_a hm_d])
   have m_mh:
     "mat4_expect rho_mix_hel (bell_U_op u_hel) = 0
      \<and> mat4_variance rho_mix_hel (bell_U_op u_hel) = u_hel ^ 2"
-    by (rule bell_subspace_U_and_JF_moments(2)[OF conjunct1[OF mh_h] conjunct2[OF mh_h]])
+    by (rule bell_subspace_U_and_JF_moments(2)[where rho = rho_mix_hel and u_hel = u_hel,
+          OF mh_a mh_d])
 
   show "mat4_expect rho_psi_plus_beth (bell_U_op u_hel) = 0
         \<and> mat4_expect rho_psi_minus_beth (bell_U_op u_hel) = 0
@@ -5450,37 +5468,56 @@ proof -
         \<and> mat4_expect rho_mix_hel (bell_U_op u_hel) = 0"
     using m_pp m_pm m_hp m_hm m_mb m_mh by simp
 
+  have v_pp: "mat4_variance rho_psi_plus_beth (bell_U_op u_hel) = 0"
+    by (rule conjunct2[OF m_pp])
+  have v_pm: "mat4_variance rho_psi_minus_beth (bell_U_op u_hel) = 0"
+    by (rule conjunct2[OF m_pm])
+  have v_mb: "mat4_variance rho_mix_beth (bell_U_op u_hel) = 0"
+    by (rule conjunct2[OF m_mb])
+  have v_hp: "mat4_variance rho_phi_plus_hel (bell_U_op u_hel) = u_hel ^ 2"
+    by (rule conjunct2[OF m_hp])
+  have v_hm: "mat4_variance rho_phi_minus_hel (bell_U_op u_hel) = u_hel ^ 2"
+    by (rule conjunct2[OF m_hm])
+  have v_mh: "mat4_variance rho_mix_hel (bell_U_op u_hel) = u_hel ^ 2"
+    by (rule conjunct2[OF m_mh])
+
   have w_pp: "mat4_expect rho_psi_plus_beth bell_W_so = 1"
     unfolding mat4_expect_diag_and_W_so_eval(3)
-              rho_psi_plus_beth_def mat4_half_outer_def vec4_at_def by simp
+    unfolding rho_psi_plus_beth_def mat4_half_outer_def vec4_at_def by simp
   have w_pm: "mat4_expect rho_psi_minus_beth bell_W_so = - 1"
     unfolding mat4_expect_diag_and_W_so_eval(3)
-              rho_psi_minus_beth_def mat4_half_outer_def vec4_at_def by simp
+    unfolding rho_psi_minus_beth_def mat4_half_outer_def vec4_at_def by simp
   have w_mb: "mat4_expect rho_mix_beth bell_W_so = 0"
     unfolding mat4_expect_diag_and_W_so_eval(3)
-              rho_mix_beth_def mat4_diag_def vec4_at_def by simp
+    unfolding rho_mix_beth_def mat4_diag_def vec4_at_def by simp
   have w_hp: "mat4_expect rho_phi_plus_hel bell_W_so = 1"
     unfolding mat4_expect_diag_and_W_so_eval(3)
-              rho_phi_plus_hel_def mat4_half_outer_def vec4_at_def by simp
+    unfolding rho_phi_plus_hel_def mat4_half_outer_def vec4_at_def by simp
   have w_hm: "mat4_expect rho_phi_minus_hel bell_W_so = - 1"
     unfolding mat4_expect_diag_and_W_so_eval(3)
-              rho_phi_minus_hel_def mat4_half_outer_def vec4_at_def by simp
+    unfolding rho_phi_minus_hel_def mat4_half_outer_def vec4_at_def by simp
   have w_mh: "mat4_expect rho_mix_hel bell_W_so = 0"
     unfolding mat4_expect_diag_and_W_so_eval(3)
-              rho_mix_hel_def mat4_diag_def vec4_at_def by simp
+    unfolding rho_mix_hel_def mat4_diag_def vec4_at_def by simp
 
   show s_pp: "bell_tomo_signature u_hel rho_psi_plus_beth = (0, 1)"
-    unfolding bell_tomo_signature_def conjunct2[OF m_pp] w_pp ..
+    unfolding bell_tomo_signature_def
+    unfolding v_pp w_pp ..
   show s_pm: "bell_tomo_signature u_hel rho_psi_minus_beth = (0, - 1)"
-    unfolding bell_tomo_signature_def conjunct2[OF m_pm] w_pm ..
+    unfolding bell_tomo_signature_def
+    unfolding v_pm w_pm ..
   show s_mb: "bell_tomo_signature u_hel rho_mix_beth = (0, 0)"
-    unfolding bell_tomo_signature_def conjunct2[OF m_mb] w_mb ..
+    unfolding bell_tomo_signature_def
+    unfolding v_mb w_mb ..
   show s_hp: "bell_tomo_signature u_hel rho_phi_plus_hel = (u_hel ^ 2, 1)"
-    unfolding bell_tomo_signature_def conjunct2[OF m_hp] w_hp ..
+    unfolding bell_tomo_signature_def
+    unfolding v_hp w_hp ..
   show s_hm: "bell_tomo_signature u_hel rho_phi_minus_hel = (u_hel ^ 2, - 1)"
-    unfolding bell_tomo_signature_def conjunct2[OF m_hm] w_hm ..
+    unfolding bell_tomo_signature_def
+    unfolding v_hm w_hm ..
   show s_mh: "bell_tomo_signature u_hel rho_mix_hel = (u_hel ^ 2, 0)"
-    unfolding bell_tomo_signature_def conjunct2[OF m_mh] w_mh ..
+    unfolding bell_tomo_signature_def
+    unfolding v_mh w_mh ..
 
   have jf_pp_hi: "rho_psi_plus_beth 0 0 + rho_psi_plus_beth 1 1 = 1 / 2"
     unfolding rho_psi_plus_beth_def mat4_half_outer_def vec4_at_def by simp
@@ -5493,11 +5530,13 @@ proof -
   have vjf_pp:
     "mat4_expect rho_psi_plus_beth (bell_JF_op jf_amp) = 0
      \<and> mat4_variance rho_psi_plus_beth (bell_JF_op jf_amp) = jf_amp ^ 2"
-    by (rule bell_subspace_U_and_JF_moments(3)[OF jf_pp_hi jf_pp_lo])
+    by (rule bell_subspace_U_and_JF_moments(3)[where rho = rho_psi_plus_beth and jf_amp = jf_amp,
+          OF jf_pp_hi jf_pp_lo])
   have vjf_pm:
     "mat4_expect rho_psi_minus_beth (bell_JF_op jf_amp) = 0
      \<and> mat4_variance rho_psi_minus_beth (bell_JF_op jf_amp) = jf_amp ^ 2"
-    by (rule bell_subspace_U_and_JF_moments(3)[OF jf_pm_hi jf_pm_lo])
+    by (rule bell_subspace_U_and_JF_moments(3)[where rho = rho_psi_minus_beth and jf_amp = jf_amp,
+          OF jf_pm_hi jf_pm_lo])
   show "mat4_variance rho_psi_plus_beth (bell_JF_op jf_amp) = jf_amp ^ 2
         \<and> mat4_variance rho_psi_minus_beth (bell_JF_op jf_amp) = jf_amp ^ 2"
     by (rule conjI[OF conjunct2[OF vjf_pp] conjunct2[OF vjf_pm]])
@@ -5516,6 +5555,8 @@ proof -
       by (rule real_prod_self_nonneg_and_pos(2)[OF hu_nz])
     have hu_sq_nz: "u_hel ^ 2 \<noteq> 0"
       unfolding power2_eq_square using hu_sq_pos by linarith
+    have hz_neq_sq: "0 \<noteq> u_hel ^ 2"
+      using hu_sq_nz by (rule not_sym)
     show "distinct
             [bell_tomo_signature u_hel rho_psi_plus_beth,
              bell_tomo_signature u_hel rho_psi_minus_beth,
@@ -5524,7 +5565,7 @@ proof -
              bell_tomo_signature u_hel rho_phi_minus_hel,
              bell_tomo_signature u_hel rho_mix_hel]"
       unfolding s_pp s_pm s_mb s_hp s_hm s_mh
-      using hu_sq_nz by simp
+      using hu_sq_nz hz_neq_sq by simp
   qed
 qed
 
@@ -5612,14 +5653,58 @@ theorem execute_task:
             bell_tomo_signature u_hel_kobalt_50c_uV rho_phi_minus_hel,
             bell_tomo_signature u_hel_kobalt_50c_uV rho_mix_hel]"
 proof -
+  have sel_cone: "out_cone_axicon_m2 OUTPUT_CERT = effective_cone_deg 0 (- 2)"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_ov5:
+    "out_overlap_ell5 OUTPUT_CERT
+     = vortex_disk_overlap (vortex_peak_radius 5 k_trans_kobalt_45_rat) (3 / 20)"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_ov6:
+    "out_overlap_ell6 OUTPUT_CERT
+     = vortex_disk_overlap (vortex_peak_radius 6 k_trans_kobalt_45_rat) (3 / 20)"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_b0: "out_b_ph_beth OUTPUT_CERT = qudit_b_phonon_cap 1 1 1 (- 1)"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_b25: "out_b_ph_single OUTPUT_CERT = qudit_b_phonon_cap 1 1 0 1"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_b50: "out_b_ph_parallel OUTPUT_CERT = qudit_b_phonon_cap 1 1 1 1"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_doam:
+    "out_dec_oam_m2 OUTPUT_CERT = kobalt_50c_decode_oam (kobalt_50c_qudit_obs (- 2) (- 1))"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_dsam:
+    "out_dec_sam_m2 OUTPUT_CERT = kobalt_50c_decode_sam_disc (kobalt_50c_qudit_obs (- 2) (- 1))"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_ds3:
+    "out_dec_s3_ellip OUTPUT_CERT = kobalt_50c_decode_sam_cont (kobalt_50c_qudit_obs (- 2) (1 / 2))"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_pbell: "out_purity_bell OUTPUT_CERT = mat4_purity rho_psi_plus_beth"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_pmix: "out_purity_mix OUTPUT_CERT = mat4_purity rho_mix_beth"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_vb:
+    "out_var_u_beth OUTPUT_CERT
+     = mat4_variance rho_psi_plus_beth (bell_U_op u_hel_kobalt_50c_uV)"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_vh:
+    "out_var_u_hel OUTPUT_CERT
+     = mat4_variance rho_phi_plus_hel (bell_U_op u_hel_kobalt_50c_uV)"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_wp: "out_witness_psi_p OUTPUT_CERT = mat4_expect rho_psi_plus_beth bell_W_so"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_wm: "out_witness_psi_m OUTPUT_CERT = mat4_expect rho_psi_minus_beth bell_W_so"
+    unfolding OUTPUT_CERT_def by simp
+  have sel_w0: "out_witness_mix OUTPUT_CERT = mat4_expect rho_mix_beth bell_W_so"
+    unfolding OUTPUT_CERT_def by simp
+
   show "out_cone_axicon_m2 OUTPUT_CERT = 45"
-    unfolding OUTPUT_CERT_def effective_cone_deg_def by simp
+    unfolding sel_cone effective_cone_deg_def by simp
 
   have h_ov5: "out_overlap_ell5 OUTPUT_CERT = 1"
-    unfolding OUTPUT_CERT_def
+    unfolding sel_ov5
     by (rule kobalt_50c_qudit_cutoff_5_vs_6_eval(2))
   have h_ov6: "out_overlap_ell6 OUTPUT_CERT < 1"
-    unfolding OUTPUT_CERT_def
+    unfolding sel_ov6
     by (rule kobalt_50c_qudit_cutoff_5_vs_6_eval(4))
   show "out_overlap_ell5 OUTPUT_CERT = 1 \<and> out_overlap_ell6 OUTPUT_CERT < 1"
     by (rule conjI[OF h_ov5 h_ov6])
@@ -5627,29 +5712,34 @@ proof -
   show "out_b_ph_beth OUTPUT_CERT = 0
         \<and> out_b_ph_single OUTPUT_CERT = 25
         \<and> out_b_ph_parallel OUTPUT_CERT = 50"
-    unfolding OUTPUT_CERT_def
+    unfolding sel_b0 sel_b25 sel_b50
     using qudit_b_phonon_three_tier_quantization(4,5,6) by simp
 
   have h_m2_bd: "abs (- 2 :: int) \<le> 5" by simp
   have h_m1_in: "(- 1 :: int) \<in> {- 1, 0, 1}" by simp
   have h_m1_cast: "real_of_int (- 1 :: int) = - 1" by simp
+  have h_dec_pair_raw:
+    "kobalt_50c_decode_oam (kobalt_50c_qudit_obs (- 2) (real_of_int (- 1 :: int))) = - 2
+     \<and> kobalt_50c_decode_sam_disc (kobalt_50c_qudit_obs (- 2) (real_of_int (- 1 :: int))) = - 1"
+    by (rule kobalt_50c_qudit_33_states_and_beth_cert(1)[where ell = "- 2" and sam_i = "- 1",
+          OF h_m2_bd h_m1_in])
   have h_dec_pair:
     "kobalt_50c_decode_oam (kobalt_50c_qudit_obs (- 2) (- 1)) = - 2
      \<and> kobalt_50c_decode_sam_disc (kobalt_50c_qudit_obs (- 2) (- 1)) = - 1"
-    using kobalt_50c_qudit_33_states_and_beth_cert(1)[OF h_m2_bd h_m1_in]
-    unfolding h_m1_cast .
+    using h_dec_pair_raw unfolding h_m1_cast .
   show "out_dec_oam_m2 OUTPUT_CERT = - 2 \<and> out_dec_sam_m2 OUTPUT_CERT = - 1"
-    unfolding OUTPUT_CERT_def by (rule h_dec_pair)
+    unfolding sel_doam sel_dsam by (rule h_dec_pair)
 
   have h_cont_pair:
     "kobalt_50c_decode_oam (kobalt_50c_qudit_obs (- 2) (1 / 2)) = - 2
      \<and> kobalt_50c_decode_sam_cont (kobalt_50c_qudit_obs (- 2) (1 / 2)) = 1 / 2"
-    by (rule kobalt_50c_qudit_33_states_and_beth_cert(5)[OF h_m2_bd])
+    by (rule kobalt_50c_qudit_33_states_and_beth_cert(5)[where ell = "- 2" and s_three = "1 / 2",
+          OF h_m2_bd])
   show "out_dec_s3_ellip OUTPUT_CERT = 1 / 2"
-    unfolding OUTPUT_CERT_def by (rule conjunct2[OF h_cont_pair])
+    unfolding sel_ds3 by (rule conjunct2[OF h_cont_pair])
 
   show "out_purity_bell OUTPUT_CERT = 1 \<and> out_purity_mix OUTPUT_CERT = 1 / 2"
-    unfolding OUTPUT_CERT_def
+    unfolding sel_pbell sel_pmix
     using bell_density_matrices_valid_and_purity_split(2) by simp
 
   have h_sig_pp:
@@ -5667,26 +5757,26 @@ proof -
     by (rule bell_four_states_and_mixtures_complete_separation(5))
 
   have h_vb: "mat4_variance rho_psi_plus_beth (bell_U_op u_hel_kobalt_50c_uV) = 0"
-    using h_sig_pp unfolding bell_tomo_signature_def by simp
+    using h_sig_pp by (simp add: bell_tomo_signature_def)
   have h_vh_eq:
     "mat4_variance rho_phi_plus_hel (bell_U_op u_hel_kobalt_50c_uV)
      = u_hel_kobalt_50c_uV ^ 2"
-    using h_sig_hp unfolding bell_tomo_signature_def by simp
+    using h_sig_hp by (simp add: bell_tomo_signature_def)
   have h_vh_gt25: "25 < mat4_variance rho_phi_plus_hel (bell_U_op u_hel_kobalt_50c_uV)"
     unfolding h_vh_eq u_hel_kobalt_50c_uV_def by (simp add: power2_eq_square)
   show "out_var_u_beth OUTPUT_CERT = 0 \<and> 25 < out_var_u_hel OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def by (rule conjI[OF h_vb h_vh_gt25])
+    unfolding sel_vb sel_vh by (rule conjI[OF h_vb h_vh_gt25])
 
   have h_wp: "mat4_expect rho_psi_plus_beth bell_W_so = 1"
-    using h_sig_pp unfolding bell_tomo_signature_def by simp
+    using h_sig_pp by (simp add: bell_tomo_signature_def)
   have h_wm: "mat4_expect rho_psi_minus_beth bell_W_so = - 1"
-    using h_sig_pm unfolding bell_tomo_signature_def by simp
+    using h_sig_pm by (simp add: bell_tomo_signature_def)
   have h_w0: "mat4_expect rho_mix_beth bell_W_so = 0"
-    using h_sig_mb unfolding bell_tomo_signature_def by simp
+    using h_sig_mb by (simp add: bell_tomo_signature_def)
   show "out_witness_psi_p OUTPUT_CERT = 1
         \<and> out_witness_psi_m OUTPUT_CERT = - 1
         \<and> out_witness_mix OUTPUT_CERT = 0"
-    unfolding OUTPUT_CERT_def using h_wp h_wm h_w0 by simp
+    unfolding sel_wp sel_wm sel_w0 using h_wp h_wm h_w0 by simp
 
   show "kron_two_by_two pauli_x_two pauli_x_two = bell_W_so"
     by (rule kron_pauli_x_eq_bell_W_so)
@@ -5713,7 +5803,7 @@ proof -
           (ring_odd_part 32
              (spintronic_jf_ring 32 True 1 0
                 (k_trans_kobalt_45_rat * r_ring_first_kobalt_m) 2)) < 0"
-    by (rule kobalt_50c_ring_step_oam_sign_cert(4)[OF hA1])
+    by (rule kobalt_50c_ring_step_oam_sign_cert(4)[where A_rad = 1 and om_tau = 0, OF hA1])
 
   show "\<And>ell sam_i.
           \<lbrakk>abs ell \<le> 5; sam_i \<in> {- 1, 0, 1}\<rbrakk>
@@ -5721,10 +5811,16 @@ proof -
               \<and> kobalt_50c_decode_sam_disc (kobalt_50c_qudit_obs ell (real_of_int sam_i)) = sam_i"
     by (rule kobalt_50c_qudit_33_states_and_beth_cert(1))
 
+  have h_u_b1: "qobs_u_cpass (kobalt_50c_qudit_obs 1 (- 1)) = 0"
+    by (rule conjunct1[OF kobalt_50c_qudit_33_states_and_beth_cert(3)])
+  have h_u_b2: "qobs_u_cpass (kobalt_50c_qudit_obs (- 1) 1) = 0"
+    by (rule conjunct1[OF conjunct2[OF kobalt_50c_qudit_33_states_and_beth_cert(3)]])
+  have h_obs_neq: "kobalt_50c_qudit_obs 1 (- 1) \<noteq> kobalt_50c_qudit_obs (- 1) 1"
+    by (rule conjunct1[OF kobalt_50c_qudit_33_states_and_beth_cert(4)])
   show "qobs_u_cpass (kobalt_50c_qudit_obs 1 (- 1)) = 0
         \<and> qobs_u_cpass (kobalt_50c_qudit_obs (- 1) 1) = 0
         \<and> kobalt_50c_qudit_obs 1 (- 1) \<noteq> kobalt_50c_qudit_obs (- 1) 1"
-    using kobalt_50c_qudit_33_states_and_beth_cert(3,4) by simp
+    by (rule conjI[OF h_u_b1 conjI[OF h_u_b2 h_obs_neq]])
 
   have hu_kob_nz: "u_hel_kobalt_50c_uV \<noteq> 0"
     unfolding u_hel_kobalt_50c_uV_def by simp
@@ -5735,7 +5831,8 @@ proof -
            bell_tomo_signature u_hel_kobalt_50c_uV rho_phi_plus_hel,
            bell_tomo_signature u_hel_kobalt_50c_uV rho_phi_minus_hel,
            bell_tomo_signature u_hel_kobalt_50c_uV rho_mix_hel]"
-    by (rule bell_four_states_and_mixtures_complete_separation(9)[OF hu_kob_nz])
+    by (rule bell_four_states_and_mixtures_complete_separation(9)[where u_hel = u_hel_kobalt_50c_uV,
+          OF hu_kob_nz])
 qed
 
 end
