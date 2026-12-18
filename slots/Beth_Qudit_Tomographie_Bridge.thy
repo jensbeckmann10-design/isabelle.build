@@ -5763,7 +5763,9 @@ proof -
      = u_hel_kobalt_50c_uV ^ 2"
     using h_sig_hp by (simp add: bell_tomo_signature_def)
   have h_vh_gt25: "25 < mat4_variance rho_phi_plus_hel (bell_U_op u_hel_kobalt_50c_uV)"
-    unfolding h_vh_eq u_hel_kobalt_50c_uV_def by (simp add: power2_eq_square)
+    unfolding h_vh_eq
+    unfolding u_hel_kobalt_50c_uV_def
+    by (simp add: power2_eq_square)
   show "out_var_u_beth OUTPUT_CERT = 0 \<and> 25 < out_var_u_hel OUTPUT_CERT"
     unfolding sel_vb sel_vh by (rule conjI[OF h_vb h_vh_gt25])
 
