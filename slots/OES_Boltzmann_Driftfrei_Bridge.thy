@@ -325,8 +325,14 @@ theorem spintronic_driftfree_boltzmann_identity:
                    E_u2 g0 gu2 f_lu2 A_ul2 tau_opt2"
     and "k_1 \<equiv> spintronic_oes_k_atom plte E_u1 g0 gu1 f_lu1 A_ul1 tau_opt1"
     and "k_2 \<equiv> spintronic_oes_k_atom plte E_u2 g0 gu2 f_lu2 A_ul2 tau_opt2"
-    and "i1_true \<equiv> pass1_i_red_true g_slot k_slot_ref oes_1 k_1"
-    and "i2_true \<equiv> pass1_i_red_true g_slot k_slot_ref oes_2 k_2"
+    and "i1_true \<equiv> pass1_i_red_true g_slot k_slot_ref
+                     (spintronic_oes_raw_line plte n_emit ne_curr c_cor gaunt_P Te
+                        E_u1 g0 gu1 f_lu1 A_ul1 tau_opt1)
+                     (spintronic_oes_k_atom plte E_u1 g0 gu1 f_lu1 A_ul1 tau_opt1)"
+    and "i2_true \<equiv> pass1_i_red_true g_slot k_slot_ref
+                     (spintronic_oes_raw_line plte n_emit ne_curr c_cor gaunt_P Te
+                        E_u2 g0 gu2 f_lu2 A_ul2 tau_opt2)
+                     (spintronic_oes_k_atom plte E_u2 g0 gu2 f_lu2 A_ul2 tau_opt2)"
   shows "0 < oes_1 / k_1 \<and> oes_1 / k_1 < oes_2 / k_2"
     and "0 < i1_true \<and> i1_true < i2_true"
     and "(oes_2 / k_2) / (oes_1 / k_1) = exp ((E_u1 - E_u2) / Te)"
@@ -336,6 +342,11 @@ theorem spintronic_driftfree_boltzmann_identity:
     and "abs (oes_boltzmann_Te (E_u1 - E_u2) i1_true i2_true - Te) = 0"
 proof -
   let ?C = "oes_common_plasma_factor plte n_emit ne_curr c_cor gaunt_P Te"
+  have eq_i1: "i1_true = pass1_i_red_true g_slot k_slot_ref oes_1 k_1"
+    unfolding i1_true_def oes_1_def k_1_def ..
+  have eq_i2: "i2_true = pass1_i_red_true g_slot k_slot_ref oes_2 k_2"
+    unfolding i2_true_def oes_2_def k_2_def ..
+
   have hEu1_pos: "0 < E_u1"
     using hEu2_pos hEu_lt by linarith
   have h_noclip2: "E_u2 \<le> 50 * Te"
@@ -378,9 +389,17 @@ proof -
   have h_exp_prod:
     "exp (- (E_u2 / Te)) * exp (- (E_u1 - E_u2) / Te) = exp (- (E_u1 / Te))"
     unfolding exp_add[symmetric] h_arg_sum ..
+
   have h_q1_from_q2:
     "oes_1 / k_1 = (oes_2 / k_2) * exp (- (E_u1 - E_u2) / Te)"
-    unfolding hq1 hq2 mult.assoc h_exp_prod ..
+  proof -
+    have "(oes_2 / k_2) * exp (- (E_u1 - E_u2) / Te)
+          = ?C * (exp (- (E_u2 / Te)) * exp (- (E_u1 - E_u2) / Te))"
+      unfolding hq2 by (simp only: mult.assoc)
+    also have "... = oes_1 / k_1"
+      unfolding h_exp_prod hq1 ..
+    finally show ?thesis by (rule sym)
+  qed
 
   have hdE_div_pos: "0 < (E_u1 - E_u2) / Te"
     by (rule divide_pos_pos[OF hdE hTe])
@@ -397,10 +416,10 @@ proof -
     by (rule conjI[OF hq1_pos hq1_lt_q2])
 
   have hi1_fac: "i1_true = (g_slot * k_slot_ref) * (oes_1 / k_1)"
-    unfolding i1_true_def
+    unfolding eq_i1
     by (rule pass1_i_red_true_factorization[OF hk_ref hk1_pos])
   have hi2_fac: "i2_true = (g_slot * k_slot_ref) * (oes_2 / k_2)"
-    unfolding i2_true_def
+    unfolding eq_i2
     by (rule pass1_i_red_true_factorization[OF hk_ref hk2_pos])
   have hG_pos: "0 < g_slot * k_slot_ref"
     by (rule mult_pos_pos[OF hg_slot hk_ref])
@@ -429,10 +448,11 @@ proof -
   proof -
     have "exp ((E_u1 - E_u2) / Te) * (oes_1 / k_1)
           = (oes_2 / k_2) * (exp (- (E_u1 - E_u2) / Te) * exp ((E_u1 - E_u2) / Te))"
-      unfolding h_q1_from_q2 by (simp add: algebra_simps)
+      unfolding h_q1_from_q2
+      by (simp only: mult.assoc mult.commute mult.left_commute)
     also have "... = oes_2 / k_2"
       unfolding h_inv_exp by simp
-    finally show ?thesis by simp
+    finally show ?thesis by (rule sym)
   qed
   have hq1_neq: "oes_1 / k_1 \<noteq> 0"
     using hq1_pos by linarith
@@ -445,7 +465,7 @@ proof -
   have h_i2_from_i1:
     "i2_true = exp ((E_u1 - E_u2) / Te) * i1_true"
     unfolding hi1_fac hi2_fac h_q2_from_q1
-    by (simp add: algebra_simps)
+    by (simp only: mult.assoc mult.commute mult.left_commute)
   show "i2_true / i1_true = exp ((E_u1 - E_u2) / Te)"
     unfolding h_i2_from_i1
     by (rule nonzero_mult_div_cancel_right[OF hi1_neq])
@@ -456,7 +476,14 @@ proof -
 
   have hi1_from_i2:
     "i1_true = i2_true * exp (- (E_u1 - E_u2) / Te)"
-    unfolding hi1_fac hi2_fac h_q1_from_q2 mult.assoc ..
+  proof -
+    have "i2_true * exp (- (E_u1 - E_u2) / Te)
+          = (g_slot * k_slot_ref) * ((oes_2 / k_2) * exp (- (E_u1 - E_u2) / Te))"
+      unfolding hi2_fac by (simp only: mult.assoc)
+    also have "... = i1_true"
+      unfolding h_q1_from_q2[symmetric] hi1_fac ..
+    finally show ?thesis by (rule sym)
+  qed
   show h_te_i: "oes_boltzmann_Te (E_u1 - E_u2) i1_true i2_true = Te"
     unfolding hi1_from_i2
     by (rule oes_boltzmann_Te_exact_recovery[OF hdE hTe hi2_pos])
@@ -481,10 +508,12 @@ lemma millikan_calibrated_peak_recovery:
 proof -
   have hk1_neq: "k_1 \<noteq> 0"
     using hk1 by linarith
-  have h_oes1_eq: "oes_1 = (oes_1 / k_1) * k_1"
-    using hk1_neq by simp
+  have h_prod_pos: "0 < (oes_1 / k_1) * k_1"
+    by (rule mult_pos_pos[OF hq1_pos hk1])
+  have h_cancel_k1: "(oes_1 / k_1) * k_1 = oes_1"
+    using hk1_neq by (simp add: field_simps)
   have h_oes1_pos: "0 < oes_1"
-    unfolding h_oes1_eq by (rule mult_pos_pos[OF hq1_pos hk1])
+    using h_prod_pos unfolding h_cancel_k1 .
   have h_oes1_neq: "oes_1 \<noteq> 0"
     using h_oes1_pos by linarith
 
@@ -687,7 +716,8 @@ proof -
 
   show "out_delta_E_eV OUTPUT_CERT = 3 / 2"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_oes_driftfrei_def
-              reg_oes_driftfrei_kobalt_50c_def Let_def hdE_eq by simp
+              reg_oes_driftfrei_kobalt_50c_def Let_def
+    by (simp only: hdE_eq oes_driftfrei_register.simps vertex_oes_driftfrei_ausgabe.simps)
 
   have h_ign: "3 / 25 < ?te5"
     by (rule kobalt_50c_te5s_bounds_and_exp(1))
@@ -696,7 +726,8 @@ proof -
 
   have sel_te5: "out_Te_5s_eV OUTPUT_CERT = ?te5"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_oes_driftfrei_def
-              reg_oes_driftfrei_kobalt_50c_def Let_def hdE_eq by simp
+              reg_oes_driftfrei_kobalt_50c_def Let_def
+    by (simp only: hdE_eq oes_driftfrei_register.simps vertex_oes_driftfrei_ausgabe.simps)
   show "3 / 25 < out_Te_5s_eV OUTPUT_CERT"
     unfolding sel_te5 by (rule h_ign)
 
@@ -815,16 +846,20 @@ proof -
   (* --- Selektor-Entfaltung auf OUTPUT_CERT --- *)
   have sel_i1c: "out_I1_corona_5s OUTPUT_CERT = pass1_i_red_true ?g_c ?k1_c ?raw1_c ?k1_c"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_oes_driftfrei_def
-              reg_oes_driftfrei_kobalt_50c_def Let_def hdE_eq by simp
+              reg_oes_driftfrei_kobalt_50c_def Let_def
+    by (simp only: hdE_eq oes_driftfrei_register.simps vertex_oes_driftfrei_ausgabe.simps)
   have sel_i2c: "out_I2_corona_5s OUTPUT_CERT = pass1_i_red_true ?g_c ?k1_c ?raw2_c ?k2_c"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_oes_driftfrei_def
-              reg_oes_driftfrei_kobalt_50c_def Let_def hdE_eq by simp
+              reg_oes_driftfrei_kobalt_50c_def Let_def
+    by (simp only: hdE_eq oes_driftfrei_register.simps vertex_oes_driftfrei_ausgabe.simps)
   have sel_i1p: "out_I1_plte_5s OUTPUT_CERT = pass1_i_red_true ?g_p ?k1_p ?raw1_p ?k1_p"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_oes_driftfrei_def
-              reg_oes_driftfrei_kobalt_50c_def Let_def hdE_eq by simp
+              reg_oes_driftfrei_kobalt_50c_def Let_def
+    by (simp only: hdE_eq oes_driftfrei_register.simps vertex_oes_driftfrei_ausgabe.simps)
   have sel_i2p: "out_I2_plte_5s OUTPUT_CERT = pass1_i_red_true ?g_p ?k1_p ?raw2_p ?k2_p"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_oes_driftfrei_def
-              reg_oes_driftfrei_kobalt_50c_def Let_def hdE_eq by simp
+              reg_oes_driftfrei_kobalt_50c_def Let_def
+    by (simp only: hdE_eq oes_driftfrei_register.simps vertex_oes_driftfrei_ausgabe.simps)
 
   show "out_I1_corona_5s OUTPUT_CERT = 43 / 20"
     unfolding sel_i1c by (rule hi1_c_eq)
@@ -842,7 +877,7 @@ proof -
          (pass1_i_red_true ?g_c ?k1_c ?raw2_c ?k2_c)"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_oes_driftfrei_def
               reg_oes_driftfrei_kobalt_50c_def Let_def
-    by (simp only: hdE_eq vertex_oes_driftfrei_ausgabe.simps)
+    by (simp only: hdE_eq oes_driftfrei_register.simps vertex_oes_driftfrei_ausgabe.simps)
   have sel_tep:
     "out_Te_rec_plte OUTPUT_CERT
      = oes_boltzmann_Te (ir_E_u1_322_eV - ir_E_u2_459_eV)
@@ -850,7 +885,7 @@ proof -
          (pass1_i_red_true ?g_p ?k1_p ?raw2_p ?k2_p)"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_oes_driftfrei_def
               reg_oes_driftfrei_kobalt_50c_def Let_def
-    by (simp only: hdE_eq vertex_oes_driftfrei_ausgabe.simps)
+    by (simp only: hdE_eq oes_driftfrei_register.simps vertex_oes_driftfrei_ausgabe.simps)
 
   show h_rec_c: "out_Te_rec_corona OUTPUT_CERT = out_Te_5s_eV OUTPUT_CERT"
     using sel_tec hte_c_eq sel_te5 by simp
@@ -861,12 +896,14 @@ proof -
     "out_err_corona_eV OUTPUT_CERT
      = abs (out_Te_rec_corona OUTPUT_CERT - out_Te_5s_eV OUTPUT_CERT)"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_oes_driftfrei_def
-              reg_oes_driftfrei_kobalt_50c_def Let_def by simp
+              reg_oes_driftfrei_kobalt_50c_def Let_def
+    by (simp only: oes_driftfrei_register.simps vertex_oes_driftfrei_ausgabe.simps)
   have sel_errp:
     "out_err_plte_eV OUTPUT_CERT
      = abs (out_Te_rec_plte OUTPUT_CERT - out_Te_5s_eV OUTPUT_CERT)"
     unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_oes_driftfrei_def
-              reg_oes_driftfrei_kobalt_50c_def Let_def by simp
+              reg_oes_driftfrei_kobalt_50c_def Let_def
+    by (simp only: oes_driftfrei_register.simps vertex_oes_driftfrei_ausgabe.simps)
 
   show "out_err_corona_eV OUTPUT_CERT = 0 \<and> out_err_corona_eV OUTPUT_CERT < 1 / 1000000000000"
     unfolding sel_errc h_rec_c by simp
