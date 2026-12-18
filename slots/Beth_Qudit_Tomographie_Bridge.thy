@@ -2849,8 +2849,11 @@ proof -
       using h_in by simp
     have h_cast: "qudit_jz_total ell (real_of_int sam_i) = real_of_int (ell + sam_i)"
       unfolding qudit_jz_total_def by simp
-    have h_z_iff: "(real_of_int (ell + sam_i) = 0) \<longleftrightarrow> (ell + sam_i = 0)"
+    have h_zero_cast: "(0 :: real) = real_of_int 0"
       by simp
+    have h_z_iff: "(real_of_int (ell + sam_i) = 0) \<longleftrightarrow> (ell + sam_i = 0)"
+      unfolding h_zero_cast
+      unfolding of_int_eq_iff ..
     have h_int_iff:
       "(ell + sam_i = 0)
        \<longleftrightarrow> ((ell = 1 \<and> sam_i = - 1) \<or> (ell = 0 \<and> sam_i = 0) \<or> (ell = - 1 \<and> sam_i = 1))"
@@ -2881,7 +2884,9 @@ proof -
     qed
     show "(qudit_jz_total ell (real_of_int sam_i) = 0)
           \<longleftrightarrow> ((ell = 1 \<and> sam_i = - 1) \<or> (ell = 0 \<and> sam_i = 0) \<or> (ell = - 1 \<and> sam_i = 1))"
-      unfolding h_cast h_z_iff by (rule h_int_iff)
+      unfolding h_cast
+      unfolding h_z_iff
+      by (rule h_int_iff)
   qed
 qed
 
@@ -2977,8 +2982,6 @@ lemma signed_mag_odd_and_strict_mono:
          \<Longrightarrow> qudit_real_sgn xa * G_mag m (abs xa)
              < qudit_real_sgn xb * G_mag m (abs xb)"
 proof -
-  have hg_zero: "G_mag m 0 = 0"
-    by (rule valid_qudit_G_magD(1)[OF hG])
   have h_sgn_neg: "qudit_real_sgn (- xa) = - qudit_real_sgn xa"
     by (rule qudit_real_sgn_props(4))
   have h_abs_neg: "abs (- xa) = abs xa"
@@ -3004,9 +3007,11 @@ proof -
       then show False using h_prod0 by simp
     qed
   next
-    assume "xa = 0"
-    then show "qudit_real_sgn xa * G_mag m (abs xa) = 0"
-      unfolding qudit_real_sgn_props(1) hg_zero by simp
+    assume hxa_z: "xa = 0"
+    show "qudit_real_sgn xa * G_mag m (abs xa) = 0"
+      unfolding hxa_z
+      unfolding qudit_real_sgn_props(1)
+      by simp
   qed
 
   show "xa < xb
@@ -3334,8 +3339,10 @@ proof -
       unfolding distrib_left[symmetric] ..
     also have "... = (1 - s_three ^ 2) * 1 + s_three ^ 2"
       unfolding h_sqrt_sq h_trig ..
+    also have "... = (1 - s_three ^ 2) + s_three ^ 2"
+      unfolding mult_1_right ..
     also have "... = 1"
-      by linarith
+      by simp
     finally show "poincare_norm_sq theta_pol s_three = 1" .
   qed
 
@@ -4081,8 +4088,14 @@ proof -
     case True
     have hm_zero: "m = 0"
       unfolding m_def True by simp
+    have h_eval_z:
+      "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs = 0"
+      unfolding h_dec_step
+      by (rule if_P[OF hm_zero])
+    have h_sym_z: "0 = ell"
+      using True by (rule sym)
     show ?thesis
-      unfolding h_dec_step hm_zero True by simp
+      by (rule trans[OF h_eval_z h_sym_z])
   next
     case False
     have hm_lo: "1 \<le> m"
@@ -4096,6 +4109,19 @@ proof -
       by (rule hA_prof[OF hm_lo hm_le_max])
     have h_ell_pm: "ell = int m \<or> ell = - int m"
       by (rule int_abs_eq_nat_cases[OF h_abs_int_m])
+
+    have h_dec_nz:
+      "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs
+       = (if hat_spp \<and> odd m
+          then (if 0 \<le> ring_inner_prod 32
+                         (ring_even_part 32 (qobs_jf_ring ?obs))
+                         (ring_even_part 32 (?jf_bank m))
+                then int m else - int m)
+          else (if 0 \<le> ring_inner_prod 32
+                         (ring_odd_part 32 (qobs_jf_ring ?obs))
+                         (ring_odd_part 32 (?jf_bank m))
+                then int m else - int m))"
+      unfolding h_dec_step by (rule if_not_P[OF hm_nz])
 
     have h_pos_ev:
       "0 < ring_inner_prod 32 (ring_even_part 32 (?jf_bank m)) (ring_even_part 32 (?jf_bank m))"
@@ -4111,6 +4137,8 @@ proof -
     show ?thesis
     proof (rule disjE[OF h_ell_pm])
       assume h_ep: "ell = int m"
+      have h_sym_ep: "int m = ell"
+        using h_ep by (rule sym)
       have h_jf_eq: "qobs_jf_ring ?obs = ?jf_bank m"
         unfolding h_sel_jf h_ep ..
       have h_nn_ev:
@@ -4122,12 +4150,39 @@ proof -
       have h_eval_p:
         "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs
          = int m"
-        unfolding h_dec_step h_jf_eq
-        using hm_nz h_nn_ev h_nn_od by simp
+      proof (cases "hat_spp \<and> odd m")
+        case True
+        have "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs
+              = (if 0 \<le> ring_inner_prod 32
+                           (ring_even_part 32 (?jf_bank m))
+                           (ring_even_part 32 (?jf_bank m))
+                 then int m else - int m)"
+          unfolding h_dec_nz
+          unfolding h_jf_eq
+          by (rule if_P[OF True])
+        also have "... = int m"
+          by (rule if_P[OF h_nn_ev])
+        finally show ?thesis .
+      next
+        case False
+        have "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs
+              = (if 0 \<le> ring_inner_prod 32
+                           (ring_odd_part 32 (?jf_bank m))
+                           (ring_odd_part 32 (?jf_bank m))
+                 then int m else - int m)"
+          unfolding h_dec_nz
+          unfolding h_jf_eq
+          by (rule if_not_P[OF False])
+        also have "... = int m"
+          by (rule if_P[OF h_nn_od])
+        finally show ?thesis .
+      qed
       show ?thesis
-        unfolding h_eval_p h_ep ..
+        by (rule trans[OF h_eval_p h_sym_ep])
     next
       assume h_em: "ell = - int m"
+      have h_sym_em: "- int m = ell"
+        using h_em by (rule sym)
       let ?jf_neg = "spintronic_jf_ring 32 hat_spp (A_rad_prof m) om_tau k_tr_r (- int m)"
       have h_jf_eq: "qobs_jf_ring ?obs = ?jf_neg"
         unfolding h_sel_jf h_em ..
@@ -4147,10 +4202,21 @@ proof -
         have h_eval_m:
           "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs
            = - int m"
-          unfolding h_dec_step h_jf_eq
-          using hm_nz True h_not_nn_ev by simp
+        proof -
+          have "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs
+                = (if 0 \<le> ring_inner_prod 32
+                             (ring_even_part 32 ?jf_neg)
+                             (ring_even_part 32 (?jf_bank m))
+                   then int m else - int m)"
+            unfolding h_dec_nz
+            unfolding h_jf_eq
+            by (rule if_P[OF True])
+          also have "... = - int m"
+            by (rule if_not_P[OF h_not_nn_ev])
+          finally show ?thesis .
+        qed
         show ?thesis
-          unfolding h_eval_m h_em ..
+          by (rule trans[OF h_eval_m h_sym_em])
       next
         case False
         have h_ev_or: "even m \<or> \<not> hat_spp"
@@ -4166,10 +4232,21 @@ proof -
         have h_eval_m:
           "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs
            = - int m"
-          unfolding h_dec_step h_jf_eq
-          using hm_nz False h_not_nn_od by simp
+        proof -
+          have "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs
+                = (if 0 \<le> ring_inner_prod 32
+                             (ring_odd_part 32 ?jf_neg)
+                             (ring_odd_part 32 (?jf_bank m))
+                   then int m else - int m)"
+            unfolding h_dec_nz
+            unfolding h_jf_eq
+            by (rule if_not_P[OF False])
+          also have "... = - int m"
+            by (rule if_not_P[OF h_not_nn_od])
+          finally show ?thesis .
+        qed
         show ?thesis
-          unfolding h_eval_m h_em ..
+          by (rule trans[OF h_eval_m h_sym_em])
       qed
     qed
   qed
@@ -4257,7 +4334,8 @@ proof -
       unfolding tomo_decode_sam_disc_blind_def Let_def ..
     also have "... = tomo_decode_sam_disc ?ym ?yz ?yp
                        (qudit_u_cpass_gen G_mag pol_sgn ell (real_of_int sam_i))"
-      unfolding h_oam h_sel_u ..
+      unfolding h_oam
+      unfolding h_sel_u ..
     finally show ?thesis .
   qed
 
@@ -4283,7 +4361,8 @@ proof -
       unfolding tomo_decode_sam_cont_blind_def Let_def ..
     also have "... = tomo_decode_sam_cont ?ym ?yz ?yp
                        (qudit_u_cpass_gen G_mag pol_sgn ell (real_of_int sam_i))"
-      unfolding h_oam h_sel_u ..
+      unfolding h_oam
+      unfolding h_sel_u ..
     finally show ?thesis .
   qed
 
@@ -4454,8 +4533,10 @@ proof -
       case True
       have "tomo_forward_sam_cont ?ym ?yz ?yp s_three = ?yz + s_three * (?yz - ?ym)"
         unfolding tomo_forward_sam_cont_def by (rule if_P[OF True])
+      also have "... = ?yz + s_three * slope"
+        unfolding h_diff_lo ..
       also have "... = slope * real_of_int ell + s_three * slope"
-        unfolding h_diff_lo h_yz_s ..
+        unfolding h_yz_s ..
       also have "... = slope * (real_of_int ell + s_three)"
         by (rule h_comb)
       finally show ?thesis .
@@ -4463,8 +4544,10 @@ proof -
       case False
       have "tomo_forward_sam_cont ?ym ?yz ?yp s_three = ?yz + s_three * (?yp - ?yz)"
         unfolding tomo_forward_sam_cont_def by (rule if_not_P[OF False])
+      also have "... = ?yz + s_three * slope"
+        unfolding h_diff_hi ..
       also have "... = slope * real_of_int ell + s_three * slope"
-        unfolding h_diff_hi h_yz_s ..
+        unfolding h_yz_s ..
       also have "... = slope * (real_of_int ell + s_three)"
         by (rule h_comb)
       finally show ?thesis .
@@ -4498,7 +4581,8 @@ proof -
     unfolding tomo_decode_sam_cont_blind_def Let_def ..
   also have "... = tomo_decode_sam_cont ?ym ?yz ?yp
                      (tomo_forward_sam_cont ?ym ?yz ?yp s_three)"
-    unfolding h_oam h_sel_u ..
+    unfolding h_oam
+    unfolding h_sel_u ..
   also have "... = s_three"
     by (rule tomo_decode_sam_cont_exact_and_mono(4)[OF h_mz h_zp])
   finally show "tomo_decode_sam_cont_blind m_max beta_phi z_m r_rms
