@@ -2697,4 +2697,2074 @@ proof -
     using h_ip4 unfolding h_int_four .
 qed
 
+(* =========================================================================
+   BAUSTEIN 4 VON 5:
+     4.1 Spin-Bahn-Port-Monotonie, CPT-Helizitaetsspiegelung, Beth-Nullpunkte
+         (j_z = 0) & 3-stufige B_phonon-Quantisierung (0 / 25 / 50 T)
+     4.2 Elliptische Poincare-Stokes-Kugel, CPT-gespiegelte 3-Anker-Bank,
+         stoerungsrobuster Diskret-Dekoder & stetige s3-Inversion auf [-1, 1]
+     4.3 Konstruktiver blinder 4-Kanal-Dekoder (nur auf m >= 0 kalibriert),
+         exakte 33-Zustands- & s3-Rekonstruktion + globale 4-Kanal-Injektivitaet
+   ========================================================================= *)
+
+(* --- 4.1 Spin-Bahn-Port-Monotonie, CPT-Paritaet & Beth-Singulett-Entartung --- *)
+
+definition qudit_real_sgn :: "real \<Rightarrow> real" where
+  "qudit_real_sgn x = (if 0 < x then 1 else if x < 0 then - 1 else 0)"
+
+lemma qudit_real_sgn_props:
+  fixes x :: real
+  shows "qudit_real_sgn 0 = 0"
+    and "0 < x \<Longrightarrow> qudit_real_sgn x = 1"
+    and "x < 0 \<Longrightarrow> qudit_real_sgn x = - 1"
+    and "qudit_real_sgn (- x) = - qudit_real_sgn x"
+    and "(qudit_real_sgn x = 0) \<longleftrightarrow> (x = 0)"
+    and "qudit_real_sgn x * abs x = x"
+proof -
+  show "qudit_real_sgn 0 = 0"
+    unfolding qudit_real_sgn_def by simp
+
+  have h_pos: "\<And>u :: real. 0 < u \<Longrightarrow> qudit_real_sgn u = 1"
+  proof -
+    fix u :: real
+    assume hu: "0 < u"
+    show "qudit_real_sgn u = 1"
+      unfolding qudit_real_sgn_def by (rule if_P[OF hu])
+  qed
+
+  have h_neg: "\<And>u :: real. u < 0 \<Longrightarrow> qudit_real_sgn u = - 1"
+  proof -
+    fix u :: real
+    assume hu: "u < 0"
+    have h_not_pos: "\<not> (0 < u)"
+      using hu by linarith
+    have "qudit_real_sgn u = (if u < 0 then - 1 else 0)"
+      unfolding qudit_real_sgn_def by (rule if_not_P[OF h_not_pos])
+    also have "... = - 1"
+      by (rule if_P[OF hu])
+    finally show "qudit_real_sgn u = - 1" .
+  qed
+
+  show "0 < x \<Longrightarrow> qudit_real_sgn x = 1"
+    by (rule h_pos)
+  show "x < 0 \<Longrightarrow> qudit_real_sgn x = - 1"
+    by (rule h_neg)
+
+  show "qudit_real_sgn (- x) = - qudit_real_sgn x"
+  proof (cases "0 < x")
+    case True
+    have h_mx: "- x < 0" using True by linarith
+    have s_p: "qudit_real_sgn x = 1" by (rule h_pos[OF True])
+    have s_m: "qudit_real_sgn (- x) = - 1" by (rule h_neg[OF h_mx])
+    show ?thesis unfolding s_p s_m by simp
+  next
+    case False
+    have h_npos: "\<not> (0 < x)" by (rule False)
+    show ?thesis
+    proof (cases "x < 0")
+      case True
+      have h_mx: "0 < - x" using True by linarith
+      have s_m: "qudit_real_sgn x = - 1" by (rule h_neg[OF True])
+      have s_p: "qudit_real_sgn (- x) = 1" by (rule h_pos[OF h_mx])
+      show ?thesis unfolding s_m s_p by simp
+    next
+      case False
+      have hx_z: "x = 0" using h_npos False by linarith
+      show ?thesis unfolding hx_z qudit_real_sgn_def by simp
+    qed
+  qed
+
+  show "(qudit_real_sgn x = 0) \<longleftrightarrow> (x = 0)"
+  proof
+    assume hs_z: "qudit_real_sgn x = 0"
+    show "x = 0"
+    proof (rule ccontr)
+      assume "x \<noteq> 0"
+      then have h_split: "0 < x \<or> x < 0" by linarith
+      show False
+      proof (rule disjE[OF h_split])
+        assume hx_p: "0 < x"
+        have "qudit_real_sgn x = 1" by (rule h_pos[OF hx_p])
+        then show False using hs_z by simp
+      next
+        assume hx_n: "x < 0"
+        have "qudit_real_sgn x = - 1" by (rule h_neg[OF hx_n])
+        then show False using hs_z by simp
+      qed
+    qed
+  next
+    assume "x = 0"
+    then show "qudit_real_sgn x = 0"
+      unfolding qudit_real_sgn_def by simp
+  qed
+
+  show "qudit_real_sgn x * abs x = x"
+  proof (cases "0 < x")
+    case True
+    have s_p: "qudit_real_sgn x = 1" by (rule h_pos[OF True])
+    have a_p: "abs x = x" using True by linarith
+    show ?thesis unfolding s_p a_p by simp
+  next
+    case False
+    have h_npos: "\<not> (0 < x)" by (rule False)
+    show ?thesis
+    proof (cases "x < 0")
+      case True
+      have s_m: "qudit_real_sgn x = - 1" by (rule h_neg[OF True])
+      have a_m: "abs x = - x" using True by linarith
+      show ?thesis unfolding s_m a_m by simp
+    next
+      case False
+      have hx_z: "x = 0" using h_npos False by linarith
+      show ?thesis unfolding hx_z by simp
+    qed
+  qed
+qed
+
+definition qudit_jz_total :: "int \<Rightarrow> real \<Rightarrow> real" where
+  "qudit_jz_total ell sam = real_of_int ell + sam"
+
+lemma qudit_jz_cpt_and_beth_zeros:
+  fixes ell :: int
+    and sam :: real
+    and sam_i :: int
+  shows "qudit_jz_total (- ell) (- sam) = - qudit_jz_total ell sam"
+    and "qudit_jz_total 1 (- 1) = 0 \<and> qudit_jz_total (- 1) 1 = 0 \<and> qudit_jz_total 0 0 = 0"
+    and "sam_i \<in> {- 1, 0, 1}
+         \<Longrightarrow> (qudit_jz_total ell (real_of_int sam_i) = 0)
+             \<longleftrightarrow> ((ell = 1 \<and> sam_i = - 1) \<or> (ell = 0 \<and> sam_i = 0) \<or> (ell = - 1 \<and> sam_i = 1))"
+proof -
+  show "qudit_jz_total (- ell) (- sam) = - qudit_jz_total ell sam"
+    unfolding qudit_jz_total_def by simp
+
+  show "qudit_jz_total 1 (- 1) = 0 \<and> qudit_jz_total (- 1) 1 = 0 \<and> qudit_jz_total 0 0 = 0"
+    unfolding qudit_jz_total_def by simp
+
+  show "sam_i \<in> {- 1, 0, 1}
+        \<Longrightarrow> (qudit_jz_total ell (real_of_int sam_i) = 0)
+            \<longleftrightarrow> ((ell = 1 \<and> sam_i = - 1) \<or> (ell = 0 \<and> sam_i = 0) \<or> (ell = - 1 \<and> sam_i = 1))"
+  proof -
+    assume h_in: "sam_i \<in> {- 1, 0, 1}"
+    have h_cases: "sam_i = - 1 \<or> (sam_i = 0 \<or> sam_i = 1)"
+      using h_in by simp
+    have h_cast: "qudit_jz_total ell (real_of_int sam_i) = real_of_int (ell + sam_i)"
+      unfolding qudit_jz_total_def by simp
+    have h_z_iff: "(real_of_int (ell + sam_i) = 0) \<longleftrightarrow> (ell + sam_i = 0)"
+      by simp
+    have h_int_iff:
+      "(ell + sam_i = 0)
+       \<longleftrightarrow> ((ell = 1 \<and> sam_i = - 1) \<or> (ell = 0 \<and> sam_i = 0) \<or> (ell = - 1 \<and> sam_i = 1))"
+    proof
+      assume h_sum0: "ell + sam_i = 0"
+      show "(ell = 1 \<and> sam_i = - 1) \<or> (ell = 0 \<and> sam_i = 0) \<or> (ell = - 1 \<and> sam_i = 1)"
+      proof (rule disjE[OF h_cases])
+        assume hs_m: "sam_i = - 1"
+        have "ell = 1" using h_sum0 hs_m by linarith
+        then show ?thesis using hs_m by simp
+      next
+        assume hs_01: "sam_i = 0 \<or> sam_i = 1"
+        show ?thesis
+        proof (rule disjE[OF hs_01])
+          assume hs_z: "sam_i = 0"
+          have "ell = 0" using h_sum0 hs_z by linarith
+          then show ?thesis using hs_z by simp
+        next
+          assume hs_p: "sam_i = 1"
+          have "ell = - 1" using h_sum0 hs_p by linarith
+          then show ?thesis using hs_p by simp
+        qed
+      qed
+    next
+      assume "(ell = 1 \<and> sam_i = - 1) \<or> (ell = 0 \<and> sam_i = 0) \<or> (ell = - 1 \<and> sam_i = 1)"
+      then show "ell + sam_i = 0"
+        by linarith
+    qed
+    show "(qudit_jz_total ell (real_of_int sam_i) = 0)
+          \<longleftrightarrow> ((ell = 1 \<and> sam_i = - 1) \<or> (ell = 0 \<and> sam_i = 0) \<or> (ell = - 1 \<and> sam_i = 1))"
+      unfolding h_cast h_z_iff by (rule h_int_iff)
+  qed
+qed
+
+definition qudit_b_phonon_cap :: "real \<Rightarrow> real \<Rightarrow> int \<Rightarrow> real \<Rightarrow> real" where
+  "qudit_b_phonon_cap pol_abs overlap ell sam =
+     50 * min 1 (pol_abs * ((1 / 2) * abs (qudit_jz_total ell sam)) * overlap)"
+
+lemma qudit_b_phonon_three_tier_quantization:
+  fixes ell :: int
+    and sam :: real
+  shows "qudit_jz_total ell sam = 0 \<Longrightarrow> qudit_b_phonon_cap 1 1 ell sam = 0"
+    and "abs (qudit_jz_total ell sam) = 1 \<Longrightarrow> qudit_b_phonon_cap 1 1 ell sam = 25"
+    and "2 \<le> abs (qudit_jz_total ell sam) \<Longrightarrow> qudit_b_phonon_cap 1 1 ell sam = 50"
+    and "qudit_b_phonon_cap 1 1 1 (- 1) = 0 \<and> qudit_b_phonon_cap 1 1 (- 1) 1 = 0"
+    and "qudit_b_phonon_cap 1 1 0 1 = 25 \<and> qudit_b_phonon_cap 1 1 1 0 = 25"
+    and "qudit_b_phonon_cap 1 1 1 1 = 50 \<and> qudit_b_phonon_cap 1 1 (- 1) (- 1) = 50"
+proof -
+  show "qudit_jz_total ell sam = 0 \<Longrightarrow> qudit_b_phonon_cap 1 1 ell sam = 0"
+  proof -
+    assume hz: "qudit_jz_total ell sam = 0"
+    show "qudit_b_phonon_cap 1 1 ell sam = 0"
+      unfolding qudit_b_phonon_cap_def hz by (simp add: min_def)
+  qed
+
+  show "abs (qudit_jz_total ell sam) = 1 \<Longrightarrow> qudit_b_phonon_cap 1 1 ell sam = 25"
+  proof -
+    assume h1: "abs (qudit_jz_total ell sam) = 1"
+    show "qudit_b_phonon_cap 1 1 ell sam = 25"
+      unfolding qudit_b_phonon_cap_def h1 by (simp add: min_def)
+  qed
+
+  show "2 \<le> abs (qudit_jz_total ell sam) \<Longrightarrow> qudit_b_phonon_cap 1 1 ell sam = 50"
+  proof -
+    assume h2: "2 \<le> abs (qudit_jz_total ell sam)"
+    have h_half_nn: "(0 :: real) \<le> 1 / 2" by simp
+    have h_mul:
+      "(1 / 2 :: real) * 2 \<le> (1 / 2) * abs (qudit_jz_total ell sam)"
+      by (rule mult_left_mono[OF h2 h_half_nn])
+    have h_lhs_one: "(1 / 2 :: real) * 2 = 1"
+      by simp
+    have h_ge1_core: "1 \<le> (1 / 2) * abs (qudit_jz_total ell sam)"
+      using h_mul unfolding h_lhs_one .
+    have h_arg_id:
+      "1 * ((1 / 2) * abs (qudit_jz_total ell sam)) * 1
+       = (1 / 2) * abs (qudit_jz_total ell sam)"
+      by simp
+    have h_min1: "min 1 ((1 / 2) * abs (qudit_jz_total ell sam)) = 1"
+      unfolding min_def by (rule if_P[OF h_ge1_core])
+    show "qudit_b_phonon_cap 1 1 ell sam = 50"
+      unfolding qudit_b_phonon_cap_def h_arg_id h_min1 by simp
+  qed
+
+  show "qudit_b_phonon_cap 1 1 1 (- 1) = 0 \<and> qudit_b_phonon_cap 1 1 (- 1) 1 = 0"
+    unfolding qudit_b_phonon_cap_def qudit_jz_total_def by (simp add: min_def)
+  show "qudit_b_phonon_cap 1 1 0 1 = 25 \<and> qudit_b_phonon_cap 1 1 1 0 = 25"
+    unfolding qudit_b_phonon_cap_def qudit_jz_total_def by (simp add: min_def)
+  show "qudit_b_phonon_cap 1 1 1 1 = 50 \<and> qudit_b_phonon_cap 1 1 (- 1) (- 1) = 50"
+    unfolding qudit_b_phonon_cap_def qudit_jz_total_def by (simp add: min_def)
+qed
+
+definition valid_qudit_G_mag :: "(nat \<Rightarrow> real \<Rightarrow> real) \<Rightarrow> bool" where
+  "valid_qudit_G_mag G_mag \<longleftrightarrow>
+     (\<forall>m. G_mag m 0 = 0)
+     \<and> (\<forall>m x. 0 < x \<longrightarrow> 0 < G_mag m x)
+     \<and> (\<forall>m x y. 0 \<le> x \<and> x < y \<longrightarrow> G_mag m x < G_mag m y)"
+
+lemma valid_qudit_G_magD:
+  fixes G_mag :: "nat \<Rightarrow> real \<Rightarrow> real"
+    and m :: nat
+    and x y :: real
+  assumes hG: "valid_qudit_G_mag G_mag"
+  shows "G_mag m 0 = 0"
+    and "0 < x \<Longrightarrow> 0 < G_mag m x"
+    and "\<lbrakk>0 \<le> x; x < y\<rbrakk> \<Longrightarrow> G_mag m x < G_mag m y"
+proof -
+  show "G_mag m 0 = 0"
+    using hG unfolding valid_qudit_G_mag_def by blast
+  show "0 < x \<Longrightarrow> 0 < G_mag m x"
+    using hG unfolding valid_qudit_G_mag_def by blast
+  show "\<lbrakk>0 \<le> x; x < y\<rbrakk> \<Longrightarrow> G_mag m x < G_mag m y"
+    using hG unfolding valid_qudit_G_mag_def by blast
+qed
+
+lemma signed_mag_odd_and_strict_mono:
+  fixes G_mag :: "nat \<Rightarrow> real \<Rightarrow> real"
+    and m :: nat
+    and xa xb :: real
+  assumes hG: "valid_qudit_G_mag G_mag"
+  shows "qudit_real_sgn (- xa) * G_mag m (abs (- xa))
+         = - (qudit_real_sgn xa * G_mag m (abs xa))"
+    and "(qudit_real_sgn xa * G_mag m (abs xa) = 0) \<longleftrightarrow> (xa = 0)"
+    and "xa < xb
+         \<Longrightarrow> qudit_real_sgn xa * G_mag m (abs xa)
+             < qudit_real_sgn xb * G_mag m (abs xb)"
+proof -
+  have hg_zero: "G_mag m 0 = 0"
+    by (rule valid_qudit_G_magD(1)[OF hG])
+  have h_sgn_neg: "qudit_real_sgn (- xa) = - qudit_real_sgn xa"
+    by (rule qudit_real_sgn_props(4))
+  have h_abs_neg: "abs (- xa) = abs xa"
+    by simp
+  show "qudit_real_sgn (- xa) * G_mag m (abs (- xa))
+        = - (qudit_real_sgn xa * G_mag m (abs xa))"
+    unfolding h_sgn_neg h_abs_neg by simp
+
+  show "(qudit_real_sgn xa * G_mag m (abs xa) = 0) \<longleftrightarrow> (xa = 0)"
+  proof
+    assume h_prod0: "qudit_real_sgn xa * G_mag m (abs xa) = 0"
+    show "xa = 0"
+    proof (rule ccontr)
+      assume h_nz: "xa \<noteq> 0"
+      have h_abs_pos: "0 < abs xa" using h_nz by linarith
+      have h_g_pos: "0 < G_mag m (abs xa)"
+        by (rule valid_qudit_G_magD(2)[OF hG h_abs_pos])
+      have h_g_nz: "G_mag m (abs xa) \<noteq> 0" using h_g_pos by linarith
+      have h_sgn_nz: "qudit_real_sgn xa \<noteq> 0"
+        using qudit_real_sgn_props(5)[where x = xa] h_nz by blast
+      have "qudit_real_sgn xa * G_mag m (abs xa) \<noteq> 0"
+        using h_sgn_nz h_g_nz by simp
+      then show False using h_prod0 by simp
+    qed
+  next
+    assume "xa = 0"
+    then show "qudit_real_sgn xa * G_mag m (abs xa) = 0"
+      unfolding qudit_real_sgn_props(1) hg_zero by simp
+  qed
+
+  show "xa < xb
+        \<Longrightarrow> qudit_real_sgn xa * G_mag m (abs xa)
+            < qudit_real_sgn xb * G_mag m (abs xb)"
+  proof -
+    assume h_lt: "xa < xb"
+    show "qudit_real_sgn xa * G_mag m (abs xa)
+          < qudit_real_sgn xb * G_mag m (abs xb)"
+    proof (cases "0 < xa")
+      case True
+      have hxb_pos: "0 < xb" using True h_lt by linarith
+      have hxa_nn: "0 \<le> xa" using True by linarith
+      have sa: "qudit_real_sgn xa = 1" by (rule qudit_real_sgn_props(2)[OF True])
+      have sb: "qudit_real_sgn xb = 1" by (rule qudit_real_sgn_props(2)[OF hxb_pos])
+      have aa: "abs xa = xa" using True by linarith
+      have ab: "abs xb = xb" using hxb_pos by linarith
+      have hg_lt: "G_mag m xa < G_mag m xb"
+        by (rule valid_qudit_G_magD(3)[OF hG hxa_nn h_lt])
+      show ?thesis unfolding sa sb aa ab using hg_lt by simp
+    next
+      case False
+      have h_npa: "\<not> (0 < xa)" by (rule False)
+      show ?thesis
+      proof (cases "xa = 0")
+        case True
+        have hxb_pos: "0 < xb" using True h_lt by linarith
+        have sb: "qudit_real_sgn xb = 1" by (rule qudit_real_sgn_props(2)[OF hxb_pos])
+        have ab: "abs xb = xb" using hxb_pos by linarith
+        have hg_b: "0 < G_mag m xb"
+          by (rule valid_qudit_G_magD(2)[OF hG hxb_pos])
+        show ?thesis
+          unfolding True qudit_real_sgn_props(1) sb ab using hg_b by simp
+      next
+        case False
+        have hxa_neg: "xa < 0"
+          using h_npa False by linarith
+        have h_mxa_pos: "0 < - xa" using hxa_neg by linarith
+        have sa: "qudit_real_sgn xa = - 1" by (rule qudit_real_sgn_props(3)[OF hxa_neg])
+        have aa: "abs xa = - xa" using hxa_neg by linarith
+        have hga_pos: "0 < G_mag m (- xa)"
+          by (rule valid_qudit_G_magD(2)[OF hG h_mxa_pos])
+
+        show ?thesis
+        proof (cases "0 < xb")
+          case True
+          have sb: "qudit_real_sgn xb = 1" by (rule qudit_real_sgn_props(2)[OF True])
+          have ab: "abs xb = xb" using True by linarith
+          have hgb_pos: "0 < G_mag m xb"
+            by (rule valid_qudit_G_magD(2)[OF hG True])
+          show ?thesis
+            unfolding sa sb aa ab using hga_pos hgb_pos by linarith
+        next
+          case False
+          have h_npb: "\<not> (0 < xb)" by (rule False)
+          show ?thesis
+          proof (cases "xb = 0")
+            case True
+            show ?thesis
+              unfolding sa aa True qudit_real_sgn_props(1) using hga_pos by simp
+          next
+            case False
+            have hxb_neg: "xb < 0"
+              using h_npb False by linarith
+            have sb: "qudit_real_sgn xb = - 1" by (rule qudit_real_sgn_props(3)[OF hxb_neg])
+            have ab: "abs xb = - xb" using hxb_neg by linarith
+            have hmxb_nn: "0 \<le> - xb" using hxb_neg by linarith
+            have hm_lt: "- xb < - xa" using h_lt by linarith
+            have hg_m_lt: "G_mag m (- xb) < G_mag m (- xa)"
+              by (rule valid_qudit_G_magD(3)[OF hG hmxb_nn hm_lt])
+            show ?thesis
+              unfolding sa sb aa ab using hg_m_lt by linarith
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+definition qudit_u_cpass_gen ::
+  "(nat \<Rightarrow> real \<Rightarrow> real) \<Rightarrow> real \<Rightarrow> int \<Rightarrow> real \<Rightarrow> real"
+where
+  "qudit_u_cpass_gen G_mag pol_sgn ell sam =
+     pol_sgn * (qudit_real_sgn (qudit_jz_total ell sam)
+                * G_mag (nat (abs ell)) (abs (qudit_jz_total ell sam)))"
+
+theorem qudit_u_cpass_gen_cpt_and_sam_monotonicity:
+  fixes G_mag :: "nat \<Rightarrow> real \<Rightarrow> real"
+    and pol_sgn sam sam_a sam_b :: real
+    and ell :: int
+  assumes h_pol: "0 < pol_sgn"
+    and hG: "valid_qudit_G_mag G_mag"
+  shows "qudit_u_cpass_gen G_mag pol_sgn (- ell) (- sam)
+         = - qudit_u_cpass_gen G_mag pol_sgn ell sam"
+    and "(qudit_u_cpass_gen G_mag pol_sgn ell sam = 0)
+         \<longleftrightarrow> (qudit_jz_total ell sam = 0)"
+    and "sam_a < sam_b
+         \<Longrightarrow> qudit_u_cpass_gen G_mag pol_sgn ell sam_a
+             < qudit_u_cpass_gen G_mag pol_sgn ell sam_b"
+    and "(qudit_u_cpass_gen G_mag pol_sgn ell sam_a
+          = qudit_u_cpass_gen G_mag pol_sgn ell sam_b)
+         \<longleftrightarrow> (sam_a = sam_b)"
+proof -
+  define m where "m = nat (abs ell)"
+  have hm_neg: "nat (abs (- ell)) = m"
+    unfolding m_def by simp
+  have hjz_neg: "qudit_jz_total (- ell) (- sam) = - qudit_jz_total ell sam"
+    by (rule qudit_jz_cpt_and_beth_zeros(1))
+  have h_odd_core:
+    "qudit_real_sgn (- qudit_jz_total ell sam) * G_mag m (abs (- qudit_jz_total ell sam))
+     = - (qudit_real_sgn (qudit_jz_total ell sam) * G_mag m (abs (qudit_jz_total ell sam)))"
+    by (rule signed_mag_odd_and_strict_mono(1)[OF hG])
+  show "qudit_u_cpass_gen G_mag pol_sgn (- ell) (- sam)
+        = - qudit_u_cpass_gen G_mag pol_sgn ell sam"
+    unfolding qudit_u_cpass_gen_def m_def[symmetric] hm_neg hjz_neg h_odd_core
+    by simp
+
+  have h_pol_nz: "pol_sgn \<noteq> 0"
+    using h_pol by linarith
+  have h_zero_core:
+    "(qudit_real_sgn (qudit_jz_total ell sam) * G_mag m (abs (qudit_jz_total ell sam)) = 0)
+     \<longleftrightarrow> (qudit_jz_total ell sam = 0)"
+    by (rule signed_mag_odd_and_strict_mono(2)[OF hG])
+  show "(qudit_u_cpass_gen G_mag pol_sgn ell sam = 0) \<longleftrightarrow> (qudit_jz_total ell sam = 0)"
+    unfolding qudit_u_cpass_gen_def m_def[symmetric]
+    using h_pol_nz h_zero_core by simp
+
+  have h_fwd_strict:
+    "\<And>sa sb :: real. sa < sb
+      \<Longrightarrow> qudit_u_cpass_gen G_mag pol_sgn ell sa < qudit_u_cpass_gen G_mag pol_sgn ell sb"
+  proof -
+    fix sa sb :: real
+    assume h_lt: "sa < sb"
+    have hjz_lt: "qudit_jz_total ell sa < qudit_jz_total ell sb"
+      unfolding qudit_jz_total_def using h_lt by linarith
+    have h_core_lt:
+      "qudit_real_sgn (qudit_jz_total ell sa) * G_mag m (abs (qudit_jz_total ell sa))
+       < qudit_real_sgn (qudit_jz_total ell sb) * G_mag m (abs (qudit_jz_total ell sb))"
+      by (rule signed_mag_odd_and_strict_mono(3)[OF hG hjz_lt])
+    show "qudit_u_cpass_gen G_mag pol_sgn ell sa < qudit_u_cpass_gen G_mag pol_sgn ell sb"
+      unfolding qudit_u_cpass_gen_def m_def[symmetric]
+      by (rule mult_strict_left_mono[OF h_core_lt h_pol])
+  qed
+
+  show "sam_a < sam_b
+        \<Longrightarrow> qudit_u_cpass_gen G_mag pol_sgn ell sam_a
+            < qudit_u_cpass_gen G_mag pol_sgn ell sam_b"
+    by (rule h_fwd_strict)
+
+  show "(qudit_u_cpass_gen G_mag pol_sgn ell sam_a
+         = qudit_u_cpass_gen G_mag pol_sgn ell sam_b)
+        \<longleftrightarrow> (sam_a = sam_b)"
+  proof
+    assume h_eq_u:
+      "qudit_u_cpass_gen G_mag pol_sgn ell sam_a
+       = qudit_u_cpass_gen G_mag pol_sgn ell sam_b"
+    show "sam_a = sam_b"
+    proof (rule ccontr)
+      assume "sam_a \<noteq> sam_b"
+      then have h_split: "sam_a < sam_b \<or> sam_b < sam_a"
+        by linarith
+      show False
+      proof (rule disjE[OF h_split])
+        assume hab: "sam_a < sam_b"
+        have "qudit_u_cpass_gen G_mag pol_sgn ell sam_a
+              < qudit_u_cpass_gen G_mag pol_sgn ell sam_b"
+          by (rule h_fwd_strict[OF hab])
+        then show False using h_eq_u by linarith
+      next
+        assume hba: "sam_b < sam_a"
+        have "qudit_u_cpass_gen G_mag pol_sgn ell sam_b
+              < qudit_u_cpass_gen G_mag pol_sgn ell sam_a"
+          by (rule h_fwd_strict[OF hba])
+        then show False using h_eq_u by linarith
+      qed
+    qed
+  next
+    assume "sam_a = sam_b"
+    then show "qudit_u_cpass_gen G_mag pol_sgn ell sam_a
+               = qudit_u_cpass_gen G_mag pol_sgn ell sam_b"
+      by simp
+  qed
+qed
+
+lemma vortex_disk_overlap_always_pos:
+  fixes r_peak r_disk :: real
+  assumes hR: "0 < r_disk"
+  shows "0 < vortex_disk_overlap r_peak r_disk"
+proof (cases "r_peak \<le> r_disk")
+  case True
+  have h_ov_one: "vortex_disk_overlap r_peak r_disk = 1"
+    by (rule vortex_disk_overlap_bounds_and_antimono(1)[OF hR True])
+  show ?thesis
+    unfolding h_ov_one by simp
+next
+  case False
+  have h_gt: "r_disk < r_peak"
+    using False by linarith
+  have h_bds:
+    "0 < vortex_disk_overlap r_peak r_disk \<and> vortex_disk_overlap r_peak r_disk < 1"
+    by (rule vortex_disk_overlap_bounds_and_antimono(2)[OF hR h_gt])
+  show ?thesis
+    by (rule conjunct1[OF h_bds])
+qed
+
+definition qudit_G_mag_linear ::
+  "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> nat \<Rightarrow> real \<Rightarrow> real"
+where
+  "qudit_G_mag_linear K_port k_trans r_disk m abs_jz =
+     (K_port * vortex_disk_overlap (vortex_peak_radius (int m) k_trans) r_disk) * abs_jz"
+
+lemma qudit_G_mag_linear_valid_and_eval:
+  fixes K_port k_trans r_disk pol_sgn sam :: real
+    and ell :: int
+  assumes hK: "0 < K_port"
+    and hR: "0 < r_disk"
+  shows "valid_qudit_G_mag (qudit_G_mag_linear K_port k_trans r_disk)"
+    and "qudit_u_cpass_gen (qudit_G_mag_linear K_port k_trans r_disk) pol_sgn ell sam
+         = (pol_sgn * K_port
+            * vortex_disk_overlap (vortex_peak_radius (int (nat (abs ell))) k_trans) r_disk)
+           * qudit_jz_total ell sam"
+proof -
+  have h_zero: "\<forall>m. qudit_G_mag_linear K_port k_trans r_disk m 0 = 0"
+    unfolding qudit_G_mag_linear_def by simp
+
+  have h_pos: "\<forall>m x. 0 < x \<longrightarrow> 0 < qudit_G_mag_linear K_port k_trans r_disk m x"
+  proof (intro allI impI)
+    fix m :: nat and x :: real
+    assume hx: "0 < x"
+    have h_ov: "0 < vortex_disk_overlap (vortex_peak_radius (int m) k_trans) r_disk"
+      by (rule vortex_disk_overlap_always_pos[OF hR])
+    have h_sl: "0 < K_port * vortex_disk_overlap (vortex_peak_radius (int m) k_trans) r_disk"
+      by (rule mult_pos_pos[OF hK h_ov])
+    show "0 < qudit_G_mag_linear K_port k_trans r_disk m x"
+      unfolding qudit_G_mag_linear_def by (rule mult_pos_pos[OF h_sl hx])
+  qed
+
+  have h_mono:
+    "\<forall>m x y. 0 \<le> x \<and> x < y
+      \<longrightarrow> qudit_G_mag_linear K_port k_trans r_disk m x
+          < qudit_G_mag_linear K_port k_trans r_disk m y"
+  proof (intro allI impI)
+    fix m :: nat and x y :: real
+    assume h_xy: "0 \<le> x \<and> x < y"
+    have hxy: "x < y" by (rule conjunct2[OF h_xy])
+    have h_ov: "0 < vortex_disk_overlap (vortex_peak_radius (int m) k_trans) r_disk"
+      by (rule vortex_disk_overlap_always_pos[OF hR])
+    have h_sl: "0 < K_port * vortex_disk_overlap (vortex_peak_radius (int m) k_trans) r_disk"
+      by (rule mult_pos_pos[OF hK h_ov])
+    show "qudit_G_mag_linear K_port k_trans r_disk m x
+          < qudit_G_mag_linear K_port k_trans r_disk m y"
+      unfolding qudit_G_mag_linear_def
+      by (rule mult_strict_left_mono[OF hxy h_sl])
+  qed
+
+  show "valid_qudit_G_mag (qudit_G_mag_linear K_port k_trans r_disk)"
+    unfolding valid_qudit_G_mag_def
+    using h_zero h_pos h_mono by blast
+
+  let ?ov_e = "vortex_disk_overlap (vortex_peak_radius (int (nat (abs ell))) k_trans) r_disk"
+  let ?jz = "qudit_jz_total ell sam"
+  have h_sgn_abs: "qudit_real_sgn ?jz * abs ?jz = ?jz"
+    by (rule qudit_real_sgn_props(6))
+  have "qudit_u_cpass_gen (qudit_G_mag_linear K_port k_trans r_disk) pol_sgn ell sam
+        = (pol_sgn * K_port * ?ov_e) * (qudit_real_sgn ?jz * abs ?jz)"
+    unfolding qudit_u_cpass_gen_def qudit_G_mag_linear_def
+    by (simp only: mult.assoc mult.commute mult.left_commute)
+  also have "... = (pol_sgn * K_port * ?ov_e) * ?jz"
+    unfolding h_sgn_abs ..
+  finally show "qudit_u_cpass_gen (qudit_G_mag_linear K_port k_trans r_disk) pol_sgn ell sam
+                = (pol_sgn * K_port * ?ov_e) * ?jz" .
+qed
+
+(* --- 4.2 Poincare-Stokes-Kugel & CPT-gespiegelte 3-Anker-SAM-Dekodierung --- *)
+
+definition poincare_s_one :: "real \<Rightarrow> real \<Rightarrow> real" where
+  "poincare_s_one theta_pol s_three =
+     sqrt (max 0 (1 - s_three ^ 2)) * cos (2 * theta_pol)"
+
+definition poincare_s_two :: "real \<Rightarrow> real \<Rightarrow> real" where
+  "poincare_s_two theta_pol s_three =
+     sqrt (max 0 (1 - s_three ^ 2)) * sin (2 * theta_pol)"
+
+definition poincare_norm_sq :: "real \<Rightarrow> real \<Rightarrow> real" where
+  "poincare_norm_sq theta_pol s_three =
+     (poincare_s_one theta_pol s_three) ^ 2
+     + (poincare_s_two theta_pol s_three) ^ 2
+     + s_three ^ 2"
+
+lemma poincare_stokes_sphere_and_equator_guard:
+  fixes theta_pol s_three :: real
+  shows "abs s_three \<le> 1 \<Longrightarrow> poincare_norm_sq theta_pol s_three = 1"
+    and "abs s_three < 1 \<Longrightarrow> 0 < poincare_s_two (pi / 4) s_three"
+    and "poincare_s_one (pi / 4) s_three = 0"
+proof -
+  show "abs s_three \<le> 1 \<Longrightarrow> poincare_norm_sq theta_pol s_three = 1"
+  proof -
+    assume hs_le: "abs s_three \<le> 1"
+    have h_1ms_nn: "0 \<le> 1 - s_three" using hs_le by linarith
+    have h_1ps_nn: "0 \<le> 1 + s_three" using hs_le by linarith
+    have h_prod_nn: "0 \<le> (1 - s_three) * (1 + s_three)"
+      by (rule mult_nonneg_nonneg[OF h_1ms_nn h_1ps_nn])
+    have h_diff_sq: "(1 - s_three) * (1 + s_three) = 1 - s_three ^ 2"
+      by (simp add: power2_eq_square algebra_simps)
+    have h_rad_nn: "0 \<le> 1 - s_three ^ 2"
+      using h_prod_nn unfolding h_diff_sq .
+    have h_max_eq: "max 0 (1 - s_three ^ 2) = 1 - s_three ^ 2"
+      using h_rad_nn by (simp add: max_def)
+    have h_sqrt_sq: "(sqrt (1 - s_three ^ 2)) ^ 2 = 1 - s_three ^ 2"
+      using h_rad_nn by simp
+
+    let ?a = "sqrt (1 - s_three ^ 2)"
+    let ?ang = "2 * theta_pol"
+    have h_pa: "(?a * cos ?ang) ^ 2 = (?a ^ 2) * ((cos ?ang) ^ 2)"
+      by (rule power_mult_distrib)
+    have h_pb: "(?a * sin ?ang) ^ 2 = (?a ^ 2) * ((sin ?ang) ^ 2)"
+      by (rule power_mult_distrib)
+    have h_trig: "(cos ?ang) ^ 2 + (sin ?ang) ^ 2 = 1"
+      by simp
+    have "poincare_norm_sq theta_pol s_three
+          = ((?a ^ 2) * ((cos ?ang) ^ 2) + (?a ^ 2) * ((sin ?ang) ^ 2)) + s_three ^ 2"
+      unfolding poincare_norm_sq_def poincare_s_one_def poincare_s_two_def h_max_eq
+      unfolding h_pa h_pb ..
+    also have "... = (?a ^ 2) * ((cos ?ang) ^ 2 + (sin ?ang) ^ 2) + s_three ^ 2"
+      unfolding distrib_left[symmetric] ..
+    also have "... = (1 - s_three ^ 2) * 1 + s_three ^ 2"
+      unfolding h_sqrt_sq h_trig ..
+    also have "... = 1"
+      by linarith
+    finally show "poincare_norm_sq theta_pol s_three = 1" .
+  qed
+
+  have h_ang45: "2 * (pi / 4) = pi / 2"
+  proof -
+    have "2 * (pi / 4) = (2 * pi) / 4"
+      by (rule times_divide_eq_right)
+    also have "... = pi / 2"
+      by simp
+    finally show ?thesis .
+  qed
+  have h_sin90: "sin (pi / 2) = 1" by simp
+  have h_cos90: "cos (pi / 2) = 0" by simp
+
+  show "poincare_s_one (pi / 4) s_three = 0"
+    unfolding poincare_s_one_def h_ang45 h_cos90 by simp
+
+  show "abs s_three < 1 \<Longrightarrow> 0 < poincare_s_two (pi / 4) s_three"
+  proof -
+    assume hs_lt: "abs s_three < 1"
+    have h_1ms_pos: "0 < 1 - s_three" using hs_lt by linarith
+    have h_1ps_pos: "0 < 1 + s_three" using hs_lt by linarith
+    have h_prod_pos: "0 < (1 - s_three) * (1 + s_three)"
+      by (rule mult_pos_pos[OF h_1ms_pos h_1ps_pos])
+    have h_diff_sq: "(1 - s_three) * (1 + s_three) = 1 - s_three ^ 2"
+      by (simp add: power2_eq_square algebra_simps)
+    have h_rad_pos: "0 < 1 - s_three ^ 2"
+      using h_prod_pos unfolding h_diff_sq .
+    have h_rad_nn: "0 \<le> 1 - s_three ^ 2"
+      using h_rad_pos by linarith
+    have h_max_eq: "max 0 (1 - s_three ^ 2) = 1 - s_three ^ 2"
+      using h_rad_nn by (simp add: max_def)
+    have h_sqrt_pos: "0 < sqrt (1 - s_three ^ 2)"
+      using h_rad_pos by simp
+    show "0 < poincare_s_two (pi / 4) s_three"
+      unfolding poincare_s_two_def h_max_eq h_ang45 h_sin90
+      using h_sqrt_pos by simp
+  qed
+qed
+
+definition tomo_decode_sam_disc :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> int" where
+  "tomo_decode_sam_disc ym yz yp e_val =
+     (if abs (e_val - ym) \<le> abs (e_val - yz) \<and> abs (e_val - ym) \<le> abs (e_val - yp)
+      then - 1
+      else if abs (e_val - yz) \<le> abs (e_val - yp)
+           then 0
+           else 1)"
+
+lemma tomo_decode_sam_disc_robust_and_exact:
+  fixes ym yz yp err :: real
+  assumes h_mz: "ym < yz"
+    and h_zp: "yz < yp"
+    and h_err_lo: "2 * abs err < yz - ym"
+    and h_err_hi: "2 * abs err < yp - yz"
+  shows "tomo_decode_sam_disc ym yz yp (ym + err) = - 1"
+    and "tomo_decode_sam_disc ym yz yp (yz + err) = 0"
+    and "tomo_decode_sam_disc ym yz yp (yp + err) = 1"
+    and "tomo_decode_sam_disc ym yz yp ym = - 1"
+    and "tomo_decode_sam_disc ym yz yp yz = 0"
+    and "tomo_decode_sam_disc ym yz yp yp = 1"
+proof -
+  have c_m:
+    "abs ((ym + err) - ym) \<le> abs ((ym + err) - yz)
+     \<and> abs ((ym + err) - ym) \<le> abs ((ym + err) - yp)"
+    using h_mz h_zp h_err_lo h_err_hi by linarith
+  show "tomo_decode_sam_disc ym yz yp (ym + err) = - 1"
+    unfolding tomo_decode_sam_disc_def by (rule if_P[OF c_m])
+
+  have c_z_not_m:
+    "\<not> (abs ((yz + err) - ym) \<le> abs ((yz + err) - yz)
+        \<and> abs ((yz + err) - ym) \<le> abs ((yz + err) - yp))"
+    using h_mz h_zp h_err_lo h_err_hi by linarith
+  have c_z_le_p:
+    "abs ((yz + err) - yz) \<le> abs ((yz + err) - yp)"
+    using h_mz h_zp h_err_lo h_err_hi by linarith
+  have "tomo_decode_sam_disc ym yz yp (yz + err)
+        = (if abs ((yz + err) - yz) \<le> abs ((yz + err) - yp) then 0 else 1)"
+    unfolding tomo_decode_sam_disc_def by (rule if_not_P[OF c_z_not_m])
+  also have "... = 0"
+    by (rule if_P[OF c_z_le_p])
+  finally show "tomo_decode_sam_disc ym yz yp (yz + err) = 0" .
+
+  have c_p_not_m:
+    "\<not> (abs ((yp + err) - ym) \<le> abs ((yp + err) - yz)
+        \<and> abs ((yp + err) - ym) \<le> abs ((yp + err) - yp))"
+    using h_mz h_zp h_err_lo h_err_hi by linarith
+  have c_p_not_z:
+    "\<not> (abs ((yp + err) - yz) \<le> abs ((yp + err) - yp))"
+    using h_mz h_zp h_err_lo h_err_hi by linarith
+  have "tomo_decode_sam_disc ym yz yp (yp + err)
+        = (if abs ((yp + err) - yz) \<le> abs ((yp + err) - yp) then 0 else 1)"
+    unfolding tomo_decode_sam_disc_def by (rule if_not_P[OF c_p_not_m])
+  also have "... = 1"
+    by (rule if_not_P[OF c_p_not_z])
+  finally show "tomo_decode_sam_disc ym yz yp (yp + err) = 1" .
+
+  have c_exact_m: "abs (ym - ym) \<le> abs (ym - yz) \<and> abs (ym - ym) \<le> abs (ym - yp)"
+    using h_mz h_zp by linarith
+  show "tomo_decode_sam_disc ym yz yp ym = - 1"
+    unfolding tomo_decode_sam_disc_def by (rule if_P[OF c_exact_m])
+
+  have c_exact_za: "\<not> (abs (yz - ym) \<le> abs (yz - yz) \<and> abs (yz - ym) \<le> abs (yz - yp))"
+    using h_mz h_zp by linarith
+  have c_exact_zb: "abs (yz - yz) \<le> abs (yz - yp)"
+    using h_mz h_zp by linarith
+  have "tomo_decode_sam_disc ym yz yp yz
+        = (if abs (yz - yz) \<le> abs (yz - yp) then 0 else 1)"
+    unfolding tomo_decode_sam_disc_def by (rule if_not_P[OF c_exact_za])
+  also have "... = 0"
+    by (rule if_P[OF c_exact_zb])
+  finally show "tomo_decode_sam_disc ym yz yp yz = 0" .
+
+  have c_exact_pa: "\<not> (abs (yp - ym) \<le> abs (yp - yz) \<and> abs (yp - ym) \<le> abs (yp - yp))"
+    using h_mz h_zp by linarith
+  have c_exact_pb: "\<not> (abs (yp - yz) \<le> abs (yp - yp))"
+    using h_mz h_zp by linarith
+  have "tomo_decode_sam_disc ym yz yp yp
+        = (if abs (yp - yz) \<le> abs (yp - yp) then 0 else 1)"
+    unfolding tomo_decode_sam_disc_def by (rule if_not_P[OF c_exact_pa])
+  also have "... = 1"
+    by (rule if_not_P[OF c_exact_pb])
+  finally show "tomo_decode_sam_disc ym yz yp yp = 1" .
+qed
+
+definition tomo_forward_sam_cont :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
+  "tomo_forward_sam_cont ym yz yp s_three =
+     (if s_three \<le> 0 then yz + s_three * (yz - ym) else yz + s_three * (yp - yz))"
+
+definition tomo_decode_sam_cont :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real" where
+  "tomo_decode_sam_cont ym yz yp e_val =
+     (if e_val \<le> yz then - 1 + (e_val - ym) / (yz - ym) else (e_val - yz) / (yp - yz))"
+
+lemma tomo_decode_sam_cont_exact_and_mono:
+  fixes ym yz yp s_three e_a e_b :: real
+  assumes h_mz: "ym < yz"
+    and h_zp: "yz < yp"
+  shows "tomo_decode_sam_cont ym yz yp ym = - 1"
+    and "tomo_decode_sam_cont ym yz yp yz = 0"
+    and "tomo_decode_sam_cont ym yz yp yp = 1"
+    and "tomo_decode_sam_cont ym yz yp (tomo_forward_sam_cont ym yz yp s_three) = s_three"
+    and "e_a < e_b \<Longrightarrow> tomo_decode_sam_cont ym yz yp e_a < tomo_decode_sam_cont ym yz yp e_b"
+proof -
+  have hd_lo_pos: "0 < yz - ym" using h_mz by linarith
+  have hd_lo_nn: "0 \<le> yz - ym" using hd_lo_pos by linarith
+  have hd_lo_neq: "yz - ym \<noteq> 0" using hd_lo_pos by linarith
+  have hd_hi_pos: "0 < yp - yz" using h_zp by linarith
+  have hd_hi_neq: "yp - yz \<noteq> 0" using hd_hi_pos by linarith
+
+  have h_ym_le: "ym \<le> yz" using h_mz by linarith
+  have h_ym_diff: "ym - ym = 0" by simp
+  have "tomo_decode_sam_cont ym yz yp ym = - 1 + (ym - ym) / (yz - ym)"
+    unfolding tomo_decode_sam_cont_def by (rule if_P[OF h_ym_le])
+  also have "... = - 1 + 0 / (yz - ym)"
+    unfolding h_ym_diff ..
+  also have "... = - 1"
+    by simp
+  finally show "tomo_decode_sam_cont ym yz yp ym = - 1" .
+
+  have h_yz_le: "yz \<le> yz" by simp
+  have h_self_lo: "(yz - ym) / (yz - ym) = 1"
+    by (rule divide_self[OF hd_lo_neq])
+  have "tomo_decode_sam_cont ym yz yp yz = - 1 + (yz - ym) / (yz - ym)"
+    unfolding tomo_decode_sam_cont_def by (rule if_P[OF h_yz_le])
+  also have "... = - 1 + 1"
+    unfolding h_self_lo ..
+  also have "... = 0"
+    by simp
+  finally show "tomo_decode_sam_cont ym yz yp yz = 0" .
+
+  have h_yp_nle: "\<not> (yp \<le> yz)" using h_zp by linarith
+  have h_self_hi: "(yp - yz) / (yp - yz) = 1"
+    by (rule divide_self[OF hd_hi_neq])
+  have "tomo_decode_sam_cont ym yz yp yp = (yp - yz) / (yp - yz)"
+    unfolding tomo_decode_sam_cont_def by (rule if_not_P[OF h_yp_nle])
+  also have "... = 1"
+    by (rule h_self_hi)
+  finally show "tomo_decode_sam_cont ym yz yp yp = 1" .
+
+  show "tomo_decode_sam_cont ym yz yp (tomo_forward_sam_cont ym yz yp s_three) = s_three"
+  proof (cases "s_three \<le> 0")
+    case True
+    have h_fwd: "tomo_forward_sam_cont ym yz yp s_three = yz + s_three * (yz - ym)"
+      unfolding tomo_forward_sam_cont_def by (rule if_P[OF True])
+    have h_ms_nn: "0 \<le> - s_three" using True by linarith
+    have h_prod_nn: "0 \<le> (- s_three) * (yz - ym)"
+      by (rule mult_nonneg_nonneg[OF h_ms_nn hd_lo_nn])
+    have h_prod_le0: "s_three * (yz - ym) \<le> 0"
+      using h_prod_nn unfolding mult_minus_left by linarith
+    have h_e_le: "yz + s_three * (yz - ym) \<le> yz"
+      using h_prod_le0 by linarith
+    have h_dist: "(1 + s_three) * (yz - ym) = 1 * (yz - ym) + s_three * (yz - ym)"
+      by (rule distrib_right)
+    have h_num: "(yz + s_three * (yz - ym)) - ym = (1 + s_three) * (yz - ym)"
+      using h_dist unfolding mult_1_left by linarith
+    have h_canc: "((1 + s_three) * (yz - ym)) / (yz - ym) = 1 + s_three"
+      by (rule nonzero_mult_div_cancel_right[OF hd_lo_neq])
+    have "tomo_decode_sam_cont ym yz yp (tomo_forward_sam_cont ym yz yp s_three)
+          = tomo_decode_sam_cont ym yz yp (yz + s_three * (yz - ym))"
+      unfolding h_fwd ..
+    also have "... = - 1 + ((yz + s_three * (yz - ym)) - ym) / (yz - ym)"
+      unfolding tomo_decode_sam_cont_def by (rule if_P[OF h_e_le])
+    also have "... = - 1 + ((1 + s_three) * (yz - ym)) / (yz - ym)"
+      unfolding h_num ..
+    also have "... = - 1 + (1 + s_three)"
+      unfolding h_canc ..
+    also have "... = s_three"
+      by linarith
+    finally show ?thesis .
+  next
+    case False
+    have hs_pos: "0 < s_three" using False by linarith
+    have h_fwd: "tomo_forward_sam_cont ym yz yp s_three = yz + s_three * (yp - yz)"
+      unfolding tomo_forward_sam_cont_def by (rule if_not_P[OF False])
+    have h_prod_pos: "0 < s_three * (yp - yz)"
+      by (rule mult_pos_pos[OF hs_pos hd_hi_pos])
+    have h_e_nle: "\<not> (yz + s_three * (yp - yz) \<le> yz)"
+      using h_prod_pos by linarith
+    have h_num: "(yz + s_three * (yp - yz)) - yz = s_three * (yp - yz)"
+      by linarith
+    have h_canc: "(s_three * (yp - yz)) / (yp - yz) = s_three"
+      by (rule nonzero_mult_div_cancel_right[OF hd_hi_neq])
+    have "tomo_decode_sam_cont ym yz yp (tomo_forward_sam_cont ym yz yp s_three)
+          = tomo_decode_sam_cont ym yz yp (yz + s_three * (yp - yz))"
+      unfolding h_fwd ..
+    also have "... = ((yz + s_three * (yp - yz)) - yz) / (yp - yz)"
+      unfolding tomo_decode_sam_cont_def by (rule if_not_P[OF h_e_nle])
+    also have "... = (s_three * (yp - yz)) / (yp - yz)"
+      unfolding h_num ..
+    also have "... = s_three"
+      by (rule h_canc)
+    finally show ?thesis .
+  qed
+
+  show "e_a < e_b \<Longrightarrow> tomo_decode_sam_cont ym yz yp e_a < tomo_decode_sam_cont ym yz yp e_b"
+  proof -
+    assume h_lt: "e_a < e_b"
+    show "tomo_decode_sam_cont ym yz yp e_a < tomo_decode_sam_cont ym yz yp e_b"
+    proof (cases "e_b \<le> yz")
+      case True
+      have ha_le: "e_a \<le> yz" using h_lt True by linarith
+      have h_da: "tomo_decode_sam_cont ym yz yp e_a = - 1 + (e_a - ym) / (yz - ym)"
+        unfolding tomo_decode_sam_cont_def by (rule if_P[OF ha_le])
+      have h_db: "tomo_decode_sam_cont ym yz yp e_b = - 1 + (e_b - ym) / (yz - ym)"
+        unfolding tomo_decode_sam_cont_def by (rule if_P[OF True])
+      have h_num_lt: "e_a - ym < e_b - ym" using h_lt by linarith
+      have h_div_lt: "(e_a - ym) / (yz - ym) < (e_b - ym) / (yz - ym)"
+        by (rule divide_strict_right_mono[OF h_num_lt hd_lo_pos])
+      show ?thesis
+        unfolding h_da h_db using h_div_lt by linarith
+    next
+      case False
+      have hb_gt: "yz < e_b" using False by linarith
+      have h_db: "tomo_decode_sam_cont ym yz yp e_b = (e_b - yz) / (yp - yz)"
+        unfolding tomo_decode_sam_cont_def by (rule if_not_P[OF False])
+      show ?thesis
+      proof (cases "e_a \<le> yz")
+        case True
+        have h_da: "tomo_decode_sam_cont ym yz yp e_a = - 1 + (e_a - ym) / (yz - ym)"
+          unfolding tomo_decode_sam_cont_def by (rule if_P[OF True])
+        have h_num_le: "e_a - ym \<le> yz - ym" using True by linarith
+        have h_div_le: "(e_a - ym) / (yz - ym) \<le> (yz - ym) / (yz - ym)"
+          by (rule divide_right_mono[OF h_num_le hd_lo_nn])
+        have h_da_le0: "tomo_decode_sam_cont ym yz yp e_a \<le> 0"
+          using h_div_le unfolding h_da h_self_lo by linarith
+        have h_eb_pos: "0 < e_b - yz" using hb_gt by linarith
+        have h_db_pos: "0 < tomo_decode_sam_cont ym yz yp e_b"
+          unfolding h_db by (rule divide_pos_pos[OF h_eb_pos hd_hi_pos])
+        show ?thesis
+          using h_da_le0 h_db_pos by linarith
+      next
+        case False
+        have h_da: "tomo_decode_sam_cont ym yz yp e_a = (e_a - yz) / (yp - yz)"
+          unfolding tomo_decode_sam_cont_def by (rule if_not_P[OF False])
+        have h_num_lt: "e_a - yz < e_b - yz" using h_lt by linarith
+        have h_div_lt: "(e_a - yz) / (yp - yz) < (e_b - yz) / (yp - yz)"
+          by (rule divide_strict_right_mono[OF h_num_lt hd_hi_pos])
+        show ?thesis
+          unfolding h_da h_db by (rule h_div_lt)
+      qed
+    qed
+  qed
+qed
+
+definition tomo_anchor_neg :: "(nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> real) \<Rightarrow> int \<Rightarrow> real" where
+  "tomo_anchor_neg ub_neg ub_pos ell_hat =
+     (if 0 \<le> ell_hat then ub_neg (nat (abs ell_hat)) else - ub_pos (nat (abs ell_hat)))"
+
+definition tomo_anchor_zero :: "(nat \<Rightarrow> real) \<Rightarrow> int \<Rightarrow> real" where
+  "tomo_anchor_zero ub_zero ell_hat =
+     (if 0 \<le> ell_hat then ub_zero (nat (abs ell_hat)) else - ub_zero (nat (abs ell_hat)))"
+
+definition tomo_anchor_pos :: "(nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> real) \<Rightarrow> int \<Rightarrow> real" where
+  "tomo_anchor_pos ub_neg ub_pos ell_hat =
+     (if 0 \<le> ell_hat then ub_pos (nat (abs ell_hat)) else - ub_neg (nat (abs ell_hat)))"
+
+lemma tomo_cpt_anchors_match_true_port:
+  fixes G_mag :: "nat \<Rightarrow> real \<Rightarrow> real"
+    and pol_sgn :: real
+    and ell :: int
+  assumes h_pol: "0 < pol_sgn"
+    and hG: "valid_qudit_G_mag G_mag"
+  defines "ub_neg \<equiv> (\<lambda>m. qudit_u_cpass_gen G_mag pol_sgn (int m) (- 1))"
+    and "ub_zero \<equiv> (\<lambda>m. qudit_u_cpass_gen G_mag pol_sgn (int m) 0)"
+    and "ub_pos \<equiv> (\<lambda>m. qudit_u_cpass_gen G_mag pol_sgn (int m) 1)"
+  shows "tomo_anchor_neg ub_neg ub_pos ell = qudit_u_cpass_gen G_mag pol_sgn ell (- 1)"
+    and "tomo_anchor_zero ub_zero ell = qudit_u_cpass_gen G_mag pol_sgn ell 0"
+    and "tomo_anchor_pos ub_neg ub_pos ell = qudit_u_cpass_gen G_mag pol_sgn ell 1"
+    and "tomo_anchor_neg ub_neg ub_pos ell < tomo_anchor_zero ub_zero ell"
+    and "tomo_anchor_zero ub_zero ell < tomo_anchor_pos ub_neg ub_pos ell"
+proof -
+  define m where "m = nat (abs ell)"
+
+  show h_an: "tomo_anchor_neg ub_neg ub_pos ell = qudit_u_cpass_gen G_mag pol_sgn ell (- 1)"
+  proof (cases "0 \<le> ell")
+    case True
+    have h_ell_eq: "int m = ell"
+      unfolding m_def using True by simp
+    have "tomo_anchor_neg ub_neg ub_pos ell = ub_neg m"
+      unfolding tomo_anchor_neg_def m_def[symmetric] by (rule if_P[OF True])
+    also have "... = qudit_u_cpass_gen G_mag pol_sgn ell (- 1)"
+      unfolding ub_neg_def h_ell_eq ..
+    finally show ?thesis .
+  next
+    case False
+    have h_ell_eq: "- int m = ell"
+      unfolding m_def using False by linarith
+    have h_cpt_raw:
+      "qudit_u_cpass_gen G_mag pol_sgn (- int m) (- (1 :: real))
+       = - qudit_u_cpass_gen G_mag pol_sgn (int m) 1"
+      by (rule qudit_u_cpass_gen_cpt_and_sam_monotonicity(1)[where G_mag = G_mag
+            and pol_sgn = pol_sgn and ell = "int m" and sam = 1, OF h_pol hG])
+    have "tomo_anchor_neg ub_neg ub_pos ell = - ub_pos m"
+      unfolding tomo_anchor_neg_def m_def[symmetric] by (rule if_not_P[OF False])
+    also have "... = - qudit_u_cpass_gen G_mag pol_sgn (int m) 1"
+      unfolding ub_pos_def ..
+    also have "... = qudit_u_cpass_gen G_mag pol_sgn (- int m) (- 1)"
+      using h_cpt_raw by (rule sym)
+    also have "... = qudit_u_cpass_gen G_mag pol_sgn ell (- 1)"
+      unfolding h_ell_eq ..
+    finally show ?thesis .
+  qed
+
+  show h_az: "tomo_anchor_zero ub_zero ell = qudit_u_cpass_gen G_mag pol_sgn ell 0"
+  proof (cases "0 \<le> ell")
+    case True
+    have h_ell_eq: "int m = ell"
+      unfolding m_def using True by simp
+    have "tomo_anchor_zero ub_zero ell = ub_zero m"
+      unfolding tomo_anchor_zero_def m_def[symmetric] by (rule if_P[OF True])
+    also have "... = qudit_u_cpass_gen G_mag pol_sgn ell 0"
+      unfolding ub_zero_def h_ell_eq ..
+    finally show ?thesis .
+  next
+    case False
+    have h_ell_eq: "- int m = ell"
+      unfolding m_def using False by linarith
+    have h_cpt_z:
+      "qudit_u_cpass_gen G_mag pol_sgn (- int m) (- (0 :: real))
+       = - qudit_u_cpass_gen G_mag pol_sgn (int m) 0"
+      by (rule qudit_u_cpass_gen_cpt_and_sam_monotonicity(1)[where G_mag = G_mag
+            and pol_sgn = pol_sgn and ell = "int m" and sam = 0, OF h_pol hG])
+    have h_mz_zero: "- (0 :: real) = 0" by simp
+    have h_cpt_zero:
+      "- qudit_u_cpass_gen G_mag pol_sgn (int m) 0
+       = qudit_u_cpass_gen G_mag pol_sgn (- int m) 0"
+      using h_cpt_z unfolding h_mz_zero by (rule sym)
+    have "tomo_anchor_zero ub_zero ell = - ub_zero m"
+      unfolding tomo_anchor_zero_def m_def[symmetric] by (rule if_not_P[OF False])
+    also have "... = - qudit_u_cpass_gen G_mag pol_sgn (int m) 0"
+      unfolding ub_zero_def ..
+    also have "... = qudit_u_cpass_gen G_mag pol_sgn (- int m) 0"
+      by (rule h_cpt_zero)
+    also have "... = qudit_u_cpass_gen G_mag pol_sgn ell 0"
+      unfolding h_ell_eq ..
+    finally show ?thesis .
+  qed
+
+  show h_ap: "tomo_anchor_pos ub_neg ub_pos ell = qudit_u_cpass_gen G_mag pol_sgn ell 1"
+  proof (cases "0 \<le> ell")
+    case True
+    have h_ell_eq: "int m = ell"
+      unfolding m_def using True by simp
+    have "tomo_anchor_pos ub_neg ub_pos ell = ub_pos m"
+      unfolding tomo_anchor_pos_def m_def[symmetric] by (rule if_P[OF True])
+    also have "... = qudit_u_cpass_gen G_mag pol_sgn ell 1"
+      unfolding ub_pos_def h_ell_eq ..
+    finally show ?thesis .
+  next
+    case False
+    have h_ell_eq: "- int m = ell"
+      unfolding m_def using False by linarith
+    have h_cpt_p:
+      "qudit_u_cpass_gen G_mag pol_sgn (- int m) (- (- (1 :: real)))
+       = - qudit_u_cpass_gen G_mag pol_sgn (int m) (- 1)"
+      by (rule qudit_u_cpass_gen_cpt_and_sam_monotonicity(1)[where G_mag = G_mag
+            and pol_sgn = pol_sgn and ell = "int m" and sam = "- 1", OF h_pol hG])
+    have h_mm_one: "- (- (1 :: real)) = 1" by simp
+    have h_cpt_one:
+      "- qudit_u_cpass_gen G_mag pol_sgn (int m) (- 1)
+       = qudit_u_cpass_gen G_mag pol_sgn (- int m) 1"
+      using h_cpt_p unfolding h_mm_one by (rule sym)
+    have "tomo_anchor_pos ub_neg ub_pos ell = - ub_neg m"
+      unfolding tomo_anchor_pos_def m_def[symmetric] by (rule if_not_P[OF False])
+    also have "... = - qudit_u_cpass_gen G_mag pol_sgn (int m) (- 1)"
+      unfolding ub_neg_def ..
+    also have "... = qudit_u_cpass_gen G_mag pol_sgn (- int m) 1"
+      by (rule h_cpt_one)
+    also have "... = qudit_u_cpass_gen G_mag pol_sgn ell 1"
+      unfolding h_ell_eq ..
+    finally show ?thesis .
+  qed
+
+  have hm_lt_z: "(- 1 :: real) < 0" by simp
+  have hz_lt_p: "(0 :: real) < 1" by simp
+  show "tomo_anchor_neg ub_neg ub_pos ell < tomo_anchor_zero ub_zero ell"
+    unfolding h_an h_az
+    by (rule qudit_u_cpass_gen_cpt_and_sam_monotonicity(3)[OF h_pol hG hm_lt_z])
+  show "tomo_anchor_zero ub_zero ell < tomo_anchor_pos ub_neg ub_pos ell"
+    unfolding h_az h_ap
+    by (rule qudit_u_cpass_gen_cpt_and_sam_monotonicity(3)[OF h_pol hG hz_lt_p])
+qed
+
+(* --- 4.3 Blinder 4-Kanal-Qudit-Dekoder & Globale 33-Zustands-Injektivitaet --- *)
+
+lemma int_abs_eq_nat_cases:
+  fixes e :: int
+    and m :: nat
+  assumes h_abs: "abs e = int m"
+  shows "e = int m \<or> e = - int m"
+proof (cases "0 \<le> e")
+  case True
+  have "abs e = e" using True by linarith
+  then have "e = int m" using h_abs by simp
+  then show ?thesis by (rule disjI1)
+next
+  case False
+  have "abs e = - e" using False by linarith
+  then have "- e = int m" using h_abs by simp
+  then have "e = - int m" by linarith
+  then show ?thesis by (rule disjI2)
+qed
+
+lemma int_nonzero_bounded_to_nat_window:
+  fixes e :: int
+    and m_max :: nat
+  assumes h_nz: "e \<noteq> 0"
+    and h_hi: "abs e \<le> int m_max"
+  defines "m \<equiv> nat (abs e)"
+  shows "abs e = int m"
+    and "1 \<le> m"
+    and "m \<le> m_max"
+proof -
+  have h_abs_pos: "0 < abs e"
+    using h_nz by linarith
+  show h_eq: "abs e = int m"
+    unfolding m_def by simp
+  have "0 < int m"
+    unfolding h_eq[symmetric] by (rule h_abs_pos)
+  then have hm_pos: "0 < m"
+    by simp
+  show "1 \<le> m"
+    using hm_pos by linarith
+  have "int m \<le> int m_max"
+    unfolding h_eq[symmetric] by (rule h_hi)
+  then show "m \<le> m_max"
+    by simp
+qed
+
+fun tomo_match_abs_ell :: "(nat \<Rightarrow> real) \<Rightarrow> real \<Rightarrow> nat \<Rightarrow> nat" where
+  "tomo_match_abs_ell g_bank g_obs 0 = 0"
+| "tomo_match_abs_ell g_bank g_obs (Suc m) =
+     (if g_obs = g_bank (Suc m) then Suc m else tomo_match_abs_ell g_bank g_obs m)"
+
+lemma tomo_match_abs_ell_exact:
+  fixes g_bank :: "nat \<Rightarrow> real"
+    and m_true m_max :: nat
+  assumes h_le: "m_true \<le> m_max"
+    and h_inj: "\<And>ma mb. \<lbrakk>ma \<le> m_max; mb \<le> m_max; g_bank ma = g_bank mb\<rbrakk> \<Longrightarrow> ma = mb"
+  shows "tomo_match_abs_ell g_bank (g_bank m_true) m_max = m_true"
+  using h_le h_inj
+proof (induct m_max)
+  case 0
+  then have "m_true = 0" by linarith
+  then show ?case by simp
+next
+  case (Suc m_max)
+  show ?case
+  proof (cases "m_true = Suc m_max")
+    case True
+    then show ?thesis by simp
+  next
+    case False
+    have h_true_le: "m_true \<le> m_max"
+      using Suc.prems(1) False by linarith
+    have h_suc_le: "Suc m_max \<le> Suc m_max"
+      by simp
+    have h_neq_g: "g_bank m_true \<noteq> g_bank (Suc m_max)"
+    proof (rule notI)
+      assume h_eq_g: "g_bank m_true = g_bank (Suc m_max)"
+      have "m_true = Suc m_max"
+        by (rule Suc.prems(2)[OF Suc.prems(1) h_suc_le h_eq_g])
+      then show False
+        using False by simp
+    qed
+    have h_ih: "tomo_match_abs_ell g_bank (g_bank m_true) m_max = m_true"
+    proof (rule Suc.hyps[OF h_true_le])
+      fix ma mb :: nat
+      assume hma: "ma \<le> m_max" and hmb: "mb \<le> m_max" and hg: "g_bank ma = g_bank mb"
+      have hma_s: "ma \<le> Suc m_max" using hma by linarith
+      have hmb_s: "mb \<le> Suc m_max" using hmb by linarith
+      show "ma = mb"
+        by (rule Suc.prems(2)[OF hma_s hmb_s hg])
+    qed
+    show ?thesis
+      using h_neq_g h_ih by simp
+  qed
+qed
+
+lemma helix_g_phiphi_nat_bank_inj:
+  fixes beta_phi z_m r_rms :: real
+    and ma mb :: nat
+  assumes hz: "z_m \<noteq> 0"
+    and hr: "0 < r_rms"
+    and h_eq: "helix_g_phiphi beta_phi (real ma) z_m r_rms
+               = helix_g_phiphi beta_phi (real mb) z_m r_rms"
+  shows "ma = mb"
+proof -
+  have h_iff:
+    "(abs (real ma) = abs (real mb))
+     \<longleftrightarrow> (helix_g_phiphi beta_phi (real ma) z_m r_rms
+          = helix_g_phiphi beta_phi (real mb) z_m r_rms)"
+    by (rule helix_g_phiphi_abs_ell_strict_mono_and_inj(2)[OF hz hr])
+  have h_abs_eq: "abs (real ma) = abs (real mb)"
+    using h_iff h_eq by blast
+  have h_real_eq: "real ma = real mb"
+    using h_abs_eq by simp
+  show "ma = mb"
+    using h_real_eq by simp
+qed
+
+record qudit_obs_vierkanal =
+  qobs_g_phiphi :: real
+  qobs_ne_zero  :: real
+  qobs_jf_ring  :: "nat \<Rightarrow> real"
+  qobs_u_cpass  :: real
+
+definition tomo_observe_qudit ::
+  "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real
+   \<Rightarrow> bool \<Rightarrow> (nat \<Rightarrow> real) \<Rightarrow> real \<Rightarrow> real
+   \<Rightarrow> (nat \<Rightarrow> real \<Rightarrow> real) \<Rightarrow> real
+   \<Rightarrow> int \<Rightarrow> real \<Rightarrow> qudit_obs_vierkanal"
+where
+  "tomo_observe_qudit beta_phi z_m r_rms ne_boden delta_ne_ign
+     hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn ell sam =
+     \<lparr> qobs_g_phiphi = helix_g_phiphi beta_phi (real_of_int ell) z_m r_rms,
+       qobs_ne_zero  = center_plasma_ne ne_boden delta_ne_ign ell,
+       qobs_jf_ring  = spintronic_jf_ring 32 hat_spp
+                         (A_rad_prof (nat (abs ell))) om_tau k_tr_r ell,
+       qobs_u_cpass  = qudit_u_cpass_gen G_mag pol_sgn ell sam \<rparr>"
+
+definition tomo_decode_oam_blind ::
+  "nat \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real
+   \<Rightarrow> bool \<Rightarrow> (nat \<Rightarrow> real) \<Rightarrow> real \<Rightarrow> real
+   \<Rightarrow> qudit_obs_vierkanal \<Rightarrow> int"
+where
+  "tomo_decode_oam_blind m_max beta_phi z_m r_rms
+     hat_spp A_rad_prof om_tau k_tr_r obs =
+     (let g_bank  = (\<lambda>m. helix_g_phiphi beta_phi (real m) z_m r_rms);
+          jf_bank = (\<lambda>m. spintronic_jf_ring 32 hat_spp (A_rad_prof m) om_tau k_tr_r (int m));
+          m_hat   = tomo_match_abs_ell g_bank (qobs_g_phiphi obs) m_max
+      in if m_hat = 0 then 0
+         else if hat_spp \<and> odd m_hat
+              then (if 0 \<le> ring_inner_prod 32
+                             (ring_even_part 32 (qobs_jf_ring obs))
+                             (ring_even_part 32 (jf_bank m_hat))
+                    then int m_hat else - int m_hat)
+              else (if 0 \<le> ring_inner_prod 32
+                             (ring_odd_part 32 (qobs_jf_ring obs))
+                             (ring_odd_part 32 (jf_bank m_hat))
+                    then int m_hat else - int m_hat))"
+
+definition tomo_decode_sam_disc_blind ::
+  "nat \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real
+   \<Rightarrow> bool \<Rightarrow> (nat \<Rightarrow> real) \<Rightarrow> real \<Rightarrow> real
+   \<Rightarrow> (nat \<Rightarrow> real \<Rightarrow> real) \<Rightarrow> real
+   \<Rightarrow> qudit_obs_vierkanal \<Rightarrow> int"
+where
+  "tomo_decode_sam_disc_blind m_max beta_phi z_m r_rms
+     hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn obs =
+     (let ell_hat = tomo_decode_oam_blind m_max beta_phi z_m r_rms
+                      hat_spp A_rad_prof om_tau k_tr_r obs;
+          ub_neg  = (\<lambda>m. qudit_u_cpass_gen G_mag pol_sgn (int m) (- 1));
+          ub_zero = (\<lambda>m. qudit_u_cpass_gen G_mag pol_sgn (int m) 0);
+          ub_pos  = (\<lambda>m. qudit_u_cpass_gen G_mag pol_sgn (int m) 1);
+          ym      = tomo_anchor_neg ub_neg ub_pos ell_hat;
+          yz      = tomo_anchor_zero ub_zero ell_hat;
+          yp      = tomo_anchor_pos ub_neg ub_pos ell_hat
+      in tomo_decode_sam_disc ym yz yp (qobs_u_cpass obs))"
+
+definition tomo_decode_sam_cont_blind ::
+  "nat \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real
+   \<Rightarrow> bool \<Rightarrow> (nat \<Rightarrow> real) \<Rightarrow> real \<Rightarrow> real
+   \<Rightarrow> (nat \<Rightarrow> real \<Rightarrow> real) \<Rightarrow> real
+   \<Rightarrow> qudit_obs_vierkanal \<Rightarrow> real"
+where
+  "tomo_decode_sam_cont_blind m_max beta_phi z_m r_rms
+     hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn obs =
+     (let ell_hat = tomo_decode_oam_blind m_max beta_phi z_m r_rms
+                      hat_spp A_rad_prof om_tau k_tr_r obs;
+          ub_neg  = (\<lambda>m. qudit_u_cpass_gen G_mag pol_sgn (int m) (- 1));
+          ub_zero = (\<lambda>m. qudit_u_cpass_gen G_mag pol_sgn (int m) 0);
+          ub_pos  = (\<lambda>m. qudit_u_cpass_gen G_mag pol_sgn (int m) 1);
+          ym      = tomo_anchor_neg ub_neg ub_pos ell_hat;
+          yz      = tomo_anchor_zero ub_zero ell_hat;
+          yp      = tomo_anchor_pos ub_neg ub_pos ell_hat
+      in tomo_decode_sam_cont ym yz yp (qobs_u_cpass obs))"
+
+theorem tomo_decode_oam_blind_exact:
+  fixes m_max :: nat
+    and beta_phi z_m r_rms ne_boden delta_ne_ign :: real
+    and hat_spp :: bool
+    and A_rad_prof :: "nat \<Rightarrow> real"
+    and om_tau k_tr_r pol_sgn sam :: real
+    and G_mag :: "nat \<Rightarrow> real \<Rightarrow> real"
+    and ell :: int
+  assumes hz: "z_m \<noteq> 0"
+    and hr: "0 < r_rms"
+    and hk_gt: "0 < k_tr_r"
+    and hk_lt: "2 * k_tr_r < pi"
+    and hm_max15: "m_max \<le> 15"
+    and hA_prof: "\<And>m. \<lbrakk>1 \<le> m; m \<le> m_max\<rbrakk> \<Longrightarrow> A_rad_prof m \<noteq> 0"
+    and h_ell_bd: "abs ell \<le> int m_max"
+  shows "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r
+           (tomo_observe_qudit beta_phi z_m r_rms ne_boden delta_ne_ign
+              hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn ell sam)
+         = ell"
+proof -
+  let ?obs = "tomo_observe_qudit beta_phi z_m r_rms ne_boden delta_ne_ign
+                hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn ell sam"
+  let ?g_bank = "\<lambda>m. helix_g_phiphi beta_phi (real m) z_m r_rms"
+  let ?jf_bank = "\<lambda>m. spintronic_jf_ring 32 hat_spp (A_rad_prof m) om_tau k_tr_r (int m)"
+  define m where "m = nat (abs ell)"
+
+  have h_sel_g:
+    "qobs_g_phiphi ?obs = helix_g_phiphi beta_phi (real_of_int ell) z_m r_rms"
+    unfolding tomo_observe_qudit_def by simp
+  have h_sel_jf:
+    "qobs_jf_ring ?obs = spintronic_jf_ring 32 hat_spp (A_rad_prof m) om_tau k_tr_r ell"
+    unfolding tomo_observe_qudit_def m_def[symmetric] by simp
+
+  have h_int_m: "int m = abs ell"
+    unfolding m_def by simp
+  have h_abs_int_m: "abs ell = int m"
+    using h_int_m by (rule sym)
+  have h_real_m: "real m = abs (real_of_int ell)"
+  proof -
+    have "real m = real_of_int (int m)" by simp
+    also have "... = real_of_int (abs ell)" unfolding h_int_m ..
+    also have "... = abs (real_of_int ell)" by simp
+    finally show ?thesis .
+  qed
+  have h_g_eq_bank: "qobs_g_phiphi ?obs = ?g_bank m"
+    unfolding h_sel_g h_real_m
+    using helix_g_phiphi_even_and_abs(2)[where beta_phi = beta_phi
+            and ell = "real_of_int ell" and z_m = z_m and r_rms = r_rms]
+    by (rule sym)
+
+  have hm_le_max: "m \<le> m_max"
+  proof -
+    have "int m \<le> int m_max"
+      unfolding h_int_m by (rule h_ell_bd)
+    then show ?thesis by simp
+  qed
+
+  have hm_match: "tomo_match_abs_ell ?g_bank (qobs_g_phiphi ?obs) m_max = m"
+    unfolding h_g_eq_bank
+  proof (rule tomo_match_abs_ell_exact[OF hm_le_max])
+    fix ma mb :: nat
+    assume "ma \<le> m_max" and "mb \<le> m_max" and hg_ab: "?g_bank ma = ?g_bank mb"
+    show "ma = mb"
+      by (rule helix_g_phiphi_nat_bank_inj[OF hz hr hg_ab])
+  qed
+
+  have h_dec_step:
+    "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs
+     = (if m = 0 then 0
+        else if hat_spp \<and> odd m
+             then (if 0 \<le> ring_inner_prod 32
+                            (ring_even_part 32 (qobs_jf_ring ?obs))
+                            (ring_even_part 32 (?jf_bank m))
+                   then int m else - int m)
+             else (if 0 \<le> ring_inner_prod 32
+                            (ring_odd_part 32 (qobs_jf_ring ?obs))
+                            (ring_odd_part 32 (?jf_bank m))
+                   then int m else - int m))"
+  proof -
+    have "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs
+          = (let g_bank  = ?g_bank;
+                 jf_bank = ?jf_bank;
+                 m_hat   = tomo_match_abs_ell g_bank (qobs_g_phiphi ?obs) m_max
+             in if m_hat = 0 then 0
+                else if hat_spp \<and> odd m_hat
+                     then (if 0 \<le> ring_inner_prod 32
+                                    (ring_even_part 32 (qobs_jf_ring ?obs))
+                                    (ring_even_part 32 (jf_bank m_hat))
+                           then int m_hat else - int m_hat)
+                     else (if 0 \<le> ring_inner_prod 32
+                                    (ring_odd_part 32 (qobs_jf_ring ?obs))
+                                    (ring_odd_part 32 (jf_bank m_hat))
+                           then int m_hat else - int m_hat))"
+      unfolding tomo_decode_oam_blind_def ..
+    also have "... =
+        (if tomo_match_abs_ell ?g_bank (qobs_g_phiphi ?obs) m_max = 0 then 0
+         else if hat_spp \<and> odd (tomo_match_abs_ell ?g_bank (qobs_g_phiphi ?obs) m_max)
+              then (if 0 \<le> ring_inner_prod 32
+                             (ring_even_part 32 (qobs_jf_ring ?obs))
+                             (ring_even_part 32 (?jf_bank (tomo_match_abs_ell ?g_bank (qobs_g_phiphi ?obs) m_max)))
+                    then int (tomo_match_abs_ell ?g_bank (qobs_g_phiphi ?obs) m_max)
+                    else - int (tomo_match_abs_ell ?g_bank (qobs_g_phiphi ?obs) m_max))
+              else (if 0 \<le> ring_inner_prod 32
+                             (ring_odd_part 32 (qobs_jf_ring ?obs))
+                             (ring_odd_part 32 (?jf_bank (tomo_match_abs_ell ?g_bank (qobs_g_phiphi ?obs) m_max)))
+                    then int (tomo_match_abs_ell ?g_bank (qobs_g_phiphi ?obs) m_max)
+                    else - int (tomo_match_abs_ell ?g_bank (qobs_g_phiphi ?obs) m_max)))"
+      unfolding Let_def ..
+    also have "... =
+        (if m = 0 then 0
+         else if hat_spp \<and> odd m
+              then (if 0 \<le> ring_inner_prod 32
+                             (ring_even_part 32 (qobs_jf_ring ?obs))
+                             (ring_even_part 32 (?jf_bank m))
+                    then int m else - int m)
+              else (if 0 \<le> ring_inner_prod 32
+                             (ring_odd_part 32 (qobs_jf_ring ?obs))
+                             (ring_odd_part 32 (?jf_bank m))
+                    then int m else - int m))"
+      unfolding hm_match ..
+    finally show ?thesis .
+  qed
+
+  show ?thesis
+  proof (cases "ell = 0")
+    case True
+    have hm_zero: "m = 0"
+      unfolding m_def True by simp
+    show ?thesis
+      unfolding h_dec_step hm_zero True by simp
+  next
+    case False
+    have hm_lo: "1 \<le> m"
+      unfolding m_def
+      by (rule int_nonzero_bounded_to_nat_window(2)[OF False h_ell_bd])
+    have hm_hi15: "m \<le> 15"
+      using hm_le_max hm_max15 by linarith
+    have hm_nz: "m \<noteq> 0"
+      using hm_lo by linarith
+    have hA_nz: "A_rad_prof m \<noteq> 0"
+      by (rule hA_prof[OF hm_lo hm_le_max])
+    have h_ell_pm: "ell = int m \<or> ell = - int m"
+      by (rule int_abs_eq_nat_cases[OF h_abs_int_m])
+
+    have h_pos_ev:
+      "0 < ring_inner_prod 32 (ring_even_part 32 (?jf_bank m)) (ring_even_part 32 (?jf_bank m))"
+      by (rule spintronic_32pt_oam_sign_correlator_separation(1)[where hat_spp = hat_spp
+            and A_rad = "A_rad_prof m" and om_tau = om_tau and k_tr_r = k_tr_r and m = m,
+            OF hA_nz hk_gt hk_lt hm_lo hm_hi15])
+    have h_pos_od:
+      "0 < ring_inner_prod 32 (ring_odd_part 32 (?jf_bank m)) (ring_odd_part 32 (?jf_bank m))"
+      by (rule spintronic_32pt_oam_sign_correlator_separation(2)[where hat_spp = hat_spp
+            and A_rad = "A_rad_prof m" and om_tau = om_tau and k_tr_r = k_tr_r and m = m,
+            OF hA_nz hk_gt hk_lt hm_lo hm_hi15])
+
+    show ?thesis
+    proof (rule disjE[OF h_ell_pm])
+      assume h_ep: "ell = int m"
+      have h_jf_eq: "qobs_jf_ring ?obs = ?jf_bank m"
+        unfolding h_sel_jf h_ep ..
+      have h_nn_ev:
+        "0 \<le> ring_inner_prod 32 (ring_even_part 32 (?jf_bank m)) (ring_even_part 32 (?jf_bank m))"
+        using h_pos_ev by linarith
+      have h_nn_od:
+        "0 \<le> ring_inner_prod 32 (ring_odd_part 32 (?jf_bank m)) (ring_odd_part 32 (?jf_bank m))"
+        using h_pos_od by linarith
+      have h_eval_p:
+        "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs
+         = int m"
+        unfolding h_dec_step h_jf_eq
+        using hm_nz h_nn_ev h_nn_od by simp
+      show ?thesis
+        unfolding h_eval_p h_ep ..
+    next
+      assume h_em: "ell = - int m"
+      let ?jf_neg = "spintronic_jf_ring 32 hat_spp (A_rad_prof m) om_tau k_tr_r (- int m)"
+      have h_jf_eq: "qobs_jf_ring ?obs = ?jf_neg"
+        unfolding h_sel_jf h_em ..
+      show ?thesis
+      proof (cases "hat_spp \<and> odd m")
+        case True
+        have h_spp: "hat_spp" by (rule conjunct1[OF True])
+        have h_odd: "odd m" by (rule conjunct2[OF True])
+        have h_neg_ev:
+          "ring_inner_prod 32 (ring_even_part 32 ?jf_neg) (ring_even_part 32 (?jf_bank m)) < 0"
+          by (rule spintronic_32pt_oam_sign_correlator_separation(3)[where hat_spp = hat_spp
+                and A_rad = "A_rad_prof m" and om_tau = om_tau and k_tr_r = k_tr_r and m = m,
+                OF hA_nz hk_gt hk_lt hm_lo hm_hi15 h_spp h_odd])
+        have h_not_nn_ev:
+          "\<not> (0 \<le> ring_inner_prod 32 (ring_even_part 32 ?jf_neg) (ring_even_part 32 (?jf_bank m)))"
+          using h_neg_ev by linarith
+        have h_eval_m:
+          "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs
+           = - int m"
+          unfolding h_dec_step h_jf_eq
+          using hm_nz True h_not_nn_ev by simp
+        show ?thesis
+          unfolding h_eval_m h_em ..
+      next
+        case False
+        have h_ev_or: "even m \<or> \<not> hat_spp"
+          using False by blast
+        have h_neg_od:
+          "ring_inner_prod 32 (ring_odd_part 32 ?jf_neg) (ring_odd_part 32 (?jf_bank m)) < 0"
+          by (rule spintronic_32pt_oam_sign_correlator_separation(4)[where hat_spp = hat_spp
+                and A_rad = "A_rad_prof m" and om_tau = om_tau and k_tr_r = k_tr_r and m = m,
+                OF hA_nz hk_gt hk_lt hm_lo hm_hi15 h_ev_or])
+        have h_not_nn_od:
+          "\<not> (0 \<le> ring_inner_prod 32 (ring_odd_part 32 ?jf_neg) (ring_odd_part 32 (?jf_bank m)))"
+          using h_neg_od by linarith
+        have h_eval_m:
+          "tomo_decode_oam_blind m_max beta_phi z_m r_rms hat_spp A_rad_prof om_tau k_tr_r ?obs
+           = - int m"
+          unfolding h_dec_step h_jf_eq
+          using hm_nz False h_not_nn_od by simp
+        show ?thesis
+          unfolding h_eval_m h_em ..
+      qed
+    qed
+  qed
+qed
+
+theorem tomo_blind_qudit_discrete_exact_recovery:
+  fixes m_max :: nat
+    and beta_phi z_m r_rms ne_boden delta_ne_ign :: real
+    and hat_spp :: bool
+    and A_rad_prof :: "nat \<Rightarrow> real"
+    and om_tau k_tr_r pol_sgn :: real
+    and G_mag :: "nat \<Rightarrow> real \<Rightarrow> real"
+    and ell sam_i :: int
+  assumes hz: "z_m \<noteq> 0"
+    and hr: "0 < r_rms"
+    and hk_gt: "0 < k_tr_r"
+    and hk_lt: "2 * k_tr_r < pi"
+    and hm_max15: "m_max \<le> 15"
+    and hA_prof: "\<And>m. \<lbrakk>1 \<le> m; m \<le> m_max\<rbrakk> \<Longrightarrow> A_rad_prof m \<noteq> 0"
+    and h_pol: "0 < pol_sgn"
+    and hG: "valid_qudit_G_mag G_mag"
+    and h_ell_bd: "abs ell \<le> int m_max"
+    and h_sam_in: "sam_i \<in> {- 1, 0, 1}"
+  defines "obs \<equiv> tomo_observe_qudit beta_phi z_m r_rms ne_boden delta_ne_ign
+                   hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn ell (real_of_int sam_i)"
+  shows "tomo_decode_oam_blind m_max beta_phi z_m r_rms
+           hat_spp A_rad_prof om_tau k_tr_r obs = ell"
+    and "tomo_decode_sam_disc_blind m_max beta_phi z_m r_rms
+           hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn obs = sam_i"
+    and "tomo_decode_sam_cont_blind m_max beta_phi z_m r_rms
+           hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn obs = real_of_int sam_i"
+proof -
+  show h_oam:
+    "tomo_decode_oam_blind m_max beta_phi z_m r_rms
+       hat_spp A_rad_prof om_tau k_tr_r obs = ell"
+    unfolding obs_def
+    by (rule tomo_decode_oam_blind_exact[OF
+          hz hr hk_gt hk_lt hm_max15 hA_prof h_ell_bd])
+
+  let ?ub_neg = "\<lambda>m. qudit_u_cpass_gen G_mag pol_sgn (int m) (- 1)"
+  let ?ub_zero = "\<lambda>m. qudit_u_cpass_gen G_mag pol_sgn (int m) 0"
+  let ?ub_pos = "\<lambda>m. qudit_u_cpass_gen G_mag pol_sgn (int m) 1"
+  let ?ym = "tomo_anchor_neg ?ub_neg ?ub_pos ell"
+  let ?yz = "tomo_anchor_zero ?ub_zero ell"
+  let ?yp = "tomo_anchor_pos ?ub_neg ?ub_pos ell"
+
+  have h_an: "?ym = qudit_u_cpass_gen G_mag pol_sgn ell (- 1)"
+    by (rule tomo_cpt_anchors_match_true_port(1)[OF h_pol hG])
+  have h_az: "?yz = qudit_u_cpass_gen G_mag pol_sgn ell 0"
+    by (rule tomo_cpt_anchors_match_true_port(2)[OF h_pol hG])
+  have h_ap: "?yp = qudit_u_cpass_gen G_mag pol_sgn ell 1"
+    by (rule tomo_cpt_anchors_match_true_port(3)[OF h_pol hG])
+  have h_mz: "?ym < ?yz"
+    by (rule tomo_cpt_anchors_match_true_port(4)[OF h_pol hG])
+  have h_zp: "?yz < ?yp"
+    by (rule tomo_cpt_anchors_match_true_port(5)[OF h_pol hG])
+
+  have h_sel_u:
+    "qobs_u_cpass obs = qudit_u_cpass_gen G_mag pol_sgn ell (real_of_int sam_i)"
+    unfolding obs_def tomo_observe_qudit_def by simp
+  have h_err0_lo: "2 * abs (0 :: real) < ?yz - ?ym"
+    using h_mz by simp
+  have h_err0_hi: "2 * abs (0 :: real) < ?yp - ?yz"
+    using h_zp by simp
+
+  have h_disc_unfold:
+    "tomo_decode_sam_disc_blind m_max beta_phi z_m r_rms
+       hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn obs
+     = tomo_decode_sam_disc ?ym ?yz ?yp
+         (qudit_u_cpass_gen G_mag pol_sgn ell (real_of_int sam_i))"
+  proof -
+    have "tomo_decode_sam_disc_blind m_max beta_phi z_m r_rms
+            hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn obs
+          = tomo_decode_sam_disc
+              (tomo_anchor_neg ?ub_neg ?ub_pos
+                 (tomo_decode_oam_blind m_max beta_phi z_m r_rms
+                    hat_spp A_rad_prof om_tau k_tr_r obs))
+              (tomo_anchor_zero ?ub_zero
+                 (tomo_decode_oam_blind m_max beta_phi z_m r_rms
+                    hat_spp A_rad_prof om_tau k_tr_r obs))
+              (tomo_anchor_pos ?ub_neg ?ub_pos
+                 (tomo_decode_oam_blind m_max beta_phi z_m r_rms
+                    hat_spp A_rad_prof om_tau k_tr_r obs))
+              (qobs_u_cpass obs)"
+      unfolding tomo_decode_sam_disc_blind_def Let_def ..
+    also have "... = tomo_decode_sam_disc ?ym ?yz ?yp
+                       (qudit_u_cpass_gen G_mag pol_sgn ell (real_of_int sam_i))"
+      unfolding h_oam h_sel_u ..
+    finally show ?thesis .
+  qed
+
+  have h_cont_unfold:
+    "tomo_decode_sam_cont_blind m_max beta_phi z_m r_rms
+       hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn obs
+     = tomo_decode_sam_cont ?ym ?yz ?yp
+         (qudit_u_cpass_gen G_mag pol_sgn ell (real_of_int sam_i))"
+  proof -
+    have "tomo_decode_sam_cont_blind m_max beta_phi z_m r_rms
+            hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn obs
+          = tomo_decode_sam_cont
+              (tomo_anchor_neg ?ub_neg ?ub_pos
+                 (tomo_decode_oam_blind m_max beta_phi z_m r_rms
+                    hat_spp A_rad_prof om_tau k_tr_r obs))
+              (tomo_anchor_zero ?ub_zero
+                 (tomo_decode_oam_blind m_max beta_phi z_m r_rms
+                    hat_spp A_rad_prof om_tau k_tr_r obs))
+              (tomo_anchor_pos ?ub_neg ?ub_pos
+                 (tomo_decode_oam_blind m_max beta_phi z_m r_rms
+                    hat_spp A_rad_prof om_tau k_tr_r obs))
+              (qobs_u_cpass obs)"
+      unfolding tomo_decode_sam_cont_blind_def Let_def ..
+    also have "... = tomo_decode_sam_cont ?ym ?yz ?yp
+                       (qudit_u_cpass_gen G_mag pol_sgn ell (real_of_int sam_i))"
+      unfolding h_oam h_sel_u ..
+    finally show ?thesis .
+  qed
+
+  have h_sam_cases: "sam_i = - 1 \<or> (sam_i = 0 \<or> sam_i = 1)"
+    using h_sam_in by simp
+
+  show "tomo_decode_sam_disc_blind m_max beta_phi z_m r_rms
+          hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn obs = sam_i"
+  proof (rule disjE[OF h_sam_cases])
+    assume hs_m: "sam_i = - 1"
+    have hr_m: "real_of_int (- 1 :: int) = - 1" by simp
+    show ?thesis
+      unfolding h_disc_unfold hs_m hr_m h_an[symmetric]
+      by (rule tomo_decode_sam_disc_robust_and_exact(4)[OF h_mz h_zp h_err0_lo h_err0_hi])
+  next
+    assume hs_01: "sam_i = 0 \<or> sam_i = 1"
+    show ?thesis
+    proof (rule disjE[OF hs_01])
+      assume hs_z: "sam_i = 0"
+      have hr_z: "real_of_int (0 :: int) = 0" by simp
+      show ?thesis
+        unfolding h_disc_unfold hs_z hr_z h_az[symmetric]
+        by (rule tomo_decode_sam_disc_robust_and_exact(5)[OF h_mz h_zp h_err0_lo h_err0_hi])
+    next
+      assume hs_p: "sam_i = 1"
+      have hr_p: "real_of_int (1 :: int) = 1" by simp
+      show ?thesis
+        unfolding h_disc_unfold hs_p hr_p h_ap[symmetric]
+        by (rule tomo_decode_sam_disc_robust_and_exact(6)[OF h_mz h_zp h_err0_lo h_err0_hi])
+    qed
+  qed
+
+  show "tomo_decode_sam_cont_blind m_max beta_phi z_m r_rms
+          hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn obs = real_of_int sam_i"
+  proof (rule disjE[OF h_sam_cases])
+    assume hs_m: "sam_i = - 1"
+    have hr_m: "real_of_int (- 1 :: int) = - 1" by simp
+    show ?thesis
+      unfolding h_cont_unfold hs_m hr_m h_an[symmetric]
+      by (rule tomo_decode_sam_cont_exact_and_mono(1)[OF h_mz h_zp])
+  next
+    assume hs_01: "sam_i = 0 \<or> sam_i = 1"
+    show ?thesis
+    proof (rule disjE[OF hs_01])
+      assume hs_z: "sam_i = 0"
+      have hr_z: "real_of_int (0 :: int) = 0" by simp
+      show ?thesis
+        unfolding h_cont_unfold hs_z hr_z h_az[symmetric]
+        by (rule tomo_decode_sam_cont_exact_and_mono(2)[OF h_mz h_zp])
+    next
+      assume hs_p: "sam_i = 1"
+      have hr_p: "real_of_int (1 :: int) = 1" by simp
+      show ?thesis
+        unfolding h_cont_unfold hs_p hr_p h_ap[symmetric]
+        by (rule tomo_decode_sam_cont_exact_and_mono(3)[OF h_mz h_zp])
+    qed
+  qed
+qed
+
+theorem tomo_blind_qudit_continuous_s3_linear_exact:
+  fixes m_max :: nat
+    and beta_phi z_m r_rms ne_boden delta_ne_ign :: real
+    and hat_spp :: bool
+    and A_rad_prof :: "nat \<Rightarrow> real"
+    and om_tau k_tr_r K_port k_trans r_disk pol_sgn s_three :: real
+    and ell :: int
+  assumes hz: "z_m \<noteq> 0"
+    and hr: "0 < r_rms"
+    and hk_gt: "0 < k_tr_r"
+    and hk_lt: "2 * k_tr_r < pi"
+    and hm_max15: "m_max \<le> 15"
+    and hA_prof: "\<And>m. \<lbrakk>1 \<le> m; m \<le> m_max\<rbrakk> \<Longrightarrow> A_rad_prof m \<noteq> 0"
+    and h_pol: "0 < pol_sgn"
+    and hK: "0 < K_port"
+    and hR: "0 < r_disk"
+    and h_ell_bd: "abs ell \<le> int m_max"
+  defines "G_lin \<equiv> qudit_G_mag_linear K_port k_trans r_disk"
+    and "obs \<equiv> tomo_observe_qudit beta_phi z_m r_rms ne_boden delta_ne_ign
+                 hat_spp A_rad_prof om_tau k_tr_r
+                 (qudit_G_mag_linear K_port k_trans r_disk) pol_sgn ell s_three"
+  shows "tomo_decode_oam_blind m_max beta_phi z_m r_rms
+           hat_spp A_rad_prof om_tau k_tr_r obs = ell"
+    and "tomo_decode_sam_cont_blind m_max beta_phi z_m r_rms
+           hat_spp A_rad_prof om_tau k_tr_r G_lin pol_sgn obs = s_three"
+proof -
+  have hG: "valid_qudit_G_mag G_lin"
+    unfolding G_lin_def
+    by (rule qudit_G_mag_linear_valid_and_eval(1)[OF hK hR])
+
+  show h_oam:
+    "tomo_decode_oam_blind m_max beta_phi z_m r_rms
+       hat_spp A_rad_prof om_tau k_tr_r obs = ell"
+    unfolding obs_def
+    by (rule tomo_decode_oam_blind_exact[OF
+          hz hr hk_gt hk_lt hm_max15 hA_prof h_ell_bd])
+
+  let ?ub_neg = "\<lambda>m. qudit_u_cpass_gen G_lin pol_sgn (int m) (- 1)"
+  let ?ub_zero = "\<lambda>m. qudit_u_cpass_gen G_lin pol_sgn (int m) 0"
+  let ?ub_pos = "\<lambda>m. qudit_u_cpass_gen G_lin pol_sgn (int m) 1"
+  let ?ym = "tomo_anchor_neg ?ub_neg ?ub_pos ell"
+  let ?yz = "tomo_anchor_zero ?ub_zero ell"
+  let ?yp = "tomo_anchor_pos ?ub_neg ?ub_pos ell"
+  define slope where
+    "slope = pol_sgn * K_port
+             * vortex_disk_overlap (vortex_peak_radius (int (nat (abs ell))) k_trans) r_disk"
+
+  have h_lin_eval:
+    "\<And>u :: real. qudit_u_cpass_gen G_lin pol_sgn ell u = slope * (real_of_int ell + u)"
+  proof -
+    fix u :: real
+    show "qudit_u_cpass_gen G_lin pol_sgn ell u = slope * (real_of_int ell + u)"
+      unfolding G_lin_def slope_def qudit_jz_total_def[symmetric]
+      by (rule qudit_G_mag_linear_valid_and_eval(2)[OF hK hR])
+  qed
+
+  have h_an: "?ym = slope * (real_of_int ell + (- 1))"
+    using tomo_cpt_anchors_match_true_port(1)[OF h_pol hG, of ell]
+    unfolding h_lin_eval .
+  have h_az: "?yz = slope * (real_of_int ell + 0)"
+    using tomo_cpt_anchors_match_true_port(2)[OF h_pol hG, of ell]
+    unfolding h_lin_eval .
+  have h_ap: "?yp = slope * (real_of_int ell + 1)"
+    using tomo_cpt_anchors_match_true_port(3)[OF h_pol hG, of ell]
+    unfolding h_lin_eval .
+  have h_mz: "?ym < ?yz"
+    by (rule tomo_cpt_anchors_match_true_port(4)[OF h_pol hG])
+  have h_zp: "?yz < ?yp"
+    by (rule tomo_cpt_anchors_match_true_port(5)[OF h_pol hG])
+
+  have h_diff_lo: "?yz - ?ym = slope"
+  proof -
+    have "?yz - ?ym = slope * ((real_of_int ell + 0) - (real_of_int ell + (- 1)))"
+      unfolding h_az h_an by (rule right_diff_distrib[symmetric])
+    also have "... = slope * 1"
+      by simp
+    also have "... = slope"
+      by simp
+    finally show ?thesis .
+  qed
+
+  have h_diff_hi: "?yp - ?yz = slope"
+  proof -
+    have "?yp - ?yz = slope * ((real_of_int ell + 1) - (real_of_int ell + 0))"
+      unfolding h_ap h_az by (rule right_diff_distrib[symmetric])
+    also have "... = slope * 1"
+      by simp
+    also have "... = slope"
+      by simp
+    finally show ?thesis .
+  qed
+
+  have h_fwd_eq:
+    "tomo_forward_sam_cont ?ym ?yz ?yp s_three = slope * (real_of_int ell + s_three)"
+  proof -
+    have h_yz_s: "?yz = slope * real_of_int ell"
+      unfolding h_az by simp
+    have h_comb: "slope * real_of_int ell + s_three * slope = slope * (real_of_int ell + s_three)"
+    proof -
+      have "slope * real_of_int ell + s_three * slope
+            = slope * real_of_int ell + slope * s_three"
+        unfolding mult.commute[of s_three slope] ..
+      also have "... = slope * (real_of_int ell + s_three)"
+        by (rule distrib_left[symmetric])
+      finally show ?thesis .
+    qed
+    show ?thesis
+    proof (cases "s_three \<le> 0")
+      case True
+      have "tomo_forward_sam_cont ?ym ?yz ?yp s_three = ?yz + s_three * (?yz - ?ym)"
+        unfolding tomo_forward_sam_cont_def by (rule if_P[OF True])
+      also have "... = slope * real_of_int ell + s_three * slope"
+        unfolding h_diff_lo h_yz_s ..
+      also have "... = slope * (real_of_int ell + s_three)"
+        by (rule h_comb)
+      finally show ?thesis .
+    next
+      case False
+      have "tomo_forward_sam_cont ?ym ?yz ?yp s_three = ?yz + s_three * (?yp - ?yz)"
+        unfolding tomo_forward_sam_cont_def by (rule if_not_P[OF False])
+      also have "... = slope * real_of_int ell + s_three * slope"
+        unfolding h_diff_hi h_yz_s ..
+      also have "... = slope * (real_of_int ell + s_three)"
+        by (rule h_comb)
+      finally show ?thesis .
+    qed
+  qed
+
+  have h_sel_u: "qobs_u_cpass obs = tomo_forward_sam_cont ?ym ?yz ?yp s_three"
+  proof -
+    have "qobs_u_cpass obs = qudit_u_cpass_gen G_lin pol_sgn ell s_three"
+      unfolding obs_def G_lin_def tomo_observe_qudit_def by simp
+    also have "... = slope * (real_of_int ell + s_three)"
+      by (rule h_lin_eval)
+    also have "... = tomo_forward_sam_cont ?ym ?yz ?yp s_three"
+      using h_fwd_eq by (rule sym)
+    finally show ?thesis .
+  qed
+
+  have "tomo_decode_sam_cont_blind m_max beta_phi z_m r_rms
+          hat_spp A_rad_prof om_tau k_tr_r G_lin pol_sgn obs
+        = tomo_decode_sam_cont
+            (tomo_anchor_neg ?ub_neg ?ub_pos
+               (tomo_decode_oam_blind m_max beta_phi z_m r_rms
+                  hat_spp A_rad_prof om_tau k_tr_r obs))
+            (tomo_anchor_zero ?ub_zero
+               (tomo_decode_oam_blind m_max beta_phi z_m r_rms
+                  hat_spp A_rad_prof om_tau k_tr_r obs))
+            (tomo_anchor_pos ?ub_neg ?ub_pos
+               (tomo_decode_oam_blind m_max beta_phi z_m r_rms
+                  hat_spp A_rad_prof om_tau k_tr_r obs))
+            (qobs_u_cpass obs)"
+    unfolding tomo_decode_sam_cont_blind_def Let_def ..
+  also have "... = tomo_decode_sam_cont ?ym ?yz ?yp
+                     (tomo_forward_sam_cont ?ym ?yz ?yp s_three)"
+    unfolding h_oam h_sel_u ..
+  also have "... = s_three"
+    by (rule tomo_decode_sam_cont_exact_and_mono(4)[OF h_mz h_zp])
+  finally show "tomo_decode_sam_cont_blind m_max beta_phi z_m r_rms
+                  hat_spp A_rad_prof om_tau k_tr_r G_lin pol_sgn obs = s_three" .
+qed
+
+theorem tomo_global_4channel_qudit_injectivity:
+  fixes m_max :: nat
+    and beta_phi z_m r_rms ne_boden delta_ne_ign :: real
+    and hat_spp :: bool
+    and A_rad_prof :: "nat \<Rightarrow> real"
+    and om_tau k_tr_r pol_sgn :: real
+    and G_mag :: "nat \<Rightarrow> real \<Rightarrow> real"
+    and ell_a ell_b :: int
+    and sam_a sam_b :: real
+  assumes hz: "z_m \<noteq> 0"
+    and hr: "0 < r_rms"
+    and hk_gt: "0 < k_tr_r"
+    and hk_lt: "2 * k_tr_r < pi"
+    and hm_max15: "m_max \<le> 15"
+    and hA_prof: "\<And>m. \<lbrakk>1 \<le> m; m \<le> m_max\<rbrakk> \<Longrightarrow> A_rad_prof m \<noteq> 0"
+    and h_pol: "0 < pol_sgn"
+    and hG: "valid_qudit_G_mag G_mag"
+    and h_ella_bd: "abs ell_a \<le> int m_max"
+    and h_ellb_bd: "abs ell_b \<le> int m_max"
+  shows "(tomo_observe_qudit beta_phi z_m r_rms ne_boden delta_ne_ign
+            hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn ell_a sam_a
+          = tomo_observe_qudit beta_phi z_m r_rms ne_boden delta_ne_ign
+            hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn ell_b sam_b)
+         \<longleftrightarrow> (ell_a = ell_b \<and> sam_a = sam_b)"
+proof
+  assume h_obs_eq:
+    "tomo_observe_qudit beta_phi z_m r_rms ne_boden delta_ne_ign
+       hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn ell_a sam_a
+     = tomo_observe_qudit beta_phi z_m r_rms ne_boden delta_ne_ign
+       hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn ell_b sam_b"
+  let ?obs_a = "tomo_observe_qudit beta_phi z_m r_rms ne_boden delta_ne_ign
+                  hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn ell_a sam_a"
+  let ?obs_b = "tomo_observe_qudit beta_phi z_m r_rms ne_boden delta_ne_ign
+                  hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn ell_b sam_b"
+
+  have h_dec_a:
+    "tomo_decode_oam_blind m_max beta_phi z_m r_rms
+       hat_spp A_rad_prof om_tau k_tr_r ?obs_a = ell_a"
+    by (rule tomo_decode_oam_blind_exact[OF
+          hz hr hk_gt hk_lt hm_max15 hA_prof h_ella_bd])
+  have h_dec_b:
+    "tomo_decode_oam_blind m_max beta_phi z_m r_rms
+       hat_spp A_rad_prof om_tau k_tr_r ?obs_b = ell_b"
+    by (rule tomo_decode_oam_blind_exact[OF
+          hz hr hk_gt hk_lt hm_max15 hA_prof h_ellb_bd])
+  have h_ell_eq: "ell_a = ell_b"
+  proof -
+    have "ell_a = tomo_decode_oam_blind m_max beta_phi z_m r_rms
+                    hat_spp A_rad_prof om_tau k_tr_r ?obs_a"
+      using h_dec_a by (rule sym)
+    also have "... = tomo_decode_oam_blind m_max beta_phi z_m r_rms
+                       hat_spp A_rad_prof om_tau k_tr_r ?obs_b"
+      unfolding h_obs_eq ..
+    also have "... = ell_b"
+      by (rule h_dec_b)
+    finally show ?thesis .
+  qed
+
+  have h_u_eq_raw: "qobs_u_cpass ?obs_a = qobs_u_cpass ?obs_b"
+    unfolding h_obs_eq ..
+  have h_ua: "qobs_u_cpass ?obs_a = qudit_u_cpass_gen G_mag pol_sgn ell_a sam_a"
+    unfolding tomo_observe_qudit_def by simp
+  have h_ub: "qobs_u_cpass ?obs_b = qudit_u_cpass_gen G_mag pol_sgn ell_a sam_b"
+    unfolding tomo_observe_qudit_def h_ell_eq[symmetric] by simp
+  have h_u_same_ell:
+    "qudit_u_cpass_gen G_mag pol_sgn ell_a sam_a
+     = qudit_u_cpass_gen G_mag pol_sgn ell_a sam_b"
+    using h_u_eq_raw unfolding h_ua h_ub .
+  have h_sam_iff:
+    "(qudit_u_cpass_gen G_mag pol_sgn ell_a sam_a
+      = qudit_u_cpass_gen G_mag pol_sgn ell_a sam_b)
+     \<longleftrightarrow> (sam_a = sam_b)"
+    by (rule qudit_u_cpass_gen_cpt_and_sam_monotonicity(4)[OF h_pol hG])
+  have h_sam_eq: "sam_a = sam_b"
+    using h_sam_iff h_u_same_ell by blast
+
+  show "ell_a = ell_b \<and> sam_a = sam_b"
+    by (rule conjI[OF h_ell_eq h_sam_eq])
+next
+  assume h_pair: "ell_a = ell_b \<and> sam_a = sam_b"
+  have he: "ell_a = ell_b" by (rule conjunct1[OF h_pair])
+  have hs: "sam_a = sam_b" by (rule conjunct2[OF h_pair])
+  show "tomo_observe_qudit beta_phi z_m r_rms ne_boden delta_ne_ign
+          hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn ell_a sam_a
+        = tomo_observe_qudit beta_phi z_m r_rms ne_boden delta_ne_ign
+          hat_spp A_rad_prof om_tau k_tr_r G_mag pol_sgn ell_b sam_b"
+    unfolding he hs ..
+qed
+
+definition kobalt_50c_qudit_G_lin :: "nat \<Rightarrow> real \<Rightarrow> real" where
+  "kobalt_50c_qudit_G_lin =
+     qudit_G_mag_linear (314 / 100) k_trans_kobalt_45_rat (3 / 20)"
+
+definition kobalt_50c_qudit_obs :: "int \<Rightarrow> real \<Rightarrow> qudit_obs_vierkanal" where
+  "kobalt_50c_qudit_obs ell sam =
+     tomo_observe_qudit 0 (7 / 100) (3 / 20) 10000 1000000
+       True (\<lambda>m. 1) 0 (k_trans_kobalt_45_rat * r_ring_first_kobalt_m)
+       kobalt_50c_qudit_G_lin 1 ell sam"
+
+definition kobalt_50c_decode_oam :: "qudit_obs_vierkanal \<Rightarrow> int" where
+  "kobalt_50c_decode_oam obs =
+     tomo_decode_oam_blind 5 0 (7 / 100) (3 / 20)
+       True (\<lambda>m. 1) 0 (k_trans_kobalt_45_rat * r_ring_first_kobalt_m) obs"
+
+definition kobalt_50c_decode_sam_disc :: "qudit_obs_vierkanal \<Rightarrow> int" where
+  "kobalt_50c_decode_sam_disc obs =
+     tomo_decode_sam_disc_blind 5 0 (7 / 100) (3 / 20)
+       True (\<lambda>m. 1) 0 (k_trans_kobalt_45_rat * r_ring_first_kobalt_m)
+       kobalt_50c_qudit_G_lin 1 obs"
+
+definition kobalt_50c_decode_sam_cont :: "qudit_obs_vierkanal \<Rightarrow> real" where
+  "kobalt_50c_decode_sam_cont obs =
+     tomo_decode_sam_cont_blind 5 0 (7 / 100) (3 / 20)
+       True (\<lambda>m. 1) 0 (k_trans_kobalt_45_rat * r_ring_first_kobalt_m)
+       kobalt_50c_qudit_G_lin 1 obs"
+
+corollary kobalt_50c_qudit_33_states_and_beth_cert:
+  fixes ell ell_a ell_b sam_i :: int
+    and sam_a sam_b s_three :: real
+  shows "\<lbrakk>abs ell \<le> 5; sam_i \<in> {- 1, 0, 1}\<rbrakk>
+         \<Longrightarrow> kobalt_50c_decode_oam (kobalt_50c_qudit_obs ell (real_of_int sam_i)) = ell
+             \<and> kobalt_50c_decode_sam_disc (kobalt_50c_qudit_obs ell (real_of_int sam_i)) = sam_i"
+    and "\<lbrakk>abs ell_a \<le> 5; abs ell_b \<le> 5\<rbrakk>
+         \<Longrightarrow> (kobalt_50c_qudit_obs ell_a sam_a = kobalt_50c_qudit_obs ell_b sam_b)
+             \<longleftrightarrow> (ell_a = ell_b \<and> sam_a = sam_b)"
+    and "qobs_u_cpass (kobalt_50c_qudit_obs 1 (- 1)) = 0
+         \<and> qobs_u_cpass (kobalt_50c_qudit_obs (- 1) 1) = 0
+         \<and> qobs_u_cpass (kobalt_50c_qudit_obs 0 0) = 0"
+    and "kobalt_50c_qudit_obs 1 (- 1) \<noteq> kobalt_50c_qudit_obs (- 1) 1
+         \<and> kobalt_50c_qudit_obs 1 (- 1) \<noteq> kobalt_50c_qudit_obs 0 0
+         \<and> kobalt_50c_qudit_obs (- 1) 1 \<noteq> kobalt_50c_qudit_obs 0 0"
+    and "abs ell \<le> 5
+         \<Longrightarrow> kobalt_50c_decode_oam (kobalt_50c_qudit_obs ell s_three) = ell
+             \<and> kobalt_50c_decode_sam_cont (kobalt_50c_qudit_obs ell s_three) = s_three"
+    and "poincare_norm_sq (pi / 4) (1 / 2) = 1 \<and> 0 < poincare_s_two (pi / 4) (1 / 2)
+         \<and> poincare_norm_sq (pi / 4) (- (1 / 2)) = 1 \<and> 0 < poincare_s_two (pi / 4) (- (1 / 2))"
+proof -
+  have hz: "(7 / 100 :: real) \<noteq> 0" by simp
+  have hr: "(0 :: real) < 3 / 20" by simp
+  have hk_gt: "0 < k_trans_kobalt_45_rat * r_ring_first_kobalt_m"
+    unfolding k_trans_kobalt_45_rat_def r_ring_first_kobalt_m_def by simp
+  have h2k_lt2: "2 * (k_trans_kobalt_45_rat * r_ring_first_kobalt_m) < 2"
+    unfolding k_trans_kobalt_45_rat_def r_ring_first_kobalt_m_def by simp
+  have hk_lt: "2 * (k_trans_kobalt_45_rat * r_ring_first_kobalt_m) < pi"
+    using h2k_lt2 pi_ge_two by linarith
+  have hm5: "(5 :: nat) \<le> 15" by simp
+  have hA_one: "\<And>m :: nat. \<lbrakk>1 \<le> m; m \<le> 5\<rbrakk> \<Longrightarrow> (1 :: real) \<noteq> 0" by simp
+  have h_pol: "(0 :: real) < 1" by simp
+  have hK: "(0 :: real) < 314 / 100" by simp
+  have hG: "valid_qudit_G_mag kobalt_50c_qudit_G_lin"
+    unfolding kobalt_50c_qudit_G_lin_def
+    by (rule qudit_G_mag_linear_valid_and_eval(1)[OF hK hr])
+
+  show "\<lbrakk>abs ell \<le> 5; sam_i \<in> {- 1, 0, 1}\<rbrakk>
+        \<Longrightarrow> kobalt_50c_decode_oam (kobalt_50c_qudit_obs ell (real_of_int sam_i)) = ell
+            \<and> kobalt_50c_decode_sam_disc (kobalt_50c_qudit_obs ell (real_of_int sam_i)) = sam_i"
+  proof -
+    assume h_eb_raw: "abs ell \<le> 5" and h_si: "sam_i \<in> {- 1, 0, 1}"
+    have h_eb: "abs ell \<le> int (5 :: nat)" using h_eb_raw by simp
+    have r_oam:
+      "kobalt_50c_decode_oam (kobalt_50c_qudit_obs ell (real_of_int sam_i)) = ell"
+      unfolding kobalt_50c_decode_oam_def kobalt_50c_qudit_obs_def
+      by (rule tomo_blind_qudit_discrete_exact_recovery(1)[OF
+            hz hr hk_gt hk_lt hm5 hA_one h_pol hG h_eb h_si])
+    have r_sam:
+      "kobalt_50c_decode_sam_disc (kobalt_50c_qudit_obs ell (real_of_int sam_i)) = sam_i"
+      unfolding kobalt_50c_decode_sam_disc_def kobalt_50c_qudit_obs_def
+      by (rule tomo_blind_qudit_discrete_exact_recovery(2)[OF
+            hz hr hk_gt hk_lt hm5 hA_one h_pol hG h_eb h_si])
+    show "kobalt_50c_decode_oam (kobalt_50c_qudit_obs ell (real_of_int sam_i)) = ell
+          \<and> kobalt_50c_decode_sam_disc (kobalt_50c_qudit_obs ell (real_of_int sam_i)) = sam_i"
+      by (rule conjI[OF r_oam r_sam])
+  qed
+
+  have h_inj_5:
+    "\<And>ea eb :: int. \<And>sa sb :: real.
+       \<lbrakk>abs ea \<le> 5; abs eb \<le> 5\<rbrakk>
+       \<Longrightarrow> (kobalt_50c_qudit_obs ea sa = kobalt_50c_qudit_obs eb sb)
+           \<longleftrightarrow> (ea = eb \<and> sa = sb)"
+  proof -
+    fix ea eb :: int and sa sb :: real
+    assume hea_raw: "abs ea \<le> 5" and heb_raw: "abs eb \<le> 5"
+    have hea: "abs ea \<le> int (5 :: nat)" using hea_raw by simp
+    have heb: "abs eb \<le> int (5 :: nat)" using heb_raw by simp
+    show "(kobalt_50c_qudit_obs ea sa = kobalt_50c_qudit_obs eb sb)
+          \<longleftrightarrow> (ea = eb \<and> sa = sb)"
+      unfolding kobalt_50c_qudit_obs_def
+      by (rule tomo_global_4channel_qudit_injectivity[OF
+            hz hr hk_gt hk_lt hm5 hA_one h_pol hG hea heb])
+  qed
+
+  show "\<lbrakk>abs ell_a \<le> 5; abs ell_b \<le> 5\<rbrakk>
+        \<Longrightarrow> (kobalt_50c_qudit_obs ell_a sam_a = kobalt_50c_qudit_obs ell_b sam_b)
+            \<longleftrightarrow> (ell_a = ell_b \<and> sam_a = sam_b)"
+    by (rule h_inj_5)
+
+  have u_b1: "qobs_u_cpass (kobalt_50c_qudit_obs 1 (- 1)) = 0"
+    unfolding kobalt_50c_qudit_obs_def tomo_observe_qudit_def
+              qudit_u_cpass_gen_def qudit_jz_total_def qudit_real_sgn_def by simp
+  have u_b2: "qobs_u_cpass (kobalt_50c_qudit_obs (- 1) 1) = 0"
+    unfolding kobalt_50c_qudit_obs_def tomo_observe_qudit_def
+              qudit_u_cpass_gen_def qudit_jz_total_def qudit_real_sgn_def by simp
+  have u_b0: "qobs_u_cpass (kobalt_50c_qudit_obs 0 0) = 0"
+    unfolding kobalt_50c_qudit_obs_def tomo_observe_qudit_def
+              qudit_u_cpass_gen_def qudit_jz_total_def qudit_real_sgn_def by simp
+  show "qobs_u_cpass (kobalt_50c_qudit_obs 1 (- 1)) = 0
+        \<and> qobs_u_cpass (kobalt_50c_qudit_obs (- 1) 1) = 0
+        \<and> qobs_u_cpass (kobalt_50c_qudit_obs 0 0) = 0"
+    using u_b1 u_b2 u_b0 by simp
+
+  have b_p1: "abs (1 :: int) \<le> 5" by simp
+  have b_m1: "abs (- 1 :: int) \<le> 5" by simp
+  have b_z0: "abs (0 :: int) \<le> 5" by simp
+  have neq_pm: "kobalt_50c_qudit_obs 1 (- 1) \<noteq> kobalt_50c_qudit_obs (- 1) 1"
+    using h_inj_5[OF b_p1 b_m1, of "- 1" 1] by simp
+  have neq_pz: "kobalt_50c_qudit_obs 1 (- 1) \<noteq> kobalt_50c_qudit_obs 0 0"
+    using h_inj_5[OF b_p1 b_z0, of "- 1" 0] by simp
+  have neq_mz: "kobalt_50c_qudit_obs (- 1) 1 \<noteq> kobalt_50c_qudit_obs 0 0"
+    using h_inj_5[OF b_m1 b_z0, of 1 0] by simp
+  show "kobalt_50c_qudit_obs 1 (- 1) \<noteq> kobalt_50c_qudit_obs (- 1) 1
+        \<and> kobalt_50c_qudit_obs 1 (- 1) \<noteq> kobalt_50c_qudit_obs 0 0
+        \<and> kobalt_50c_qudit_obs (- 1) 1 \<noteq> kobalt_50c_qudit_obs 0 0"
+    using neq_pm neq_pz neq_mz by simp
+
+  show "abs ell \<le> 5
+        \<Longrightarrow> kobalt_50c_decode_oam (kobalt_50c_qudit_obs ell s_three) = ell
+            \<and> kobalt_50c_decode_sam_cont (kobalt_50c_qudit_obs ell s_three) = s_three"
+  proof -
+    assume h_eb_raw: "abs ell \<le> 5"
+    have h_eb: "abs ell \<le> int (5 :: nat)" using h_eb_raw by simp
+    have c_oam:
+      "kobalt_50c_decode_oam (kobalt_50c_qudit_obs ell s_three) = ell"
+      unfolding kobalt_50c_decode_oam_def kobalt_50c_qudit_obs_def kobalt_50c_qudit_G_lin_def
+      by (rule tomo_blind_qudit_continuous_s3_linear_exact(1)[OF
+            hz hr hk_gt hk_lt hm5 hA_one h_pol hK hr h_eb])
+    have c_sam:
+      "kobalt_50c_decode_sam_cont (kobalt_50c_qudit_obs ell s_three) = s_three"
+      unfolding kobalt_50c_decode_sam_cont_def kobalt_50c_qudit_obs_def kobalt_50c_qudit_G_lin_def
+      by (rule tomo_blind_qudit_continuous_s3_linear_exact(2)[OF
+            hz hr hk_gt hk_lt hm5 hA_one h_pol hK hr h_eb])
+    show "kobalt_50c_decode_oam (kobalt_50c_qudit_obs ell s_three) = ell
+          \<and> kobalt_50c_decode_sam_cont (kobalt_50c_qudit_obs ell s_three) = s_three"
+      by (rule conjI[OF c_oam c_sam])
+  qed
+
+  have hp_le: "abs (1 / 2 :: real) \<le> 1" by simp
+  have hp_lt: "abs (1 / 2 :: real) < 1" by simp
+  have hm_le: "abs (- (1 / 2 :: real)) \<le> 1" by simp
+  have hm_lt: "abs (- (1 / 2 :: real)) < 1" by simp
+  have pn_p: "poincare_norm_sq (pi / 4) (1 / 2) = 1"
+    by (rule poincare_stokes_sphere_and_equator_guard(1)[OF hp_le])
+  have ps_p: "0 < poincare_s_two (pi / 4) (1 / 2)"
+    by (rule poincare_stokes_sphere_and_equator_guard(2)[OF hp_lt])
+  have pn_m: "poincare_norm_sq (pi / 4) (- (1 / 2)) = 1"
+    by (rule poincare_stokes_sphere_and_equator_guard(1)[OF hm_le])
+  have ps_m: "0 < poincare_s_two (pi / 4) (- (1 / 2))"
+    by (rule poincare_stokes_sphere_and_equator_guard(2)[OF hm_lt])
+  show "poincare_norm_sq (pi / 4) (1 / 2) = 1 \<and> 0 < poincare_s_two (pi / 4) (1 / 2)
+        \<and> poincare_norm_sq (pi / 4) (- (1 / 2)) = 1 \<and> 0 < poincare_s_two (pi / 4) (- (1 / 2))"
+    using pn_p ps_p pn_m ps_m by simp
+qed
+
 end
