@@ -87,6 +87,9 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     Werte_Uebergabe_Grasp_Dualpol
     Vertex_Slot_Grasp_Dualpol
 
+    (* --- 2D-Gitter-Tomographie- & Beth-/Qudit-Bruecke (slots/) --- *)
+    Beth_Qudit_Tomographie_Bridge
+
     (* --- 7. Subslot Talbot Sheath (slots/talbot_sheath/) --- *)
     Werte_Uebergabe_Talbot_Sheath
     Vertex_Slot_Talbot_Sheath
@@ -106,6 +109,3 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
    (* --- 11. Subslot Front Back Daempfung (slots/front_back_daempfung/) --- *)
     Werte_Uebergabe_Front_Back_Daempfung
     Vertex_Slot_Front_Back_Daempfung
-
-   (* --- 12. 2D-Gitter-Tomographie- & Beth-/Qudit-Bruecke (slots/) --- *)
-    Beth_Qudit_Tomographie_Bridge
