@@ -2490,8 +2490,8 @@ proof -
           OF hw_a hw_b h_od_or])
 qed
 
-xtheorem spintronic_32pt_oam_sign_correlator_separation:
-  fies hat_spp :: bool
+theorem spintronic_32pt_oam_sign_correlator_separation:
+  fixes hat_spp :: bool
     and A_rad om_tau k_tr_r :: real
     and m :: nat
   assumes hA: "A_rad \<noteq> 0"
@@ -2541,7 +2541,9 @@ proof -
       assume hw: "w < 32"
       show "ring_even_part 32 jf_neg w = - ring_even_part 32 jf_pos w"
         unfolding jf_neg_def jf_pos_def
-        by (rule spintronic_oam_parity_channel_dichotomy(3)[OF hm_pos h_spp h_odd hw])
+        by (rule spintronic_oam_parity_channel_dichotomy(3)[where N = 32 and w = w and m = m
+              and hat_spp = hat_spp and A_rad = A_rad and om_tau = om_tau and k_tr_r = k_tr_r,
+              OF hm_pos h_spp h_odd hw])
     qed
     show "ring_inner_prod 32 (ring_even_part 32 jf_neg) (ring_even_part 32 jf_pos) < 0"
       unfolding h_flip_ev using h_norm_ev by linarith
@@ -2560,7 +2562,9 @@ proof -
       assume hw: "w < 32"
       show "ring_odd_part 32 jf_neg w = - ring_odd_part 32 jf_pos w"
         unfolding jf_neg_def jf_pos_def
-        by (rule spintronic_oam_parity_channel_dichotomy(7)[OF hm_pos h_ev_or hw])
+        by (rule spintronic_oam_parity_channel_dichotomy(7)[where N = 32 and w = w and m = m
+              and hat_spp = hat_spp and A_rad = A_rad and om_tau = om_tau and k_tr_r = k_tr_r,
+              OF hm_pos h_ev_or hw])
     qed
     show "ring_inner_prod 32 (ring_odd_part 32 jf_neg) (ring_odd_part 32 jf_pos) < 0"
       unfolding h_flip_od using h_norm_od by linarith
@@ -2570,7 +2574,7 @@ proof -
             = ring_inner_prod 32 (ring_even_part 32 jf_pos) (ring_even_part 32 jf_pos)
           \<and> ring_inner_prod 32 (ring_odd_part 32 jf_neg) (ring_odd_part 32 jf_pos)
             = ring_inner_prod 32 (ring_odd_part 32 jf_pos) (ring_odd_part 32 jf_pos))"
-  proof
+  proof (rule notI)
     assume h_both_eq:
       "ring_inner_prod 32 (ring_even_part 32 jf_neg) (ring_even_part 32 jf_pos)
        = ring_inner_prod 32 (ring_even_part 32 jf_pos) (ring_even_part 32 jf_pos)
@@ -2635,46 +2639,62 @@ proof -
     by (rule conjI[OF hk_gt hk_lt])
 
   have h_spp: "True" by simp
+  have h_int_one: "int (1 :: nat) = 1" by simp
+  have h_int_two: "int (2 :: nat) = 2" by simp
+  have h_int_four: "int (4 :: nat) = 4" by simp
+
   have h1_pos: "(0 :: nat) < 1" by simp
   have h1_odd: "odd (1 :: nat)" by simp
-  have "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- int 1) u)
-        = - (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (int 1) u)"
-    by (rule spintronic_oam_parity_channel_dichotomy(2)[OF h1_pos h_spp h1_odd])
-  then show "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 1) u)
-             = - (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r 1 u)"
-    by simp
+  have h_sum1:
+    "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- int 1) u)
+     = - (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (int 1) u)"
+    by (rule spintronic_oam_parity_channel_dichotomy(2)[where N = 32 and m = 1
+          and hat_spp = True and A_rad = A_rad and om_tau = om_tau and k_tr_r = k_tr_r,
+          OF h1_pos h_spp h1_odd])
+  show "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 1) u)
+        = - (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r 1 u)"
+    using h_sum1 unfolding h_int_one .
 
   have h2_pos: "(0 :: nat) < 2" by simp
   have h2_ev: "even (2 :: nat) \<or> \<not> True" by simp
-  have "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- int 2) u)
-        = (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (int 2) u)"
-    by (rule spintronic_oam_parity_channel_dichotomy(5)[OF h2_pos h2_ev])
-  then show "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 2) u)
-             = (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r 2 u)"
-    by simp
+  have h_sum2:
+    "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- int 2) u)
+     = (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (int 2) u)"
+    by (rule spintronic_oam_parity_channel_dichotomy(5)[where N = 32 and m = 2
+          and hat_spp = True and A_rad = A_rad and om_tau = om_tau and k_tr_r = k_tr_r,
+          OF h2_pos h2_ev])
+  show "(\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 2) u)
+        = (\<Sum>u < 32. spintronic_jf_ring 32 True A_rad om_tau k_tr_r 2 u)"
+    using h_sum2 unfolding h_int_two .
 
   have h2_lo: "(1 :: nat) \<le> 2" by simp
   have h2_hi: "(2 :: nat) \<le> 15" by simp
-  have "ring_inner_prod 32
-          (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- int 2)))
-          (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (int 2))) < 0"
-    by (rule spintronic_32pt_oam_sign_correlator_separation(4)[OF hA hk_gt hk_lt h2_lo h2_hi h2_ev])
-  then show "ring_inner_prod 32
-               (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 2)))
-               (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r 2)) < 0"
-    by simp
+  have h_ip2:
+    "ring_inner_prod 32
+       (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- int 2)))
+       (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (int 2))) < 0"
+    by (rule spintronic_32pt_oam_sign_correlator_separation(4)[where hat_spp = True
+          and A_rad = A_rad and om_tau = om_tau and k_tr_r = k_tr_r and m = 2,
+          OF hA hk_gt hk_lt h2_lo h2_hi h2_ev])
+  show "ring_inner_prod 32
+          (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 2)))
+          (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r 2)) < 0"
+    using h_ip2 unfolding h_int_two .
 
   have h4_lo: "(1 :: nat) \<le> 4" by simp
   have h4_hi: "(4 :: nat) \<le> 15" by simp
   have h4_ev: "even (4 :: nat) \<or> \<not> True" by simp
-  have "ring_inner_prod 32
-          (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- int 4)))
-          (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (int 4))) < 0"
-    by (rule spintronic_32pt_oam_sign_correlator_separation(4)[OF hA hk_gt hk_lt h4_lo h4_hi h4_ev])
-  then show "ring_inner_prod 32
-               (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 4)))
-               (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r 4)) < 0"
-    by simp
+  have h_ip4:
+    "ring_inner_prod 32
+       (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- int 4)))
+       (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (int 4))) < 0"
+    by (rule spintronic_32pt_oam_sign_correlator_separation(4)[where hat_spp = True
+          and A_rad = A_rad and om_tau = om_tau and k_tr_r = k_tr_r and m = 4,
+          OF hA hk_gt hk_lt h4_lo h4_hi h4_ev])
+  show "ring_inner_prod 32
+          (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r (- 4)))
+          (ring_odd_part 32 (spintronic_jf_ring 32 True A_rad om_tau k_tr_r 4)) < 0"
+    using h_ip4 unfolding h_int_four .
 qed
 
 end
