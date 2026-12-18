@@ -1336,10 +1336,10 @@ proof -
 qed
 
 lemma ring_norm_sq_nonneg_and_witness_pos:
-  fixes N w0 :: nat
+  fixes N wk :: nat
     and f :: "nat \<Rightarrow> real"
   shows "0 \<le> ring_norm_sq N f"
-    and "\<lbrakk>w0 < N; f w0 \<noteq> 0\<rbrakk> \<Longrightarrow> 0 < ring_norm_sq N f"
+    and "\<lbrakk>wk < N; f wk \<noteq> 0\<rbrakk> \<Longrightarrow> 0 < ring_norm_sq N f"
 proof -
   show "0 \<le> ring_norm_sq N f"
     unfolding ring_norm_sq_def ring_inner_prod_def
@@ -1349,17 +1349,17 @@ proof -
       by (rule real_prod_self_nonneg_and_pos(1))
   qed
 
-  show "\<lbrakk>w0 < N; f w0 \<noteq> 0\<rbrakk> \<Longrightarrow> 0 < ring_norm_sq N f"
+  show "\<lbrakk>wk < N; f wk \<noteq> 0\<rbrakk> \<Longrightarrow> 0 < ring_norm_sq N f"
   proof -
-    assume hw0: "w0 < N" and h_nz: "f w0 \<noteq> 0"
+    assume hwk: "wk < N" and h_nz: "f wk \<noteq> 0"
     have h_fin: "finite {..<N}" by simp
-    have h_in: "w0 \<in> {..<N}" using hw0 by simp
+    have h_in: "wk \<in> {..<N}" using hwk by simp
     have h_split:
-      "(\<Sum>w < N. f w * f w) = f w0 * f w0 + (\<Sum>w \<in> {..<N} - {w0}. f w * f w)"
+      "(\<Sum>w < N. f w * f w) = f wk * f wk + (\<Sum>w \<in> {..<N} - {wk}. f w * f w)"
       by (rule sum.remove[OF h_fin h_in])
-    have h_w0_pos: "0 < f w0 * f w0"
+    have h_wk_pos: "0 < f wk * f wk"
       by (rule real_prod_self_nonneg_and_pos(2)[OF h_nz])
-    have h_rest_nn: "0 \<le> (\<Sum>w \<in> {..<N} - {w0}. f w * f w)"
+    have h_rest_nn: "0 \<le> (\<Sum>w \<in> {..<N} - {wk}. f w * f w)"
     proof (rule sum_nonneg)
       fix w :: nat
       show "0 \<le> f w * f w"
@@ -1367,7 +1367,7 @@ proof -
     qed
     show "0 < ring_norm_sq N f"
       unfolding ring_norm_sq_def ring_inner_prod_def h_split
-      using h_w0_pos h_rest_nn by linarith
+      using h_wk_pos h_rest_nn by linarith
   qed
 qed
 
@@ -1391,11 +1391,11 @@ proof -
 qed
 
 lemma ring_antipodal_inner_prod_sign:
-  fixes N w0 :: nat
+  fixes N wk :: nat
     and ref :: "nat \<Rightarrow> real"
     and c_pos c_neg :: real
-  assumes hw0: "w0 < N"
-    and h_nz: "ref w0 \<noteq> 0"
+  assumes hwk: "wk < N"
+    and h_nz: "ref wk \<noteq> 0"
     and hc_pos: "0 < c_pos"
     and hc_neg: "0 < c_neg"
   shows "ring_inner_prod N (\<lambda>w. c_pos * ref w) ref = c_pos * ring_norm_sq N ref"
@@ -1411,7 +1411,7 @@ proof -
     by (rule ring_inner_prod_scale_left[where N = N and c = "- c_neg" and f = ref and g = ref])
 
   have h_norm_pos: "0 < ring_norm_sq N ref"
-    by (rule ring_norm_sq_nonneg_and_witness_pos(2)[where N = N and w0 = w0 and f = ref, OF hw0 h_nz])
+    by (rule ring_norm_sq_nonneg_and_witness_pos(2)[where N = N and wk = wk and f = ref, OF hwk h_nz])
   show "0 < ring_inner_prod N (\<lambda>w. c_pos * ref w) ref"
     unfolding h_eq_p by (rule mult_pos_pos[OF hc_pos h_norm_pos])
   have h_mneg: "- c_neg < 0"
@@ -1452,12 +1452,12 @@ proof -
     by (rule conjI[OF ho0 ho16])
 
   show "(\<Sum>w < 32. ring_odd_part 32 f w) = 0"
-    by (rule ring_odd_part_sum_zero(1))
+    by (rule ring_odd_part_sum_zero(1)[where N = 32 and f = f])
   show "ring_inner_prod 32 (ring_even_part 32 f) (ring_odd_part 32 g) = 0"
-    by (rule ring_even_odd_inner_prod_split(1))
+    by (rule ring_even_odd_inner_prod_split(1)[where N = 32 and f = f and g = g])
   show "ring_norm_sq 32 f
         = ring_norm_sq 32 (ring_even_part 32 f) + ring_norm_sq 32 (ring_odd_part 32 f)"
-    by (rule ring_pythagoras_norm_sq)
+    by (rule ring_pythagoras_norm_sq[where N = 32 and f = f])
 qed
 
 end
