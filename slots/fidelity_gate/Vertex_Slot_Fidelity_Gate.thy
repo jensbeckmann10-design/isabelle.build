@@ -104,7 +104,7 @@ definition OUTPUT_CERT :: vertex_fidelity_gate_ausgabe where
 theorem execute_task:
   shows "6 < out_fg_lp_c0 OUTPUT_CERT"
     and "out_fg_lp_c2 OUTPUT_CERT < 0"
-    and "out_fg_lp_eps OUTPUT_CERT = 2547 / 28000"
+    and "out_fg_lp_eps OUTPUT_CERT = 1299 / 14000"
     and "0 < out_fg_lp_eps OUTPUT_CERT \<and> out_fg_lp_eps OUTPUT_CERT < 1 / 10"
     and "out_raw_vorlauf OUTPUT_CERT = 0"
     and "out_boxcar_vorlauf OUTPUT_CERT = 0"
@@ -149,7 +149,7 @@ proof -
     unfolding sel_c0 by (rule fg_kobalt_50c_scheitel_bounds(1))
   show "out_fg_lp_c2 OUTPUT_CERT < 0"
     unfolding sel_c2 by (rule fg_kobalt_50c_scheitel_bounds(2))
-  show "out_fg_lp_eps OUTPUT_CERT = 2547 / 28000"
+  show "out_fg_lp_eps OUTPUT_CERT = 1299 / 14000"
     unfolding sel_eps eps_fg_kobalt_50c_def ..
   show "0 < out_fg_lp_eps OUTPUT_CERT \<and> out_fg_lp_eps OUTPUT_CERT < 1 / 10"
     unfolding sel_eps
