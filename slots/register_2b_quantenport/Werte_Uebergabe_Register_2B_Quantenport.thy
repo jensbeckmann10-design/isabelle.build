@@ -179,8 +179,15 @@ qed
 lemma sum32_idx_sd41_rearrange:
   fixes f :: "nat \<Rightarrow> real"
   shows "sum32_idx f = sum4_idx (\<lambda>r. sum8_idx (\<lambda>s. f (sd41_compose_idx r s)))"
-  unfolding sum32_idx_def sum4_idx_def sum8_idx_def sd41_compose_idx_def
-  by (simp add: ac_simps)
+proof -
+  have e2: "Suc (Suc 0) = (2 :: nat)" by simp
+  have e3: "Suc (Suc (Suc 0)) = (3 :: nat)" by simp
+  have h2: "f (Suc (Suc 0)) = f 2" unfolding e2 ..
+  have h3: "f (Suc (Suc (Suc 0))) = f 3" unfolding e3 ..
+  show ?thesis
+    unfolding sum32_idx_def sum4_idx_def sum8_idx_def sd41_compose_idx_def
+    by (simp add: h2 h3 ac_simps)
+qed
 
 lemma sum8_distrib_right:
   fixes f :: "nat \<Rightarrow> real" and x :: real
@@ -307,8 +314,10 @@ proof -
           using False h_ort0 by blast
         have h_lhs0: "mat32_mul (sd41_AB M) (sd41_AB N) i j = 0"
           unfolding mat32_mul_def by (rule sum32_idx_zero[OF h_ort_k])
+        have h_not_cond: "\<not> (i < 32 \<and> j < 32 \<and> sd41_spec_idx i = sd41_spec_idx j)"
+          using False by blast
         have h_rhs0: "sd41_AB (mat4_mul M N) i j = 0"
-          unfolding sd41_AB_def using False by simp
+          unfolding sd41_AB_def by (rule if_not_P[OF h_not_cond])
         show ?thesis unfolding h_lhs0 h_rhs0 ..
       qed
     next
@@ -317,8 +326,10 @@ proof -
         using False h_out0 by blast
       have h_lhs0: "mat32_mul (sd41_AB M) (sd41_AB N) i j = 0"
         unfolding mat32_mul_def by (rule sum32_idx_zero[OF h_out_k])
+      have h_not_cond: "\<not> (i < 32 \<and> j < 32 \<and> sd41_spec_idx i = sd41_spec_idx j)"
+        using False by blast
       have h_rhs0: "sd41_AB (mat4_mul M N) i j = 0"
-        unfolding sd41_AB_def using False by simp
+        unfolding sd41_AB_def by (rule if_not_P[OF h_not_cond])
       show ?thesis unfolding h_lhs0 h_rhs0 ..
     qed
   qed
@@ -649,12 +660,18 @@ proof -
   have hy0: "0 \<le> ?y0" by simp
   have hy1: "0 \<le> ?y1" by simp
   have hy2: "0 \<le> ?y2" by simp
+  have hf0_eq: "so_lp_slack (- 1) (1 / 4) 1 (- (475563 / 1000)) c0 c1 eps = ((475563 / 1000) - so_port_lin c0 c1 (- (1 / 4))) + eps"
+    unfolding so_lp_slack_def so_port_lin_def by (simp add: algebra_simps)
   have hf0: "0 \<le> so_lp_slack (- 1) (1 / 4) 1 (- (475563 / 1000)) c0 c1 eps"
-    unfolding so_lp_slack_def so_port_lin_def using hw0 by linarith
+    using hw0 unfolding hf0_eq by linarith
+  have hf1_eq: "so_lp_slack 1 (- 1) 0 0 c0 c1 eps = c0 - c1"
+    unfolding so_lp_slack_def by (simp add: algebra_simps)
   have hf1: "0 \<le> so_lp_slack 1 (- 1) 0 0 c0 c1 eps"
-    unfolding so_lp_slack_def using hw1 by linarith
+    using hw1 unfolding hf1_eq by linarith
+  have hf2_eq: "so_lp_slack 1 1 1 (1268519 / 1000) c0 c1 eps = eps - ((1268519 / 1000) - so_port_lin c0 c1 1)"
+    unfolding so_lp_slack_def so_port_lin_def by (simp add: algebra_simps)
   have hf2: "0 \<le> so_lp_slack 1 1 1 (1268519 / 1000) c0 c1 eps"
-    unfolding so_lp_slack_def so_port_lin_def using hw2 by linarith
+    using hw2 unfolding hf2_eq by linarith
   have hm0: "?y0 * (- 1) + ?y1 * 1 + ?y2 * 1 = 0" by simp
   have hm1: "?y0 * (1 / 4) + ?y1 * (- 1) + ?y2 * 1 = 0" by simp
   have he1: "?y0 * 1 + ?y1 * 0 + ?y2 * 1 = 1" by simp
@@ -740,25 +757,46 @@ theorem sd41_32x32_bell_port_complete_separation:
             sd41_bell_signature_32 j_sp (sd41_prod_state rho_phi_minus_hel Spec8),
             sd41_bell_signature_32 j_sp (sd41_prod_state rho_mix_hel Spec8)]"
 proof -
-  have h_sig_eq: "\<And>rho :: mat4_real.
-        (\<And>r c. \<not> (r < 4 \<and> c < 4) \<Longrightarrow> rho r c = 0)
-        \<Longrightarrow> sd41_bell_signature_32 j_sp (sd41_prod_state rho Spec8) = bell_tomo_signature j_sp rho"
-  proof -
-    fix rho :: mat4_real
-    assume h_out: "\<And>r c. \<not> (r < 4 \<and> c < 4) \<Longrightarrow> rho r c = 0"
-    have h_pt: "sd41_ptrace (sd41_prod_state rho Spec8) = rho"
-      by (rule sd41_AB_mul_and_trace_reduction(4)[OF h_spec h_out])
-    show "sd41_bell_signature_32 j_sp (sd41_prod_state rho Spec8) = bell_tomo_signature j_sp rho"
-      unfolding sd41_bell_signature_32_def bell_tomo_signature_def
-                sd41_AB_mul_and_trace_reduction(2) sd41_AB_mul_and_trace_reduction(3) h_pt ..
-  qed
+  have pt1: "sd41_ptrace (sd41_prod_state rho_psi_plus_beth Spec8) = rho_psi_plus_beth"
+    by (rule sd41_AB_mul_and_trace_reduction(4)[OF h_spec rho4_bell_outside_zero(1)])
+  have pt2: "sd41_ptrace (sd41_prod_state rho_psi_minus_beth Spec8) = rho_psi_minus_beth"
+    by (rule sd41_AB_mul_and_trace_reduction(4)[OF h_spec rho4_bell_outside_zero(2)])
+  have pt3: "sd41_ptrace (sd41_prod_state rho_mix_beth Spec8) = rho_mix_beth"
+    by (rule sd41_AB_mul_and_trace_reduction(4)[OF h_spec rho4_bell_outside_zero(3)])
+  have pt4: "sd41_ptrace (sd41_prod_state rho_phi_plus_hel Spec8) = rho_phi_plus_hel"
+    by (rule sd41_AB_mul_and_trace_reduction(4)[OF h_spec rho4_bell_outside_zero(4)])
+  have pt5: "sd41_ptrace (sd41_prod_state rho_phi_minus_hel Spec8) = rho_phi_minus_hel"
+    by (rule sd41_AB_mul_and_trace_reduction(4)[OF h_spec rho4_bell_outside_zero(5)])
+  have pt6: "sd41_ptrace (sd41_prod_state rho_mix_hel Spec8) = rho_mix_hel"
+    by (rule sd41_AB_mul_and_trace_reduction(4)[OF h_spec rho4_bell_outside_zero(6)])
+
+  have s1: "sd41_bell_signature_32 j_sp (sd41_prod_state rho_psi_plus_beth Spec8)
+            = bell_tomo_signature j_sp rho_psi_plus_beth"
+    unfolding sd41_bell_signature_32_def bell_tomo_signature_def
+              sd41_AB_mul_and_trace_reduction(2) sd41_AB_mul_and_trace_reduction(3) pt1 ..
+  have s2: "sd41_bell_signature_32 j_sp (sd41_prod_state rho_psi_minus_beth Spec8)
+            = bell_tomo_signature j_sp rho_psi_minus_beth"
+    unfolding sd41_bell_signature_32_def bell_tomo_signature_def
+              sd41_AB_mul_and_trace_reduction(2) sd41_AB_mul_and_trace_reduction(3) pt2 ..
+  have s3: "sd41_bell_signature_32 j_sp (sd41_prod_state rho_mix_beth Spec8)
+            = bell_tomo_signature j_sp rho_mix_beth"
+    unfolding sd41_bell_signature_32_def bell_tomo_signature_def
+              sd41_AB_mul_and_trace_reduction(2) sd41_AB_mul_and_trace_reduction(3) pt3 ..
+  have s4: "sd41_bell_signature_32 j_sp (sd41_prod_state rho_phi_plus_hel Spec8)
+            = bell_tomo_signature j_sp rho_phi_plus_hel"
+    unfolding sd41_bell_signature_32_def bell_tomo_signature_def
+              sd41_AB_mul_and_trace_reduction(2) sd41_AB_mul_and_trace_reduction(3) pt4 ..
+  have s5: "sd41_bell_signature_32 j_sp (sd41_prod_state rho_phi_minus_hel Spec8)
+            = bell_tomo_signature j_sp rho_phi_minus_hel"
+    unfolding sd41_bell_signature_32_def bell_tomo_signature_def
+              sd41_AB_mul_and_trace_reduction(2) sd41_AB_mul_and_trace_reduction(3) pt5 ..
+  have s6: "sd41_bell_signature_32 j_sp (sd41_prod_state rho_mix_hel Spec8)
+            = bell_tomo_signature j_sp rho_mix_hel"
+    unfolding sd41_bell_signature_32_def bell_tomo_signature_def
+              sd41_AB_mul_and_trace_reduction(2) sd41_AB_mul_and_trace_reduction(3) pt6 ..
+
   show ?thesis
-    unfolding h_sig_eq[OF rho4_bell_outside_zero(1)]
-              h_sig_eq[OF rho4_bell_outside_zero(2)]
-              h_sig_eq[OF rho4_bell_outside_zero(3)]
-              h_sig_eq[OF rho4_bell_outside_zero(4)]
-              h_sig_eq[OF rho4_bell_outside_zero(5)]
-              h_sig_eq[OF rho4_bell_outside_zero(6)]
+    unfolding s1 s2 s3 s4 s5 s6
     by (rule bell_four_states_and_mixtures_complete_separation(9)[OF hj_nz])
 qed
 
