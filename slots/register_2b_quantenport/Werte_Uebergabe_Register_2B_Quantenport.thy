@@ -23,6 +23,12 @@ definition sum8_idx :: "(nat \<Rightarrow> real) \<Rightarrow> real" where
 definition sum32_idx :: "(nat \<Rightarrow> real) \<Rightarrow> real" where
   "sum32_idx f = f 0 + f 1 + f 2 + f 3 + f 4 + f 5 + f 6 + f 7 + f 8 + f 9 + f 10 + f 11 + f 12 + f 13 + f 14 + f 15 + f 16 + f 17 + f 18 + f 19 + f 20 + f 21 + f 22 + f 23 + f 24 + f 25 + f 26 + f 27 + f 28 + f 29 + f 30 + f 31"
 
+lemma sum32_idx_zero:
+  fixes f :: "nat \<Rightarrow> real"
+  assumes "\<And>k. f k = 0"
+  shows "sum32_idx f = 0"
+  unfolding sum32_idx_def using assms by simp
+
 definition mat8_trace :: "mat8_real \<Rightarrow> real" where
   "mat8_trace S = sum8_idx (\<lambda>s. S s s)"
 
@@ -83,8 +89,43 @@ proof -
                    \<and> sd41_compose_idx (sd41_ab_idx i) (sd41_spec_idx i) = i"
   proof -
     assume hi: "i < 32"
-    have h32: "i = 0 \<or> i = 1 \<or> i = 2 \<or> i = 3 \<or> i = 4 \<or> i = 5 \<or> i = 6 \<or> i = 7 \<or> i = 8 \<or> i = 9 \<or> i = 10 \<or> i = 11 \<or> i = 12 \<or> i = 13 \<or> i = 14 \<or> i = 15 \<or> i = 16 \<or> i = 17 \<or> i = 18 \<or> i = 19 \<or> i = 20 \<or> i = 21 \<or> i = 22 \<or> i = 23 \<or> i = 24 \<or> i = 25 \<or> i = 26 \<or> i = 27 \<or> i = 28 \<or> i = 29 \<or> i = 30 \<or> i = 31" using hi by linarith
-    show ?thesis using h32 unfolding sd41_ab_idx_def sd41_spec_idx_def sd41_compose_idx_def by auto
+    have h_16: "i < 16 \<or> 16 \<le> i" by linarith
+    show ?thesis
+    proof (rule disjE[OF h_16])
+      assume h_lt16: "i < 16"
+      have h_08: "i < 8 \<or> 8 \<le> i" by linarith
+      show ?thesis
+      proof (rule disjE[OF h_08])
+        assume "i < 8"
+        then have "i = 0 \<or> i = 1 \<or> i = 2 \<or> i = 3 \<or> i = 4 \<or> i = 5 \<or> i = 6 \<or> i = 7"
+          by linarith
+        then show ?thesis
+          by (elim disjE) (simp_all add: sd41_ab_idx_def sd41_spec_idx_def sd41_compose_idx_def)
+      next
+        assume "8 \<le> i"
+        then have "i = 8 \<or> i = 9 \<or> i = 10 \<or> i = 11 \<or> i = 12 \<or> i = 13 \<or> i = 14 \<or> i = 15"
+          using h_lt16 by linarith
+        then show ?thesis
+          by (elim disjE) (simp_all add: sd41_ab_idx_def sd41_spec_idx_def sd41_compose_idx_def)
+      qed
+    next
+      assume h_ge16: "16 \<le> i"
+      have h_24: "i < 24 \<or> 24 \<le> i" by linarith
+      show ?thesis
+      proof (rule disjE[OF h_24])
+        assume "i < 24"
+        then have "i = 16 \<or> i = 17 \<or> i = 18 \<or> i = 19 \<or> i = 20 \<or> i = 21 \<or> i = 22 \<or> i = 23"
+          using h_ge16 by linarith
+        then show ?thesis
+          by (elim disjE) (simp_all add: sd41_ab_idx_def sd41_spec_idx_def sd41_compose_idx_def)
+      next
+        assume "24 \<le> i"
+        then have "i = 24 \<or> i = 25 \<or> i = 26 \<or> i = 27 \<or> i = 28 \<or> i = 29 \<or> i = 30 \<or> i = 31"
+          using hi by linarith
+        then show ?thesis
+          by (elim disjE) (simp_all add: sd41_ab_idx_def sd41_spec_idx_def sd41_compose_idx_def)
+      qed
+    qed
   qed
   show "\<lbrakk>r < 4; s < 8\<rbrakk> \<Longrightarrow> sd41_compose_idx r s < 32
                          \<and> sd41_ab_idx (sd41_compose_idx r s) = r
@@ -93,7 +134,9 @@ proof -
     assume hr: "r < 4" and hs: "s < 8"
     have hr_c: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using hr by linarith
     have hs_c: "s = 0 \<or> s = 1 \<or> s = 2 \<or> s = 3 \<or> s = 4 \<or> s = 5 \<or> s = 6 \<or> s = 7" using hs by linarith
-    show ?thesis using hr_c hs_c unfolding sd41_compose_idx_def sd41_ab_idx_def sd41_spec_idx_def by auto
+    show ?thesis
+      using hr_c hs_c
+      by (elim disjE) (simp_all add: sd41_compose_idx_def sd41_ab_idx_def sd41_spec_idx_def)
   qed
   show "sd41_compose_idx 0 5 = 18 \<and> sd41_compose_idx 1 5 = 26"
     unfolding sd41_compose_idx_def by simp
@@ -110,6 +153,28 @@ lemma sum8_idx_cong_lt:
   assumes "\<And>s. s < 8 \<Longrightarrow> f s = g s"
   shows "sum8_idx f = sum8_idx g"
   unfolding sum8_idx_def using assms by simp
+
+lemma sum8_idx_delta_left:
+  fixes s0 :: nat and val :: real
+  assumes hs0: "s0 < 8"
+  shows "sum8_idx (\<lambda>s. if s0 = s then val else 0) = val"
+proof -
+  have hs_c: "s0 = 0 \<or> s0 = 1 \<or> s0 = 2 \<or> s0 = 3 \<or> s0 = 4 \<or> s0 = 5 \<or> s0 = 6 \<or> s0 = 7"
+    using hs0 by linarith
+  show ?thesis
+    using hs_c by (elim disjE) (simp_all add: sum8_idx_def)
+qed
+
+lemma sum8_idx_delta_right:
+  fixes s0 :: nat and val :: real
+  assumes hs0: "s0 < 8"
+  shows "sum8_idx (\<lambda>s. if s = s0 then val else 0) = val"
+proof -
+  have hs_c: "s0 = 0 \<or> s0 = 1 \<or> s0 = 2 \<or> s0 = 3 \<or> s0 = 4 \<or> s0 = 5 \<or> s0 = 6 \<or> s0 = 7"
+    using hs0 by linarith
+  show ?thesis
+    using hs_c by (elim disjE) (simp_all add: sum8_idx_def)
+qed
 
 lemma sum32_idx_sd41_rearrange:
   fixes f :: "nat \<Rightarrow> real"
@@ -143,21 +208,37 @@ proof -
   have hi: "sd41_compose_idx r s < 32 \<and> sd41_ab_idx (sd41_compose_idx r s) = r
             \<and> sd41_spec_idx (sd41_compose_idx r s) = s"
     by (rule sd41_index_bijection_and_ket_step(2)[OF hr hs])
-  have h_cell: "\<And>c sc. \<lbrakk>c < 4; sc < 8\<rbrakk> \<Longrightarrow>
-    sd41_AB Op4 (sd41_compose_idx c sc) (sd41_compose_idx r s) = (if sc = s then Op4 c r else 0)"
+  have h_prod: "\<And>c sc. \<lbrakk>c < 4; sc < 8\<rbrakk> \<Longrightarrow>
+    R32 (sd41_compose_idx r s) (sd41_compose_idx c sc)
+    * sd41_AB Op4 (sd41_compose_idx c sc) (sd41_compose_idx r s)
+    = (if sc = s then R32 (sd41_compose_idx r s) (sd41_compose_idx c s) * Op4 c r else 0)"
   proof -
     fix c sc :: nat
     assume hc: "c < 4" and hsc: "sc < 8"
     have hj: "sd41_compose_idx c sc < 32 \<and> sd41_ab_idx (sd41_compose_idx c sc) = c
               \<and> sd41_spec_idx (sd41_compose_idx c sc) = sc"
       by (rule sd41_index_bijection_and_ket_step(2)[OF hc hsc])
-    show "sd41_AB Op4 (sd41_compose_idx c sc) (sd41_compose_idx r s) = (if sc = s then Op4 c r else 0)"
-      unfolding sd41_AB_def using hi hj by simp
+    show "R32 (sd41_compose_idx r s) (sd41_compose_idx c sc)
+          * sd41_AB Op4 (sd41_compose_idx c sc) (sd41_compose_idx r s)
+          = (if sc = s then R32 (sd41_compose_idx r s) (sd41_compose_idx c s) * Op4 c r else 0)"
+    proof (cases "sc = s")
+      case True
+      then show ?thesis unfolding sd41_AB_def using hi hj by simp
+    next
+      case False
+      then show ?thesis unfolding sd41_AB_def using hi hj by simp
+    qed
   qed
-  have hs_c: "s = 0 \<or> s = 1 \<or> s = 2 \<or> s = 3 \<or> s = 4 \<or> s = 5 \<or> s = 6 \<or> s = 7" using hs by linarith
-  show ?thesis
-    unfolding sum32_idx_sd41_rearrange sum4_idx_def sum8_idx_def
-    using hs_c by (auto simp: h_cell)
+  have "sum32_idx (\<lambda>j. R32 (sd41_compose_idx r s) j * sd41_AB Op4 j (sd41_compose_idx r s))
+        = sum4_idx (\<lambda>c. sum8_idx (\<lambda>sc. R32 (sd41_compose_idx r s) (sd41_compose_idx c sc)
+                                       * sd41_AB Op4 (sd41_compose_idx c sc) (sd41_compose_idx r s)))"
+    by (rule sum32_idx_sd41_rearrange)
+  also have "... = sum4_idx (\<lambda>c. sum8_idx (\<lambda>sc.
+                     if sc = s then R32 (sd41_compose_idx r s) (sd41_compose_idx c s) * Op4 c r else 0))"
+    by (intro sum4_idx_cong_lt sum8_idx_cong_lt h_prod)
+  also have "... = sum4_idx (\<lambda>c. R32 (sd41_compose_idx r s) (sd41_compose_idx c s) * Op4 c r)"
+    unfolding sum8_idx_delta_right[OF hs] ..
+  finally show ?thesis .
 qed
 
 theorem sd41_AB_mul_and_trace_reduction:
@@ -183,12 +264,10 @@ proof -
                  \<and> sd41_compose_idx (sd41_ab_idx i) (sd41_spec_idx i) = i"
         by (rule sd41_index_bijection_and_ket_step(1)[OF hi])
       have hsi: "sd41_spec_idx i < 8" using hbi by simp
-      have hsi_c: "sd41_spec_idx i = 0 \<or> sd41_spec_idx i = 1 \<or> sd41_spec_idx i = 2
-                   \<or> sd41_spec_idx i = 3 \<or> sd41_spec_idx i = 4 \<or> sd41_spec_idx i = 5
-                   \<or> sd41_spec_idx i = 6 \<or> sd41_spec_idx i = 7" using hsi by linarith
       show ?thesis
       proof (cases "sd41_spec_idx i = sd41_spec_idx j")
         case True
+        have h_spec_ij: "sd41_spec_idx i = sd41_spec_idx j" by (rule True)
         have hk_eval: "\<And>m s. \<lbrakk>m < 4; s < 8\<rbrakk> \<Longrightarrow>
           sd41_AB M i (sd41_compose_idx m s) * sd41_AB N (sd41_compose_idx m s) j
           = (if sd41_spec_idx i = s then M (sd41_ab_idx i) m * N m (sd41_ab_idx j) else 0)"
@@ -200,24 +279,47 @@ proof -
             by (rule sd41_index_bijection_and_ket_step(2)[OF hm hs])
           show "sd41_AB M i (sd41_compose_idx m s) * sd41_AB N (sd41_compose_idx m s) j
                 = (if sd41_spec_idx i = s then M (sd41_ab_idx i) m * N m (sd41_ab_idx j) else 0)"
-            unfolding sd41_AB_def using hi hj True hms by simp
+          proof (cases "sd41_spec_idx i = s")
+            case True
+            then show ?thesis unfolding sd41_AB_def using hi hj h_spec_ij hms by simp
+          next
+            case False
+            then show ?thesis unfolding sd41_AB_def using hi hj h_spec_ij hms by simp
+          qed
         qed
         have h_rhs: "sd41_AB (mat4_mul M N) i j = mat4_mul M N (sd41_ab_idx i) (sd41_ab_idx j)"
-          unfolding sd41_AB_def using hi hj True by simp
-        show ?thesis
-          unfolding h_rhs mat32_mul_def sum32_idx_sd41_rearrange mat4_mul_def sum4_idx_def sum8_idx_def
-          using hsi_c by (auto simp: hk_eval)
+          unfolding sd41_AB_def using hi hj h_spec_ij by simp
+        have "mat32_mul (sd41_AB M) (sd41_AB N) i j
+              = sum4_idx (\<lambda>m. sum8_idx (\<lambda>s. sd41_AB M i (sd41_compose_idx m s)
+                                            * sd41_AB N (sd41_compose_idx m s) j))"
+          unfolding mat32_mul_def by (rule sum32_idx_sd41_rearrange)
+        also have "... = sum4_idx (\<lambda>m. sum8_idx (\<lambda>s.
+                           if sd41_spec_idx i = s then M (sd41_ab_idx i) m * N m (sd41_ab_idx j) else 0))"
+          by (intro sum4_idx_cong_lt sum8_idx_cong_lt hk_eval)
+        also have "... = sum4_idx (\<lambda>m. M (sd41_ab_idx i) m * N m (sd41_ab_idx j))"
+          unfolding sum8_idx_delta_left[OF hsi] ..
+        also have "... = sd41_AB (mat4_mul M N) i j"
+          unfolding h_rhs mat4_mul_def ..
+        finally show ?thesis .
       next
         case False
-        show ?thesis
-          using False h_ort0[OF False]
-          unfolding mat32_mul_def sum32_idx_def sd41_AB_def by simp
+        have h_ort_k: "\<And>k. sd41_AB M i k * sd41_AB N k j = 0"
+          using False h_ort0 by blast
+        have h_lhs0: "mat32_mul (sd41_AB M) (sd41_AB N) i j = 0"
+          unfolding mat32_mul_def by (rule sum32_idx_zero[OF h_ort_k])
+        have h_rhs0: "sd41_AB (mat4_mul M N) i j = 0"
+          unfolding sd41_AB_def using False by simp
+        show ?thesis unfolding h_lhs0 h_rhs0 ..
       qed
     next
       case False
-      show ?thesis
-        using False h_out0[OF False]
-        unfolding mat32_mul_def sum32_idx_def sd41_AB_def by simp
+      have h_out_k: "\<And>k. sd41_AB M i k * sd41_AB N k j = 0"
+        using False h_out0 by blast
+      have h_lhs0: "mat32_mul (sd41_AB M) (sd41_AB N) i j = 0"
+        unfolding mat32_mul_def by (rule sum32_idx_zero[OF h_out_k])
+      have h_rhs0: "sd41_AB (mat4_mul M N) i j = 0"
+        unfolding sd41_AB_def using False by simp
+      show ?thesis unfolding h_lhs0 h_rhs0 ..
     qed
   qed
 
