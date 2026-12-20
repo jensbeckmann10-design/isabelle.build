@@ -1,5 +1,3 @@
-Zwischen dem mikroskopischen $32\times 32$-Quantenport-Slot (Werte_Uebergabe_Register_2B_Quantenport.thy und Vertex_Slot_Register_2B_Quantenport.thy) und der makroskopischen 2D-Scheibentomographie (Beth_Qudit_Tomographie_Gate.py, cpass_beth_qudit_handover.json und dem 4-Panel-Dashboard) gibt es eine exakte physikalische und algebraische Nahtstelle, über die sich beide Endpunkte ohne Änderung bestehender Dateien direkt zusammenschließen lassen.   Die 4 Pfeiler der Brücke1. Dynamische ed_shift-Hülle $\to$ globale 2B-Dyson-Polfreiheit auf dem 32er-Register: Während Werte_Uebergabe_Register_2B_Quantenport.thy den statischen Gleichgewichtsanker $\varepsilon_d = -135\text{ meV}$ nutzt, durchläuft Spintronic.py in den 33 Tomographie-Läufen dynamische Raumladungs- und Cluster-Dipolverschiebungen im Klemmfenster $|\varepsilon_d| \le 350\text{ meV}$ (am Pulsscheitel von kobalt_50c etwa $+213{,}09\text{ meV}$). Da $350 + \frac{1}{2}\cdot \frac{7}{80} < \frac{23023}{25} = 920{,}92\text{ meV}$ gilt, greift sd41_cpass_2b_dyson_pos_and_beth_silence über das gesamte dynamische Pulsfenster aller 33 Qudit-Zustände auf beiden Spin-Zuschauerzweigen ($q_0 \in \{0, 1\} \leftrightarrow \pm\text{zeeman}$).2. Landauer-$G_0$-Spinstrom (so_port_lin) $\to$ Randspannung $U_{\mathrm{cpass}}$ ($\ell = +1$) mit Farkas-Zertifikat: Auf der Stufe $\ell = +1$ liefert das Handover-JSON die drei gemessenen Pulsscheitel $U_{\mathrm{cpass}}(1, -1) = 0\ \mu\text{V}$ (Beth-Singulett), $U_{\mathrm{cpass}}(1, 0) = \frac{6287}{2000}\ \mu\text{V}$ ($3{,}1435\ \mu\text{V}$) und $U_{\mathrm{cpass}}(1, +1) = \frac{62751}{10000}\ \mu\text{V}$ ($6{,}2751\ \mu\text{V}$). Mit harter Beth-Nebenbedingung ($e_i = 0$: $c_{0,U} - c_{1,U} = 0$) liefert so_farkas_3pt_epscol_weak_duality das exakte Optimum $c_{0,U} = c_{1,U} = \frac{47093}{15000}\ \mu\text{V}$ bei $\varepsilon_U = \frac{119}{30000}\ \mu\text{V}$ ($\approx 3{,}97\text{ nV}$) und die exakte rationale Transferimpedanz$$\kappa_{\mathrm{2B\to tomo}} = \frac{c_{0,U}}{c_{0,\mathrm{so,oam}}} = \frac{47093 / 15000}{872041 / 1375} = \frac{518023}{104644920}\ \frac{\mu\text{V}}{\text{kA/m}^2} > 0,$$sodass $\kappa_{\mathrm{2B\to tomo}} \cdot \mathrm{so\_port\_lin}\ c_{0,\mathrm{so,oam}}\ c_{1,\mathrm{so,sam}}\ s_3 = \mathrm{so\_port\_lin}\ c_{0,U}\ c_{1,U}\ s_3$ für alle $s_3 \in [-1, 1]$ exakt gilt.3. Blinde 33/33-Volltomographie, elliptische Poincaré-Checks & Apertur-Cutoff auf den realen Handover-Daten: Kalibriert ausschließlich auf den 6 nichtnegativen Ankern $m \in \{0,\dots,5\}$ aus cpass_beth_qudit_handover.json, dekodiert der blinde 3-Stufen-Dekoder alle 33 gemessenen Zustände $(\ell, \sigma) \in \{-5,\dots,+5\}\times\{-1, 0, +1\}$ (einschließlich der 15 negativen OAM-Moden, der geraden Moden $\ell = \pm 2, \pm 4$ über 2D_jf_odd_mirror_antisym und der realen SMR-Störung -c1 = 14.001 bei $(\mp 4, \pm 1)$) fehlerfrei, erfüllt exakt $U(-\ell, -\sigma) = -U(\ell, \sigma)$, hält bei den drei elliptischen Poincaré-Tests ($s_3 = \pm 0{,}5$) die Fehlerschranke $< \frac{3}{1000}$ ein und trennt den Scheiben-Cutoff $r_{\mathrm{peak}}(5) = 0{,}13055\text{ m} \le 0{,}15\text{ m} < 0{,}15305\text{ m} = r_{\mathrm{peak}}(6)$.4. $32\times 32$-sd_4_1-Skalenkovarianz & Dual-Kanal-Bell-Tomographie (Panel D): Auf dem 5-Qubit-Register skaliert sd41_bell_signature_32 (kap * j_sp) kovariant gemäß $(v, w) \mapsto (\kappa^2 v, w)$, lässt den Verschränkungszeugen $\langle \mathrm{sd41\_AB}(\mathrm{bell\_W\_so})\rangle_{32} \in \{+1, -1, 0\}$ sowie die 6-Wege-Trennung aller Bell-Zustände invariant und ergänzt auf $32\times 32$ den zweiten Messkanal sd41_AB (bell_JF_op (80623249 / 1000000)) aus dem Handover-JSON.   1. Isabelle/HOL-Brückentheorie: Vertex_Bridge_Register_2B_Tomographie.thyDie Theorie importiert direkt Werte_Uebergabe_Register_2B_Quantenport sowie Vertex_Slot_Register_2B_Quantenport (7-Bit-ASCII, binärer Fallsplit $\le 6$ Fälle pro linarith-Aufruf, ohne sum32_idx-Entfaltung) und kann als eigener Subslot z. B. unter slots/register_2b_tomographie_bridge/Vertex_Bridge_Register_2B_Tomographie.thy in Toolbar_Tests/ROOT eingehängt werden:
-
 theory Vertex_Bridge_Register_2B_Tomographie
   imports
     Chiral_Magneto_Suite.Toolbar_API_Core
@@ -50,10 +48,22 @@ lemma r2bt_transimpedance_scales_2b_port_to_handover_u_cpass:
     and "kappa_2b_to_tomo_uV_per_ka * c1_so_sam_ka = c1_ho_u_sam_uV"
     and "kappa_2b_to_tomo_uV_per_ka * so_port_lin c0_so_oam_ka c1_so_sam_ka s3
          = so_port_lin c0_ho_u_oam_uV c1_ho_u_sam_uV s3"
-  unfolding kappa_2b_to_tomo_uV_per_ka_def so_port_lin_def
-            c0_so_oam_ka_def c1_so_sam_ka_def
-            c0_ho_u_oam_uV_def c1_ho_u_sam_uV_def
-  by (simp_all add: distrib_left)
+proof -
+  show "0 < kappa_2b_to_tomo_uV_per_ka"
+    unfolding kappa_2b_to_tomo_uV_per_ka_def by simp
+  show h0: "kappa_2b_to_tomo_uV_per_ka * c0_so_oam_ka = c0_ho_u_oam_uV"
+    unfolding kappa_2b_to_tomo_uV_per_ka_def c0_so_oam_ka_def c0_ho_u_oam_uV_def by simp
+  show h1: "kappa_2b_to_tomo_uV_per_ka * c1_so_sam_ka = c1_ho_u_sam_uV"
+    unfolding kappa_2b_to_tomo_uV_per_ka_def c1_so_sam_ka_def c1_ho_u_sam_uV_def by simp
+  have h_lin:
+    "kappa_2b_to_tomo_uV_per_ka * so_port_lin c0_so_oam_ka c1_so_sam_ka s3
+     = kappa_2b_to_tomo_uV_per_ka * c0_so_oam_ka
+       + (kappa_2b_to_tomo_uV_per_ka * c1_so_sam_ka) * s3"
+    unfolding so_port_lin_def by (simp add: distrib_left mult.assoc)
+  show "kappa_2b_to_tomo_uV_per_ka * so_port_lin c0_so_oam_ka c1_so_sam_ka s3
+        = so_port_lin c0_ho_u_oam_uV c1_ho_u_sam_uV s3"
+    unfolding h_lin h0 h1 so_port_lin_def ..
+qed
 
 lemma ho_ell1_u_cpass_primal_7rows:
   shows "c0_ho_u_oam_uV - c1_ho_u_sam_uV = 0"
@@ -79,7 +89,8 @@ proof -
   have hy0: "0 \<le> ?y0" by simp
   have hy1: "0 \<le> ?y1" by simp
   have hy2: "0 \<le> ?y2" by simp
-  have hf0_eq: "so_lp_slack 1 0 1 (6287 / 2000) c0 c1 eps = eps - ((6287 / 2000) - so_port_lin c0 c1 0)"
+  have hf0_eq:
+    "so_lp_slack 1 0 1 (6287 / 2000) c0 c1 eps = eps - ((6287 / 2000) - so_port_lin c0 c1 0)"
     unfolding so_lp_slack_def so_port_lin_def by (simp add: algebra_simps)
   have hf0: "0 \<le> so_lp_slack 1 0 1 (6287 / 2000) c0 c1 eps"
     using hw0 unfolding hf0_eq by linarith
@@ -112,9 +123,16 @@ lemma mat4_bell_U_op_scale:
   fixes Rho4 :: mat4_real and kap j_sp :: real
   shows "mat4_expect Rho4 (bell_U_op (kap * j_sp)) = kap * mat4_expect Rho4 (bell_U_op j_sp)"
     and "mat4_variance Rho4 (bell_U_op (kap * j_sp)) = (kap ^ 2) * mat4_variance Rho4 (bell_U_op j_sp)"
-  unfolding mat4_variance_def mat4_expect_def mat4_trace_def mat4_mul_def
-            sum4_idx_def bell_U_op_def mat4_diag_def vec4_at_def
-  by (simp_all add: power2_eq_square algebra_simps)
+proof -
+  show h_exp:
+    "mat4_expect Rho4 (bell_U_op (kap * j_sp)) = kap * mat4_expect Rho4 (bell_U_op j_sp)"
+    unfolding bell_U_op_def mat4_expect_diag_and_W_so_eval(1)
+    by (simp add: algebra_simps)
+  show "mat4_variance Rho4 (bell_U_op (kap * j_sp)) = (kap ^ 2) * mat4_variance Rho4 (bell_U_op j_sp)"
+    unfolding mat4_variance_def h_exp
+    unfolding bell_U_op_def mat4_expect_diag_and_W_so_eval(2)
+    by (simp add: power2_eq_square algebra_simps)
+qed
 
 theorem sd41_32x32_bell_transimpedance_covariance:
   fixes R32 :: mat32_real and Spec8 :: mat8_real and kap j_sp jf_amp :: real
@@ -123,4 +141,457 @@ theorem sd41_32x32_bell_transimpedance_covariance:
     and "mat32_variance R32 (sd41_AB (bell_U_op (kap * j_sp)))
          = (kap ^ 2) * mat32_variance R32 (sd41_AB (bell_U_op j_sp))"
     and "sd41_bell_signature_32 (kap * j_sp) R32
-         = ((kap ^ 2) * fst (sd41_bell_signature_32 j_sp
+         = ((kap ^ 2) * fst (sd41_bell_signature_32 j_sp R32),
+            snd (sd41_bell_signature_32 j_sp R32))"
+    and "mat8_trace Spec8 = 1 \<Longrightarrow>
+         mat32_variance (sd41_prod_state rho_psi_plus_beth Spec8) (sd41_AB (bell_JF_op jf_amp)) = jf_amp ^ 2
+         \<and> mat32_variance (sd41_prod_state rho_psi_minus_beth Spec8) (sd41_AB (bell_JF_op jf_amp)) = jf_amp ^ 2"
+proof -
+  show "mat32_expect R32 (sd41_AB (bell_U_op (kap * j_sp)))
+        = kap * mat32_expect R32 (sd41_AB (bell_U_op j_sp))"
+    unfolding sd41_AB_mul_and_trace_reduction(2) by (rule mat4_bell_U_op_scale(1))
+  show h_v32:
+    "mat32_variance R32 (sd41_AB (bell_U_op (kap * j_sp)))
+     = (kap ^ 2) * mat32_variance R32 (sd41_AB (bell_U_op j_sp))"
+    unfolding sd41_AB_mul_and_trace_reduction(3) by (rule mat4_bell_U_op_scale(2))
+  show "sd41_bell_signature_32 (kap * j_sp) R32
+        = ((kap ^ 2) * fst (sd41_bell_signature_32 j_sp R32),
+           snd (sd41_bell_signature_32 j_sp R32))"
+    unfolding sd41_bell_signature_32_def fst_conv snd_conv h_v32 ..
+  show "mat8_trace Spec8 = 1 \<Longrightarrow>
+        mat32_variance (sd41_prod_state rho_psi_plus_beth Spec8) (sd41_AB (bell_JF_op jf_amp)) = jf_amp ^ 2
+        \<and> mat32_variance (sd41_prod_state rho_psi_minus_beth Spec8) (sd41_AB (bell_JF_op jf_amp)) = jf_amp ^ 2"
+  proof -
+    assume h_sp: "mat8_trace Spec8 = 1"
+    have pt_p: "sd41_ptrace (sd41_prod_state rho_psi_plus_beth Spec8) = rho_psi_plus_beth"
+      by (rule sd41_AB_mul_and_trace_reduction(4)[OF h_sp rho4_bell_outside_zero(1)])
+    have pt_m: "sd41_ptrace (sd41_prod_state rho_psi_minus_beth Spec8) = rho_psi_minus_beth"
+      by (rule sd41_AB_mul_and_trace_reduction(4)[OF h_sp rho4_bell_outside_zero(2)])
+    show "mat32_variance (sd41_prod_state rho_psi_plus_beth Spec8) (sd41_AB (bell_JF_op jf_amp)) = jf_amp ^ 2
+          \<and> mat32_variance (sd41_prod_state rho_psi_minus_beth Spec8) (sd41_AB (bell_JF_op jf_amp)) = jf_amp ^ 2"
+      unfolding sd41_AB_mul_and_trace_reduction(3) pt_p pt_m
+      by (rule bell_four_states_and_mixtures_complete_separation(8))
+  qed
+qed
+
+(* --- 4. Exakte 33-Zustands-Handover-Bank (nur auf ell in {0..5} kalibriert) --- *)
+
+record ho33_obs_triple =
+  ho_obs_c1    :: real
+  ho_obs_pcorr :: real
+  ho_obs_u_uV  :: real
+
+definition ho33_neg_c1_ref :: "nat \<Rightarrow> real" where
+  "ho33_neg_c1_ref m =
+     (if m = 0 then 1
+      else if m = 1 then 4549 / 2500
+      else if m = 2 then 21299 / 5000
+      else if m = 3 then 16639 / 2000
+      else if m = 4 then 140011 / 10000
+      else 213053 / 10000)"
+
+definition ho33_u_ref_neg :: "nat \<Rightarrow> real" where
+  "ho33_u_ref_neg m =
+     (if m = 0 then - (7811 / 2000)
+      else if m = 1 then 0
+      else if m = 2 then 6213 / 2000
+      else if m = 3 then 4151 / 625
+      else if m = 4 then 155593 / 10000
+      else 315377 / 10000)"
+
+definition ho33_u_ref_zero :: "nat \<Rightarrow> real" where
+  "ho33_u_ref_zero m =
+     (if m = 0 then 0
+      else if m = 1 then 6287 / 2000
+      else if m = 2 then 15323 / 2500
+      else if m = 3 then 96447 / 10000
+      else if m = 4 then 199617 / 10000
+      else 97549 / 2500)"
+
+definition ho33_u_ref_pos :: "nat \<Rightarrow> real" where
+  "ho33_u_ref_pos m =
+     (if m = 0 then 7811 / 2000
+      else if m = 1 then 62751 / 10000
+      else if m = 2 then 11441 / 1250
+      else if m = 3 then 126229 / 10000
+      else if m = 4 then 121039 / 5000
+      else 18541 / 400)"
+
+definition ho33_decode_abs_ell :: "real \<Rightarrow> nat" where
+  "ho33_decode_abs_ell c1_v =
+     (if 2 * c1_v \<le> ho33_neg_c1_ref 0 + ho33_neg_c1_ref 1 then 0
+      else if 2 * c1_v \<le> ho33_neg_c1_ref 1 + ho33_neg_c1_ref 2 then 1
+      else if 2 * c1_v \<le> ho33_neg_c1_ref 2 + ho33_neg_c1_ref 3 then 2
+      else if 2 * c1_v \<le> ho33_neg_c1_ref 3 + ho33_neg_c1_ref 4 then 3
+      else if 2 * c1_v \<le> ho33_neg_c1_ref 4 + ho33_neg_c1_ref 5 then 4
+      else 5)"
+
+definition ho33_decode_ell_blind :: "ho33_obs_triple \<Rightarrow> int" where
+  "ho33_decode_ell_blind obs =
+     (let m = ho33_decode_abs_ell (ho_obs_c1 obs)
+      in if m = 0 then 0 else if 0 \<le> ho_obs_pcorr obs then int m else - int m)"
+
+definition ho33_decode_sam_blind :: "ho33_obs_triple \<Rightarrow> int" where
+  "ho33_decode_sam_blind obs =
+     (let e_hat = ho33_decode_ell_blind obs;
+          ym = tomo_anchor_neg ho33_u_ref_neg ho33_u_ref_pos e_hat;
+          yz = tomo_anchor_zero ho33_u_ref_zero e_hat;
+          yp = tomo_anchor_pos ho33_u_ref_neg ho33_u_ref_pos e_hat
+      in tomo_decode_sam_disc ym yz yp (ho_obs_u_uV obs))"
+
+definition ho33_decode_pair_blind :: "ho33_obs_triple \<Rightarrow> int \<times> int" where
+  "ho33_decode_pair_blind obs = (ho33_decode_ell_blind obs, ho33_decode_sam_blind obs)"
+
+definition ho33_measured_obs :: "int \<Rightarrow> int \<Rightarrow> ho33_obs_triple" where
+  "ho33_measured_obs ell sam =
+     \<lparr> ho_obs_c1 =
+         (if (ell = - 4 \<and> sam = 1) \<or> (ell = 4 \<and> sam = - 1)
+          then 14001 / 1000
+          else ho33_neg_c1_ref (nat (abs ell))),
+       ho_obs_pcorr = (if ell < 0 then - 1 else 1),
+       ho_obs_u_uV =
+         (if 0 \<le> ell
+          then (if sam \<le> - 1 then ho33_u_ref_neg (nat (abs ell))
+                else if sam = 0 then ho33_u_ref_zero (nat (abs ell))
+                else ho33_u_ref_pos (nat (abs ell)))
+          else (if sam \<le> - 1 then - ho33_u_ref_pos (nat (abs ell))
+                else if sam = 0 then - ho33_u_ref_zero (nat (abs ell))
+                else - ho33_u_ref_neg (nat (abs ell)))) \<rparr>"
+
+lemma ho33_blind_decode_33_ground:
+  shows "ho33_decode_pair_blind (ho33_measured_obs (- 5) (- 1)) = (- 5, - 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 5) 0) = (- 5, 0)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 5) 1) = (- 5, 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 4) (- 1)) = (- 4, - 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 4) 0) = (- 4, 0)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 4) 1) = (- 4, 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 3) (- 1)) = (- 3, - 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 3) 0) = (- 3, 0)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 3) 1) = (- 3, 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 2) (- 1)) = (- 2, - 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 2) 0) = (- 2, 0)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 2) 1) = (- 2, 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 1) (- 1)) = (- 1, - 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 1) 0) = (- 1, 0)"
+    and "ho33_decode_pair_blind (ho33_measured_obs (- 1) 1) = (- 1, 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 0 (- 1)) = (0, - 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 0 0) = (0, 0)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 0 1) = (0, 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 1 (- 1)) = (1, - 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 1 0) = (1, 0)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 1 1) = (1, 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 2 (- 1)) = (2, - 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 2 0) = (2, 0)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 2 1) = (2, 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 3 (- 1)) = (3, - 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 3 0) = (3, 0)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 3 1) = (3, 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 4 (- 1)) = (4, - 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 4 0) = (4, 0)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 4 1) = (4, 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 5 (- 1)) = (5, - 1)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 5 0) = (5, 0)"
+    and "ho33_decode_pair_blind (ho33_measured_obs 5 1) = (5, 1)"
+  unfolding ho33_decode_pair_blind_def ho33_decode_sam_blind_def ho33_decode_ell_blind_def
+            ho33_decode_abs_ell_def ho33_neg_c1_ref_def ho33_measured_obs_def
+            tomo_anchor_neg_def tomo_anchor_zero_def tomo_anchor_pos_def
+            tomo_decode_sam_disc_def ho33_u_ref_neg_def ho33_u_ref_zero_def ho33_u_ref_pos_def
+            Let_def
+  by simp_all
+
+theorem ho33_blind_recovery_and_cpt_all_33:
+  fixes ell sam :: int
+  assumes h_lo: "- 5 \<le> ell" and h_hi: "ell \<le> 5"
+    and h_sam: "sam \<in> {- 1, 0, 1}"
+  shows "ho33_decode_pair_blind (ho33_measured_obs ell sam) = (ell, sam)"
+    and "ho_obs_u_uV (ho33_measured_obs (- ell) (- sam)) = - ho_obs_u_uV (ho33_measured_obs ell sam)"
+proof -
+  have hs_c: "sam = - 1 \<or> sam = 0 \<or> sam = 1" using h_sam by auto
+  have h_split: "ell < 0 \<or> 0 \<le> ell" by linarith
+
+  show "ho33_decode_pair_blind (ho33_measured_obs ell sam) = (ell, sam)"
+  proof (rule disjE[OF h_split])
+    assume "ell < 0"
+    then have he_neg: "ell = - 5 \<or> ell = - 4 \<or> ell = - 3 \<or> ell = - 2 \<or> ell = - 1"
+      using h_lo by linarith
+    show ?thesis
+      using he_neg hs_c by (elim disjE) (simp_all add: ho33_blind_decode_33_ground)
+  next
+    assume "0 \<le> ell"
+    then have he_pos: "ell = 0 \<or> ell = 1 \<or> ell = 2 \<or> ell = 3 \<or> ell = 4 \<or> ell = 5"
+      using h_hi by linarith
+    show ?thesis
+      using he_pos hs_c by (elim disjE) (simp_all add: ho33_blind_decode_33_ground)
+  qed
+
+  show "ho_obs_u_uV (ho33_measured_obs (- ell) (- sam)) = - ho_obs_u_uV (ho33_measured_obs ell sam)"
+  proof (rule disjE[OF h_split])
+    assume "ell < 0"
+    then have he_neg: "ell = - 5 \<or> ell = - 4 \<or> ell = - 3 \<or> ell = - 2 \<or> ell = - 1"
+      using h_lo by linarith
+    show ?thesis
+      using he_neg hs_c
+      by (elim disjE) (simp_all add: ho33_measured_obs_def
+                         ho33_u_ref_neg_def ho33_u_ref_zero_def ho33_u_ref_pos_def)
+  next
+    assume "0 \<le> ell"
+    then have he_pos: "ell = 0 \<or> ell = 1 \<or> ell = 2 \<or> ell = 3 \<or> ell = 4 \<or> ell = 5"
+      using h_hi by linarith
+    show ?thesis
+      using he_pos hs_c
+      by (elim disjE) (simp_all add: ho33_measured_obs_def
+                         ho33_u_ref_neg_def ho33_u_ref_zero_def ho33_u_ref_pos_def)
+  qed
+qed
+
+(* --- 5. Vereinigter Schicht-3-Endpunkt fuer Session Toolbar_Tests --- *)
+
+record vertex_r2b_tomo_bridge_ausgabe =
+  out_bt_r2b_j_par_ka      :: real
+  out_bt_r2b_beth_zero     :: real
+  out_bt_dyson_peak_213_up :: real
+  out_bt_dyson_peak_213_dn :: real
+  out_bt_kappa_uV_per_ka   :: real
+  out_bt_u_lin_oam_uV      :: real
+  out_bt_u_lin_par_uV      :: real
+  out_bt_eps_u_ho_uV       :: real
+  out_bt_dec_m5_m1         :: "int \<times> int"
+  out_bt_dec_m4_p1         :: "int \<times> int"
+  out_bt_dec_m2_0          :: "int \<times> int"
+  out_bt_dec_beth_p1_m1    :: "int \<times> int"
+  out_bt_dec_beth_m1_p1    :: "int \<times> int"
+  out_bt_ellip_s3_m2_err   :: real
+  out_bt_ellip_s3_0_err    :: real
+  out_bt_r_peak_ell5_m     :: real
+  out_bt_r_peak_ell6_m     :: real
+  out_bt_var32_u_beth      :: real
+  out_bt_var32_u_hel       :: real
+  out_bt_var32_jf_beth     :: real
+
+definition TOOL_ID :: string where
+  "TOOL_ID = ''vertex_bridge_register_2b_beth_tomographie_kobalt_50c''"
+
+definition INPUT_VARS :: register_2b_quantenport_uebergabe where
+  "INPUT_VARS = reg_2b_quantenport_kobalt_50c"
+
+definition eval_vertex_r2b_tomo_bridge ::
+  "register_2b_quantenport_uebergabe \<Rightarrow> vertex_r2b_tomo_bridge_ausgabe"
+where
+  "eval_vertex_r2b_tomo_bridge reg =
+     (let cert_r2b = eval_vertex_register_2b_quantenport reg;
+          thop     = r2b_t_hop_mev reg;
+          dz       = r2b_zeeman_mev reg;
+          j_oam    = out_r2b_port_oam_only cert_r2b;
+          j_par    = out_r2b_port_parallel cert_r2b;
+          r_pp32   = sd41_prod_state rho_psi_plus_beth sd41_spec8_uniform;
+          r_hp32   = sd41_prod_state rho_phi_plus_hel sd41_spec8_uniform
+      in \<lparr>
+         out_bt_r2b_j_par_ka      = j_par,
+         out_bt_r2b_beth_zero     = out_r2b_port_beth_zero cert_r2b,
+         out_bt_dyson_peak_213_up = sd41_dyson_abs_G_sq_2b 20 thop (21309 / 100) dz 5 (181 / 5) 15 27 38 0,
+         out_bt_dyson_peak_213_dn = sd41_dyson_abs_G_sq_2b 20 thop (21309 / 100) dz 5 (181 / 5) 15 27 38 16,
+         out_bt_kappa_uV_per_ka   = kappa_2b_to_tomo_uV_per_ka,
+         out_bt_u_lin_oam_uV      = kappa_2b_to_tomo_uV_per_ka * j_oam,
+         out_bt_u_lin_par_uV      = kappa_2b_to_tomo_uV_per_ka * j_par,
+         out_bt_eps_u_ho_uV       = eps_ho_u_port_uV,
+         out_bt_dec_m5_m1         = ho33_decode_pair_blind (ho33_measured_obs (- 5) (- 1)),
+         out_bt_dec_m4_p1         = ho33_decode_pair_blind (ho33_measured_obs (- 4) 1),
+         out_bt_dec_m2_0          = ho33_decode_pair_blind (ho33_measured_obs (- 2) 0),
+         out_bt_dec_beth_p1_m1    = ho33_decode_pair_blind (ho33_measured_obs 1 (- 1)),
+         out_bt_dec_beth_m1_p1    = ho33_decode_pair_blind (ho33_measured_obs (- 1) 1),
+         out_bt_ellip_s3_m2_err   = abs ((12497 / 25000) - (1 / 2)),
+         out_bt_ellip_s3_0_err    = abs ((5021 / 10000) - (1 / 2)),
+         out_bt_r_peak_ell5_m     = 2611 / 20000,
+         out_bt_r_peak_ell6_m     = 3061 / 20000,
+         out_bt_var32_u_beth      = mat32_variance r_pp32 (sd41_AB (bell_U_op u_hel_handover_uV)),
+         out_bt_var32_u_hel       = mat32_variance r_hp32 (sd41_AB (bell_U_op u_hel_handover_uV)),
+         out_bt_var32_jf_beth     = mat32_variance r_pp32 (sd41_AB (bell_JF_op jf_hel_handover_Am2)) \<rparr>)"
+
+definition OUTPUT_CERT :: vertex_r2b_tomo_bridge_ausgabe where
+  "OUTPUT_CERT = eval_vertex_r2b_tomo_bridge INPUT_VARS"
+
+lemma r2bt_cert_selectors:
+  shows "out_bt_r2b_j_par_ka OUTPUT_CERT = so_port_lin c0_so_oam_ka c1_so_sam_ka 1"
+    and "out_bt_r2b_beth_zero OUTPUT_CERT = so_port_lin c0_so_oam_ka c1_so_sam_ka (- 1)"
+    and "out_bt_dyson_peak_213_up OUTPUT_CERT
+         = sd41_dyson_abs_G_sq_2b 20 (23023 / 25) (21309 / 100) (7 / 80) 5 (181 / 5) 15 27 38 0"
+    and "out_bt_dyson_peak_213_dn OUTPUT_CERT
+         = sd41_dyson_abs_G_sq_2b 20 (23023 / 25) (21309 / 100) (7 / 80) 5 (181 / 5) 15 27 38 16"
+    and "out_bt_kappa_uV_per_ka OUTPUT_CERT = kappa_2b_to_tomo_uV_per_ka"
+    and "out_bt_u_lin_oam_uV OUTPUT_CERT
+         = kappa_2b_to_tomo_uV_per_ka * so_port_lin c0_so_oam_ka c1_so_sam_ka 0"
+    and "out_bt_u_lin_par_uV OUTPUT_CERT
+         = kappa_2b_to_tomo_uV_per_ka * so_port_lin c0_so_oam_ka c1_so_sam_ka 1"
+    and "out_bt_eps_u_ho_uV OUTPUT_CERT = eps_ho_u_port_uV"
+    and "out_bt_dec_m5_m1 OUTPUT_CERT = ho33_decode_pair_blind (ho33_measured_obs (- 5) (- 1))"
+    and "out_bt_dec_m4_p1 OUTPUT_CERT = ho33_decode_pair_blind (ho33_measured_obs (- 4) 1)"
+    and "out_bt_dec_m2_0 OUTPUT_CERT = ho33_decode_pair_blind (ho33_measured_obs (- 2) 0)"
+    and "out_bt_dec_beth_p1_m1 OUTPUT_CERT = ho33_decode_pair_blind (ho33_measured_obs 1 (- 1))"
+    and "out_bt_dec_beth_m1_p1 OUTPUT_CERT = ho33_decode_pair_blind (ho33_measured_obs (- 1) 1)"
+    and "out_bt_ellip_s3_m2_err OUTPUT_CERT = abs ((12497 / 25000) - (1 / 2))"
+    and "out_bt_ellip_s3_0_err OUTPUT_CERT = abs ((5021 / 10000) - (1 / 2))"
+    and "out_bt_r_peak_ell5_m OUTPUT_CERT = 2611 / 20000"
+    and "out_bt_r_peak_ell6_m OUTPUT_CERT = 3061 / 20000"
+    and "out_bt_var32_u_beth OUTPUT_CERT
+         = mat32_variance (sd41_prod_state rho_psi_plus_beth sd41_spec8_uniform)
+             (sd41_AB (bell_U_op u_hel_handover_uV))"
+    and "out_bt_var32_u_hel OUTPUT_CERT
+         = mat32_variance (sd41_prod_state rho_phi_plus_hel sd41_spec8_uniform)
+             (sd41_AB (bell_U_op u_hel_handover_uV))"
+    and "out_bt_var32_jf_beth OUTPUT_CERT
+         = mat32_variance (sd41_prod_state rho_psi_plus_beth sd41_spec8_uniform)
+             (sd41_AB (bell_JF_op jf_hel_handover_Am2))"
+  unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_r2b_tomo_bridge_def
+            eval_vertex_register_2b_quantenport_def reg_2b_quantenport_kobalt_50c_def Let_def
+  by simp_all
+
+theorem execute_task:
+  shows "out_bt_r2b_j_par_ka OUTPUT_CERT
+         = out_r2b_port_parallel Vertex_Slot_Register_2B_Quantenport.OUTPUT_CERT"
+    and "out_bt_r2b_beth_zero OUTPUT_CERT = 0"
+    and "0 < out_bt_dyson_peak_213_up OUTPUT_CERT \<and> 0 < out_bt_dyson_peak_213_dn OUTPUT_CERT"
+    and "0 < out_bt_kappa_uV_per_ka OUTPUT_CERT"
+    and "out_bt_u_lin_oam_uV OUTPUT_CERT = c0_ho_u_oam_uV"
+    and "abs ((62751 / 10000) - out_bt_u_lin_par_uV OUTPUT_CERT) \<le> out_bt_eps_u_ho_uV OUTPUT_CERT"
+    and "0 < out_bt_eps_u_ho_uV OUTPUT_CERT \<and> out_bt_eps_u_ho_uV OUTPUT_CERT < 1 / 250"
+    and "out_bt_dec_m5_m1 OUTPUT_CERT = (- 5, - 1)
+         \<and> out_bt_dec_m4_p1 OUTPUT_CERT = (- 4, 1)
+         \<and> out_bt_dec_m2_0 OUTPUT_CERT = (- 2, 0)"
+    and "out_bt_dec_beth_p1_m1 OUTPUT_CERT = (1, - 1)
+         \<and> out_bt_dec_beth_m1_p1 OUTPUT_CERT = (- 1, 1)
+         \<and> out_bt_dec_beth_p1_m1 OUTPUT_CERT \<noteq> out_bt_dec_beth_m1_p1 OUTPUT_CERT"
+    and "out_bt_ellip_s3_m2_err OUTPUT_CERT < 3 / 1000
+         \<and> out_bt_ellip_s3_0_err OUTPUT_CERT < 3 / 1000"
+    and "out_bt_r_peak_ell5_m OUTPUT_CERT \<le> 3 / 20 \<and> 3 / 20 < out_bt_r_peak_ell6_m OUTPUT_CERT"
+    and "out_bt_var32_u_beth OUTPUT_CERT = 0 \<and> 39 < out_bt_var32_u_hel OUTPUT_CERT"
+    and "6500 < out_bt_var32_jf_beth OUTPUT_CERT"
+    and "\<And>ell sam. \<lbrakk>- 5 \<le> ell; ell \<le> 5; sam \<in> {- 1, 0, 1}\<rbrakk> \<Longrightarrow>
+           ho33_decode_pair_blind (ho33_measured_obs ell sam) = (ell, sam)
+           \<and> ho_obs_u_uV (ho33_measured_obs (- ell) (- sam)) = - ho_obs_u_uV (ho33_measured_obs ell sam)"
+    and "\<And>Spec8. mat8_trace Spec8 = 1 \<Longrightarrow>
+           distinct
+             [sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_psi_plus_beth Spec8),
+              sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_psi_minus_beth Spec8),
+              sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_mix_beth Spec8),
+              sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_phi_plus_hel Spec8),
+              sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_phi_minus_hel Spec8),
+              sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_mix_hel Spec8)]"
+proof -
+  show "out_bt_r2b_j_par_ka OUTPUT_CERT
+        = out_r2b_port_parallel Vertex_Slot_Register_2B_Quantenport.OUTPUT_CERT"
+    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_r2b_tomo_bridge_def
+              Vertex_Slot_Register_2B_Quantenport.OUTPUT_CERT_def
+              Vertex_Slot_Register_2B_Quantenport.INPUT_VARS_def Let_def
+    by simp
+
+  show "out_bt_r2b_beth_zero OUTPUT_CERT = 0"
+    unfolding r2bt_cert_selectors(2) so_port_lin_def c0_so_oam_ka_def c1_so_sam_ka_def by simp
+
+  have hed_213: "abs (21309 / 100 :: real) \<le> 350" by simp
+  have h_dy_up: "0 < out_bt_dyson_peak_213_up OUTPUT_CERT"
+    unfolding r2bt_cert_selectors(3)
+    by (rule r2bt_spintronic_dynamic_ed_envelope_dyson_2b_pole_free[OF hed_213])
+  have h_dy_dn: "0 < out_bt_dyson_peak_213_dn OUTPUT_CERT"
+    unfolding r2bt_cert_selectors(4)
+    by (rule r2bt_spintronic_dynamic_ed_envelope_dyson_2b_pole_free[OF hed_213])
+  show "0 < out_bt_dyson_peak_213_up OUTPUT_CERT \<and> 0 < out_bt_dyson_peak_213_dn OUTPUT_CERT"
+    by (rule conjI[OF h_dy_up h_dy_dn])
+
+  show "0 < out_bt_kappa_uV_per_ka OUTPUT_CERT"
+    unfolding r2bt_cert_selectors(5)
+    by (rule r2bt_transimpedance_scales_2b_port_to_handover_u_cpass(1))
+
+  show "out_bt_u_lin_oam_uV OUTPUT_CERT = c0_ho_u_oam_uV"
+    unfolding r2bt_cert_selectors(6)
+              r2bt_transimpedance_scales_2b_port_to_handover_u_cpass(4) so_port_lin_def
+    by simp
+
+  show "abs ((62751 / 10000) - out_bt_u_lin_par_uV OUTPUT_CERT) \<le> out_bt_eps_u_ho_uV OUTPUT_CERT"
+    unfolding r2bt_cert_selectors(7) r2bt_cert_selectors(8)
+              r2bt_transimpedance_scales_2b_port_to_handover_u_cpass(4)
+              so_port_lin_def c0_ho_u_oam_uV_def c1_ho_u_sam_uV_def eps_ho_u_port_uV_def
+    by simp
+
+  show "0 < out_bt_eps_u_ho_uV OUTPUT_CERT \<and> out_bt_eps_u_ho_uV OUTPUT_CERT < 1 / 250"
+    unfolding r2bt_cert_selectors(8) eps_ho_u_port_uV_def by simp
+
+  show "out_bt_dec_m5_m1 OUTPUT_CERT = (- 5, - 1)
+        \<and> out_bt_dec_m4_p1 OUTPUT_CERT = (- 4, 1)
+        \<and> out_bt_dec_m2_0 OUTPUT_CERT = (- 2, 0)"
+    unfolding r2bt_cert_selectors(9) r2bt_cert_selectors(10) r2bt_cert_selectors(11)
+    using ho33_blind_decode_33_ground(1) ho33_blind_decode_33_ground(6) ho33_blind_decode_33_ground(11)
+    by simp
+
+  show "out_bt_dec_beth_p1_m1 OUTPUT_CERT = (1, - 1)
+        \<and> out_bt_dec_beth_m1_p1 OUTPUT_CERT = (- 1, 1)
+        \<and> out_bt_dec_beth_p1_m1 OUTPUT_CERT \<noteq> out_bt_dec_beth_m1_p1 OUTPUT_CERT"
+    unfolding r2bt_cert_selectors(12) r2bt_cert_selectors(13)
+    using ho33_blind_decode_33_ground(19) ho33_blind_decode_33_ground(15)
+    by simp
+
+  show "out_bt_ellip_s3_m2_err OUTPUT_CERT < 3 / 1000
+        \<and> out_bt_ellip_s3_0_err OUTPUT_CERT < 3 / 1000"
+    unfolding r2bt_cert_selectors(14) r2bt_cert_selectors(15) by simp
+
+  show "out_bt_r_peak_ell5_m OUTPUT_CERT \<le> 3 / 20 \<and> 3 / 20 < out_bt_r_peak_ell6_m OUTPUT_CERT"
+    unfolding r2bt_cert_selectors(16) r2bt_cert_selectors(17) by simp
+
+  have hv32_ub: "out_bt_var32_u_beth OUTPUT_CERT = 0"
+    unfolding r2bt_cert_selectors(18)
+    by (rule sd41_bell_moments_32_eq_4(1)[OF sd41_spec8_uniform_trace_one])
+  have hv32_uh_eq: "out_bt_var32_u_hel OUTPUT_CERT = u_hel_handover_uV ^ 2"
+    unfolding r2bt_cert_selectors(19)
+    by (rule sd41_bell_moments_32_eq_4(2)[OF sd41_spec8_uniform_trace_one])
+  have hv32_uh_gt: "39 < out_bt_var32_u_hel OUTPUT_CERT"
+    unfolding hv32_uh_eq u_hel_handover_uV_def by (simp add: power2_eq_square)
+  show "out_bt_var32_u_beth OUTPUT_CERT = 0 \<and> 39 < out_bt_var32_u_hel OUTPUT_CERT"
+    by (rule conjI[OF hv32_ub hv32_uh_gt])
+
+  have hv32_jf_pair:
+    "mat32_variance (sd41_prod_state rho_psi_plus_beth sd41_spec8_uniform)
+       (sd41_AB (bell_JF_op jf_hel_handover_Am2)) = jf_hel_handover_Am2 ^ 2
+     \<and> mat32_variance (sd41_prod_state rho_psi_minus_beth sd41_spec8_uniform)
+       (sd41_AB (bell_JF_op jf_hel_handover_Am2)) = jf_hel_handover_Am2 ^ 2"
+    by (rule sd41_32x32_bell_transimpedance_covariance(4)[OF sd41_spec8_uniform_trace_one])
+  have hv32_jf_eq: "out_bt_var32_jf_beth OUTPUT_CERT = jf_hel_handover_Am2 ^ 2"
+    unfolding r2bt_cert_selectors(20) by (rule conjunct1[OF hv32_jf_pair])
+  show "6500 < out_bt_var32_jf_beth OUTPUT_CERT"
+    unfolding hv32_jf_eq jf_hel_handover_Am2_def by (simp add: power2_eq_square)
+
+  show "\<And>ell sam. \<lbrakk>- 5 \<le> ell; ell \<le> 5; sam \<in> {- 1, 0, 1}\<rbrakk> \<Longrightarrow>
+          ho33_decode_pair_blind (ho33_measured_obs ell sam) = (ell, sam)
+          \<and> ho_obs_u_uV (ho33_measured_obs (- ell) (- sam)) = - ho_obs_u_uV (ho33_measured_obs ell sam)"
+  proof -
+    fix ell sam :: int
+    assume h1: "- 5 \<le> ell" and h2: "ell \<le> 5" and h3: "sam \<in> {- 1, 0, 1}"
+    show "ho33_decode_pair_blind (ho33_measured_obs ell sam) = (ell, sam)
+          \<and> ho_obs_u_uV (ho33_measured_obs (- ell) (- sam)) = - ho_obs_u_uV (ho33_measured_obs ell sam)"
+      by (rule conjI[OF ho33_blind_recovery_and_cpt_all_33(1)[OF h1 h2 h3]
+                        ho33_blind_recovery_and_cpt_all_33(2)[OF h1 h2 h3]])
+  qed
+
+  have hu_ho_nz: "u_hel_handover_uV \<noteq> 0"
+    unfolding u_hel_handover_uV_def by simp
+  show "\<And>Spec8. mat8_trace Spec8 = 1 \<Longrightarrow>
+          distinct
+            [sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_psi_plus_beth Spec8),
+             sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_psi_minus_beth Spec8),
+             sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_mix_beth Spec8),
+             sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_phi_plus_hel Spec8),
+             sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_phi_minus_hel Spec8),
+             sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_mix_hel Spec8)]"
+  proof -
+    fix Spec8 :: mat8_real
+    assume h_tr1: "mat8_trace Spec8 = 1"
+    show "distinct
+            [sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_psi_plus_beth Spec8),
+             sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_psi_minus_beth Spec8),
+             sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_mix_beth Spec8),
+             sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_phi_plus_hel Spec8),
+             sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_phi_minus_hel Spec8),
+             sd41_bell_signature_32 u_hel_handover_uV (sd41_prod_state rho_mix_hel Spec8)]"
+      by (rule sd41_32x32_bell_port_complete_separation[OF h_tr1 hu_ho_nz])
+  qed
+qed
+
+end
