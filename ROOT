@@ -114,6 +114,8 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     Werte_Uebergabe_Register_2B_Quantenport
     Vertex_Slot_Register_2B_Quantenport
 
+    Vertex_Bridge_Register_2B_Tomographie
+
     (* --- 13. Subslot Front Back Daempfung (slots/grin_faser/) --- *)
     Werte_Uebergabe_Grin_Faser
     Vertex_Slot_Grin_Faser
