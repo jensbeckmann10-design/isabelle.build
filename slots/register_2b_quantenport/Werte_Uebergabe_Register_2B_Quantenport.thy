@@ -396,8 +396,10 @@ proof -
       show ?thesis unfolding h_ev h_fac h_tr1 by simp
     next
       case False
+      have h_lhs: "sd41_ptrace (sd41_prod_state Rho4 Spec8) r c = 0"
+        unfolding sd41_ptrace_def by (rule if_not_P[OF False])
       have h_z: "Rho4 r c = 0" by (rule h_out[OF False])
-      show ?thesis unfolding sd41_ptrace_def h_z using False by simp
+      show ?thesis unfolding h_lhs h_z ..
     qed
   qed
 qed
