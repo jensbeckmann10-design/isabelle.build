@@ -125,8 +125,14 @@ proof -
       using hr_pos by linarith
     have h_mul: "(g ^ 2) * (1 - real_of_int ell) < (g ^ 2) * (1 + real_of_int ell)"
       by (rule mult_strict_left_mono[OF h_diff hg2])
+    have h_neg: "- ((g ^ 2) * (1 + real_of_int ell)) < - ((g ^ 2) * (1 - real_of_int ell))"
+      using h_mul by linarith
+    have h_lhs: "grin_vec_dbeta_sq g ell 1 = - ((g ^ 2) * (1 + real_of_int ell))"
+      unfolding grin_vec_dbeta_sq_def by (simp add: algebra_simps)
+    have h_rhs: "grin_vec_dbeta_sq g ell (- 1) = - ((g ^ 2) * (1 - real_of_int ell))"
+      unfolding grin_vec_dbeta_sq_def by (simp add: algebra_simps)
     show "grin_vec_dbeta_sq g ell 1 < grin_vec_dbeta_sq g ell (- 1)"
-      unfolding grin_vec_dbeta_sq_def using h_mul by linarith
+      unfolding h_lhs h_rhs by (rule h_neg)
   qed
 qed
 
