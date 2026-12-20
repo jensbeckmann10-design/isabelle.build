@@ -107,3 +107,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
    (* --- 11. Subslot Front Back Daempfung (slots/front_back_daempfung/) --- *)
     Werte_Uebergabe_Front_Back_Daempfung
     Vertex_Slot_Front_Back_Daempfung
+
+   (* --- 12. Subslot Register 2B Quantenport (slots/register_2b_quantenport/) --- *)
+    Werte_Uebergabe_Register_2B_Quantenport
+    Vertex_Slot_Register_2B_Quantenport
