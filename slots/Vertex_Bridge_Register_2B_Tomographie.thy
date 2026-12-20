@@ -62,7 +62,9 @@ proof -
     unfolding so_port_lin_def by (simp add: distrib_left mult.assoc)
   show "kappa_2b_to_tomo_uV_per_ka * so_port_lin c0_so_oam_ka c1_so_sam_ka s3
         = so_port_lin c0_ho_u_oam_uV c1_ho_u_sam_uV s3"
-    unfolding h_lin h0 h1 so_port_lin_def ..
+    unfolding h_lin
+    unfolding h0 h1
+    unfolding so_port_lin_def ..
 qed
 
 lemma ho_ell1_u_cpass_primal_7rows:
@@ -129,7 +131,8 @@ proof -
     unfolding bell_U_op_def mat4_expect_diag_and_W_so_eval(1)
     by (simp add: algebra_simps)
   show "mat4_variance Rho4 (bell_U_op (kap * j_sp)) = (kap ^ 2) * mat4_variance Rho4 (bell_U_op j_sp)"
-    unfolding mat4_variance_def h_exp
+    unfolding mat4_variance_def
+    unfolding h_exp
     unfolding bell_U_op_def mat4_expect_diag_and_W_so_eval(2)
     by (simp add: power2_eq_square algebra_simps)
 qed
@@ -157,7 +160,8 @@ proof -
   show "sd41_bell_signature_32 (kap * j_sp) R32
         = ((kap ^ 2) * fst (sd41_bell_signature_32 j_sp R32),
            snd (sd41_bell_signature_32 j_sp R32))"
-    unfolding sd41_bell_signature_32_def fst_conv snd_conv h_v32 ..
+    unfolding sd41_bell_signature_32_def fst_conv snd_conv
+    unfolding h_v32 ..
   show "mat8_trace Spec8 = 1 \<Longrightarrow>
         mat32_variance (sd41_prod_state rho_psi_plus_beth Spec8) (sd41_AB (bell_JF_op jf_amp)) = jf_amp ^ 2
         \<and> mat32_variance (sd41_prod_state rho_psi_minus_beth Spec8) (sd41_AB (bell_JF_op jf_amp)) = jf_amp ^ 2"
@@ -169,7 +173,8 @@ proof -
       by (rule sd41_AB_mul_and_trace_reduction(4)[OF h_sp rho4_bell_outside_zero(2)])
     show "mat32_variance (sd41_prod_state rho_psi_plus_beth Spec8) (sd41_AB (bell_JF_op jf_amp)) = jf_amp ^ 2
           \<and> mat32_variance (sd41_prod_state rho_psi_minus_beth Spec8) (sd41_AB (bell_JF_op jf_amp)) = jf_amp ^ 2"
-      unfolding sd41_AB_mul_and_trace_reduction(3) pt_p pt_m
+      unfolding sd41_AB_mul_and_trace_reduction(3)
+      unfolding pt_p pt_m
       by (rule bell_four_states_and_mixtures_complete_separation(8))
   qed
 qed
@@ -485,7 +490,9 @@ proof -
     by simp
 
   show "out_bt_r2b_beth_zero OUTPUT_CERT = 0"
-    unfolding r2bt_cert_selectors(2) so_port_lin_def c0_so_oam_ka_def c1_so_sam_ka_def by simp
+    unfolding r2bt_cert_selectors(2)
+    unfolding so_port_lin_def c0_so_oam_ka_def c1_so_sam_ka_def
+    by simp
 
   have hed_213: "abs (21309 / 100 :: real) \<le> 350" by simp
   have h_dy_up: "0 < out_bt_dyson_peak_213_up OUTPUT_CERT"
@@ -503,17 +510,20 @@ proof -
 
   show "out_bt_u_lin_oam_uV OUTPUT_CERT = c0_ho_u_oam_uV"
     unfolding r2bt_cert_selectors(6)
-              r2bt_transimpedance_scales_2b_port_to_handover_u_cpass(4) so_port_lin_def
+    unfolding r2bt_transimpedance_scales_2b_port_to_handover_u_cpass(4)
+    unfolding so_port_lin_def
     by simp
 
   show "abs ((62751 / 10000) - out_bt_u_lin_par_uV OUTPUT_CERT) \<le> out_bt_eps_u_ho_uV OUTPUT_CERT"
     unfolding r2bt_cert_selectors(7) r2bt_cert_selectors(8)
-              r2bt_transimpedance_scales_2b_port_to_handover_u_cpass(4)
-              so_port_lin_def c0_ho_u_oam_uV_def c1_ho_u_sam_uV_def eps_ho_u_port_uV_def
+    unfolding r2bt_transimpedance_scales_2b_port_to_handover_u_cpass(4)
+    unfolding so_port_lin_def c0_ho_u_oam_uV_def c1_ho_u_sam_uV_def eps_ho_u_port_uV_def
     by simp
 
   show "0 < out_bt_eps_u_ho_uV OUTPUT_CERT \<and> out_bt_eps_u_ho_uV OUTPUT_CERT < 1 / 250"
-    unfolding r2bt_cert_selectors(8) eps_ho_u_port_uV_def by simp
+    unfolding r2bt_cert_selectors(8)
+    unfolding eps_ho_u_port_uV_def
+    by simp
 
   show "out_bt_dec_m5_m1 OUTPUT_CERT = (- 5, - 1)
         \<and> out_bt_dec_m4_p1 OUTPUT_CERT = (- 4, 1)
@@ -543,7 +553,8 @@ proof -
     unfolding r2bt_cert_selectors(19)
     by (rule sd41_bell_moments_32_eq_4(2)[OF sd41_spec8_uniform_trace_one])
   have hv32_uh_gt: "39 < out_bt_var32_u_hel OUTPUT_CERT"
-    unfolding hv32_uh_eq u_hel_handover_uV_def by (simp add: power2_eq_square)
+    unfolding hv32_uh_eq
+    unfolding u_hel_handover_uV_def by (simp add: power2_eq_square)
   show "out_bt_var32_u_beth OUTPUT_CERT = 0 \<and> 39 < out_bt_var32_u_hel OUTPUT_CERT"
     by (rule conjI[OF hv32_ub hv32_uh_gt])
 
@@ -556,7 +567,8 @@ proof -
   have hv32_jf_eq: "out_bt_var32_jf_beth OUTPUT_CERT = jf_hel_handover_Am2 ^ 2"
     unfolding r2bt_cert_selectors(20) by (rule conjunct1[OF hv32_jf_pair])
   show "6500 < out_bt_var32_jf_beth OUTPUT_CERT"
-    unfolding hv32_jf_eq jf_hel_handover_Am2_def by (simp add: power2_eq_square)
+    unfolding hv32_jf_eq
+    unfolding jf_hel_handover_Am2_def by (simp add: power2_eq_square)
 
   show "\<And>ell sam. \<lbrakk>- 5 \<le> ell; ell \<le> 5; sam \<in> {- 1, 0, 1}\<rbrakk> \<Longrightarrow>
           ho33_decode_pair_blind (ho33_measured_obs ell sam) = (ell, sam)
