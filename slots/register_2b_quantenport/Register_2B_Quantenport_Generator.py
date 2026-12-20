@@ -638,8 +638,10 @@ proof -
       show ?thesis unfolding h_ev h_fac h_tr1 by simp
     next
       case False
+      have h_lhs: "sd41_ptrace (sd41_prod_state Rho4 Spec8) r c = 0"
+        unfolding sd41_ptrace_def by (rule if_not_P[OF False])
       have h_z: "Rho4 r c = 0" by (rule h_out[OF False])
-      show ?thesis unfolding sd41_ptrace_def h_z using False by simp
+      show ?thesis unfolding h_lhs h_z ..
     qed
   qed
 qed
@@ -1286,9 +1288,12 @@ proof -
     unfolding sel_tr8 by (rule sd41_spec8_uniform_trace_one)
 
   (* 3. CPASS Teil 2B: Dyson-Polfreiheit & Beth-Stummschaltung auf beiden Spinzweigen *)
-  have h_r0: "sd41_ab_idx 0 \<in> {0, 3}" unfolding sd41_ab_idx_def by simp
-  have h_r1: "sd41_ab_idx 26 \<in> {1, 2}" unfolding sd41_ab_idx_def by simp
-  have h_r2: "sd41_ab_idx 19 \<in> {1, 2}" unfolding sd41_ab_idx_def by simp
+  have h_ab0: "sd41_ab_idx 0 = 0" unfolding sd41_ab_idx_def by simp
+  have h_ab26: "sd41_ab_idx 26 = 1" unfolding sd41_ab_idx_def by simp
+  have h_ab19: "sd41_ab_idx 19 = 2" unfolding sd41_ab_idx_def by simp
+  have h_r0: "sd41_ab_idx 0 \<in> {0, 3}" unfolding h_ab0 by simp
+  have h_r1: "sd41_ab_idx 26 \<in> {1, 2}" unfolding h_ab26 by simp
+  have h_r2: "sd41_ab_idx 19 \<in> {1, 2}" unfolding h_ab19 by simp
   have ht_pos: "(0 :: real) < 23023 / 25" by simp
   have h_gap: "abs (- 135 :: real) + (1 / 2) * abs (7 / 80 :: real) < 23023 / 25" by simp
 
@@ -1313,6 +1318,17 @@ proof -
   show "0 < out_r2b_dyson_in_up OUTPUT_CERT \<and> 0 < out_r2b_dyson_in_dn OUTPUT_CERT"
     by (rule conjI[OF h_din_up h_din_dn])
 
+  have hout_724: "\<not> in_open_band_1d (- 724 / 5) (23023 / 25)"
+    unfolding in_open_band_1d_def by simp
+  have hnb_up_724: "abs ((- 135 :: real) - (1 / 2) * (7 / 80)) < 23023 / 25" by simp
+  have h_sig_out0:
+    "\<And>w. kb_sigma_ph_born_guarded (- 724 / 5) (23023 / 25) 0 0 0 w (181 / 5) 15 27 38 = 0"
+    by (rule cpass_dyson_out_of_band_bounded(1)[OF ht_pos hout_724 hnb_up_724])
+  have hz_0: "sd41_zeeman_branch (7 / 80) 0 = 7 / 80"
+    unfolding sd41_zeeman_branch_def by simp
+  have hz_16: "sd41_zeeman_branch (7 / 80) 16 = - (7 / 80)"
+    unfolding sd41_zeeman_branch_def by simp
+
   have h_dout_up_pos: "0 < out_r2b_dyson_out_up OUTPUT_CERT"
     unfolding sel_dout_up
     by (rule sd41_cpass_2b_dyson_pos_and_beth_silence(1)[OF ht_pos h_gap])
@@ -1321,8 +1337,7 @@ proof -
      = cmod (dyson_G_up_r (- 724 / 5) (H_dot_up (23023 / 25) (- 135) (7 / 80))
               (Re_Sigma_L_1d_full (- 724 / 5) (23023 / 25))
               (Gamma_L_1d_full (- 724 / 5) (23023 / 25)) 0) ^ 2"
-    unfolding sel_dout_up sd41_dyson_abs_G_sq_2b_def sd41_zeeman_branch_def
-              kb_sigma_ph_born_guarded_def in_open_band_1d_def Let_def by simp
+    unfolding sel_dout_up sd41_dyson_abs_G_sq_2b_def Let_def hz_0 h_sig_out0 ..
   have h_dout_up_le: "out_r2b_dyson_out_up OUTPUT_CERT \<le> (800 / 628701) ^ 2"
     unfolding h_dout_up_eval
     by (rule kobalt_50c_2b_both_spin_branches_out_of_band_ceilings(1))
@@ -1338,8 +1353,7 @@ proof -
      = cmod (dyson_G_up_r (- 724 / 5) (H_dot_up (23023 / 25) (- 135) (- (7 / 80)))
               (Re_Sigma_L_1d_full (- 724 / 5) (23023 / 25))
               (Gamma_L_1d_full (- 724 / 5) (23023 / 25)) 0) ^ 2"
-    unfolding sel_dout_dn sd41_dyson_abs_G_sq_2b_def sd41_zeeman_branch_def
-              kb_sigma_ph_born_guarded_def in_open_band_1d_def Let_def by simp
+    unfolding sel_dout_dn sd41_dyson_abs_G_sq_2b_def Let_def hz_16 h_sig_out0 ..
   have h_dout_dn_le: "out_r2b_dyson_out_dn OUTPUT_CERT \<le> (800 / 628771) ^ 2"
     unfolding h_dout_dn_eval
     by (rule kobalt_50c_2b_both_spin_branches_out_of_band_ceilings(2))
