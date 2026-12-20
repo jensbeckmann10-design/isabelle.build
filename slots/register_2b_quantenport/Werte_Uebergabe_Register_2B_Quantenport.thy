@@ -248,16 +248,10 @@ proof -
   finally show ?thesis .
 qed
 
-theorem sd41_AB_mul_and_trace_reduction:
-  fixes R32 :: mat32_real and Rho4 M N :: mat4_real and Spec8 :: mat8_real
+lemma sd41_AB_mul:
+  fixes M N :: mat4_real
   shows "mat32_mul (sd41_AB M) (sd41_AB N) = sd41_AB (mat4_mul M N)"
-    and "mat32_expect R32 (sd41_AB M) = mat4_expect (sd41_ptrace R32) M"
-    and "mat32_variance R32 (sd41_AB M) = mat4_variance (sd41_ptrace R32) M"
-    and "\<lbrakk>mat8_trace Spec8 = 1; \<And>r c. \<not> (r < 4 \<and> c < 4) \<Longrightarrow> Rho4 r c = 0\<rbrakk>
-         \<Longrightarrow> sd41_ptrace (sd41_prod_state Rho4 Spec8) = Rho4"
-proof -
-  show h_mul: "mat32_mul (sd41_AB M) (sd41_AB N) = sd41_AB (mat4_mul M N)"
-  proof (rule ext, rule ext)
+proof (rule ext, rule ext)
     fix i j :: nat
     have h_out0: "\<And>k. \<not> (i < 32 \<and> j < 32) \<Longrightarrow> sd41_AB M i k * sd41_AB N k j = 0"
       unfolding sd41_AB_def by auto
@@ -332,7 +326,18 @@ proof -
         unfolding sd41_AB_def by (rule if_not_P[OF h_not_cond])
       show ?thesis unfolding h_lhs0 h_rhs0 ..
     qed
-  qed
+qed
+
+theorem sd41_AB_mul_and_trace_reduction:
+  fixes R32 :: mat32_real and Rho4 M N :: mat4_real and Spec8 :: mat8_real
+  shows "mat32_mul (sd41_AB M) (sd41_AB N) = sd41_AB (mat4_mul M N)"
+    and "mat32_expect R32 (sd41_AB M) = mat4_expect (sd41_ptrace R32) M"
+    and "mat32_variance R32 (sd41_AB M) = mat4_variance (sd41_ptrace R32) M"
+    and "\<lbrakk>mat8_trace Spec8 = 1; \<And>r c. \<not> (r < 4 \<and> c < 4) \<Longrightarrow> Rho4 r c = 0\<rbrakk>
+         \<Longrightarrow> sd41_ptrace (sd41_prod_state Rho4 Spec8) = Rho4"
+proof -
+  show "mat32_mul (sd41_AB M) (sd41_AB N) = sd41_AB (mat4_mul M N)"
+    by (rule sd41_AB_mul)
 
   have h_exp_any: "\<And>Op :: mat4_real. mat32_expect R32 (sd41_AB Op) = mat4_expect (sd41_ptrace R32) Op"
   proof -
@@ -356,10 +361,8 @@ proof -
   show "mat32_expect R32 (sd41_AB M) = mat4_expect (sd41_ptrace R32) M"
     by (rule h_exp_any)
 
-  have h_mul_M: "mat32_mul (sd41_AB M) (sd41_AB M) = sd41_AB (mat4_mul M M)"
-    by (rule h_mul[where M = M and N = M])
   show "mat32_variance R32 (sd41_AB M) = mat4_variance (sd41_ptrace R32) M"
-    unfolding mat32_variance_def mat4_variance_def h_mul_M h_exp_any ..
+    unfolding mat32_variance_def mat4_variance_def sd41_AB_mul h_exp_any ..
 
   show "\<lbrakk>mat8_trace Spec8 = 1; \<And>r c. \<not> (r < 4 \<and> c < 4) \<Longrightarrow> Rho4 r c = 0\<rbrakk>
         \<Longrightarrow> sd41_ptrace (sd41_prod_state Rho4 Spec8) = Rho4"
