@@ -56,6 +56,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     "planck_airy_5h"
     "front_back_daempfung"
     "register_2b_quantenport"
+    "grin_faser"
   theories
     algebra_am_gm_01
 
@@ -112,3 +113,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
    (* --- 12. Subslot Register 2B Quantenport (slots/register_2b_quantenport/) --- *)
     Werte_Uebergabe_Register_2B_Quantenport
     Vertex_Slot_Register_2B_Quantenport
+
+    (* --- 13. Subslot Front Back Daempfung (slots/grin_faser/) --- *)
+    Werte_Uebergabe_Grin_Faser
+    Vertex_Slot_Grin_Faser
