@@ -46,6 +46,13 @@ berechne_spin_diffusions_skalierung = _SPINMODUL.berechne_spin_diffusions_skalie
 berechne_iridium_spin_memory_loss = _SPINMODUL.berechne_iridium_spin_memory_loss
 berechne_smr_cpass_mod = _SPINMODUL.berechne_smr_cpass_mod
 berechne_kapitza_grenzflaechen_temperaturen = _SPINMODUL.berechne_kapitza_grenzflaechen_temperaturen
+ermittle_effektiven_kegelwinkel_deg = getattr(
+    _SPINMODUL, "ermittle_effektiven_kegelwinkel_deg",
+    lambda r: abs(float(r["cone_deg"])) if r.get("cone_deg") is not None else (
+        abs(float(r.get("theta_deg", 45.0))) if abs(float(r.get("theta_deg", 45.0))) > 1e-6
+        else (0.0 if int(round(float(r.get("oam_ell", 1)))) == 0 else 45.0)
+    ),
+)
 berechne_wkb_ci_isolation = getattr(
     _SPINMODUL, "berechne_wkb_ci_isolation", lambda d_ci_m, **kw: (1.0, 0.0)
 )
@@ -56,6 +63,312 @@ berechne_fuchs_sondheimer_tinkham_schirmung = getattr(
 berechne_schelkunoff_mehrfachreflexion_db = getattr(
     _SPINMODUL, "berechne_schelkunoff_mehrfachreflexion_db", lambda d1_eff, delta_skin, sigma_dyn, **kw: (0.0, 1.0)
 )
+
+from fractions import Fraction
+
+
+def _lade_kompatibles_planckmodul():
+    """Lädt Planck.py (v5) einmalig vorab ohne Zirkularimport (Planck lädt nur Spinmodul)."""
+    if "Planck" in sys.modules and hasattr(sys.modules["Planck"], "berechne_eb_winkelkopplung_5h"):
+        return sys.modules["Planck"]
+    basis_dir = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
+    kandidat = os.path.join(basis_dir, "Planck.py")
+    if os.path.isfile(kandidat):
+        spec = importlib.util.spec_from_file_location("Planck", kandidat)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["Planck"] = mod
+        spec.loader.exec_module(mod)
+        return mod
+    return None
+
+
+_PLANCK_MODUL = _lade_kompatibles_planckmodul()
+
+# Exakte rationale Referenz-Zertifikate (Säule A) für O(1)-Einsetzprobe im Zeitschritt ohne Löser-Aufruf
+_STEP_REF_HEYDEMANN_Q = {
+    "kobalt_50c": (
+        Fraction(642660376641, 1408233460000),
+        Fraction(-128016969, 70411673),
+        Fraction(-305958, 70411673),
+        Fraction(-81082198, 1760291825),
+        Fraction(7211988, 1760291825),
+        Fraction(21175422081, 1408233460000),
+    ),
+    "kryo_80K": (
+        Fraction(3364596947557, 11848506368000),
+        Fraction(-16829068513, 14810632960),
+        Fraction(-6608019, 370265824),
+        Fraction(-179156109, 18513291200),
+        Fraction(-43827779, 185132912000),
+        Fraction(292485798607, 59242531840000),
+    ),
+}
+
+
+class StepVertexCollector:
+    """
+    Stufe-1-Zeitschritt-Brücke (ohne front_back_daempfung in der Schleife):
+      1. vorab_uebergabe_5h(...)          : O(1)-Vorab-Weitergabe an Planck.py in jedem dt-Schritt
+      2. registriere_zeitschritt_zeilen(...): Baut an den 21 Scheitelpunkten beide Primal-Zeilen (+1/-1)
+                                            auf; prüft Referenz-Slots sofort per Einsetzprobe ohne Löser
+      3. finalisiere_zertifikat()         : Ruft den rationalen Farkas-Löser maximal 1x nach Schleifenende
+    """
+    def __init__(self, regler: dict, props_mat: dict, t_front: float, t_hop_mev: float):
+        self.pl = _PLANCK_MODUL
+        self.t_front = float(t_front)
+        self.t_hop_mev = float(t_hop_mev)
+        self.theta_deg = float(regler["theta_deg"])
+        self.lambda_val = float(regler["lambda_val"])
+        self.diam_val = float(regler["diam_val"])
+        self.t_melt_k = float(props_mat.get("t_melt", 1495.0)) + 273.15
+        self.material_typ = str(regler.get("material_typ", "Supraleiter"))
+        self.ambient_k = float(regler.get("ambient_temp", -196.0)) + 273.15
+        self.ist_kryo_sl = (self.material_typ == "Supraleiter") and (self.ambient_k < T_CRIT_KELVIN)
+        self.strict_assert = bool(regler.get("strict_vertex_assert", False))
+
+        # Frame-Zuordnung für die 21 Pulsscheitel-Punkte (tau = 3.50..6.50 s) & 21 Nachlauf-Punkte
+        self._crest_map = {
+            int(round((self.t_front + 3.50 + k * 0.15) / 0.01)): k for k in range(21)
+        }
+        self._dark_tail_map = {
+            int(round((self.t_front + 10.10 + k * 0.09) / 0.01)): k for k in range(21)
+        }
+
+        # Erkennt zertifizierte Standard-Referenzprofile für löserfreie Sofort-Einsetzprobe
+        self.ref_slot_name = self._erkenne_referenz_slot(regler)
+        self.ref_heyd_q = _STEP_REF_HEYDEMANN_Q.get(self.ref_slot_name)
+
+        # Passive 5H-Zeitreihen (aus Vorab-Übergabe in jedem Zeitschritt)
+        self.n_eff_5h_list = []
+        self.theta_eff_5h_list = []
+        self.eta_airy_5h_list = []
+        self.z_wave_5h_list = []
+
+        # Rationale LP-Zeilenpuffer (je 2 Zeilen +1/-1 pro Stützstelle -> 42 Zeilen)
+        self.M_heyd_rows = []
+        self.rhs_heyd_vals = []
+        self.uv_crest_fracs = []
+        self.uv_dark_radii_sq = []
+        self.M_ec_rows = []
+        self.rhs_ec_vals = []
+
+        # Laufzeit-Wächter über alle Frames
+        self.ref_heyd_rows_ok_count = 0
+        self.cap_50t_ok = True
+        self.env_112t_ok = True
+        self.dyson_pole_free = True
+        self.min_dyson_gap_mev = float("inf")
+        self.melt_safe = True
+        self.kryo_back_meissner_safe = True
+        self.dark_oes_zero = True
+
+    @staticmethod
+    def _erkenne_referenz_slot(regler: dict) -> str:
+        theta_d = float(regler.get("theta_deg", 45.0))
+        std_gemeinsam = (
+            abs(float(regler.get("diam_val", 0.3)) - 0.3) < 1e-12
+            and abs(float(regler.get("gas_pressure_pa", 2.0)) - 2.0) < 1e-12
+            and abs(float(regler.get("gas_distance", 0.1)) - 0.1) < 1e-12
+            and abs(float(regler.get("E0_val", 50.0)) - 50.0) < 1e-12
+            and abs(float(regler.get("lambda_val", 0.1)) - 0.1) < 1e-12
+            and abs(theta_d - 45.0) < 1e-12
+            and abs(float(regler.get("theta_pol_deg", theta_d)) - 45.0) < 1e-12
+            and int(regler.get("oam_ell", 1)) == 1
+            and abs(float(regler.get("sam_sigma", 1.0)) - 1.0) < 1e-12
+            and abs(float(regler.get("d_film_nm", 10.0)) - 10.0) < 1e-12
+            and abs(float(regler.get("d_ci_nm", 500.0)) - 500.0) < 1e-12
+            and str(regler.get("gas_typ", "")) == "Iridium-Staub"
+            and (not bool(regler.get("highz_active", False)))
+            and (not bool(regler.get("eemd_active", False)))
+            and bool(regler.get("platte_fest", True))
+        )
+        if not std_gemeinsam:
+            return ""
+        mat = str(regler.get("material_typ", ""))
+        d1 = float(regler.get("d1_val", 0.0))
+        t_amb = float(regler.get("ambient_temp", 0.0))
+        if mat == "Kobalt-Einkristall (hcp)" and abs(d1 - 0.1) < 1e-12 and abs(t_amb - 50.0) < 1e-12:
+            return "kobalt_50c"
+        if mat == "Supraleiter" and abs(d1 - 0.04) < 1e-12 and abs(t_amb - (-193.15)) < 1e-12:
+            return "kryo_80K"
+        return ""
+
+    def vorab_uebergabe_5h(
+        self, t_akt: float, tau_akt: float, e0_eff_gas: float, b_total_tesla: float, b_phonon: float
+    ) -> dict:
+        """Übergibt Feld- & Geometriewerte VOR schild.update_schild an Planck.py (Stufe 1: passiv)."""
+        if b_phonon < -1e-12 or b_phonon > 50.0 + 1e-9:
+            self.cap_50t_ok = False
+        if b_total_tesla > 112.0:
+            self.env_112t_ok = False
+
+        if self.pl is not None:
+            p5h = self.pl.berechne_eb_winkelkopplung_5h(
+                self.theta_deg,
+                float(e0_eff_gas),
+                B_ext_T=float(b_total_tesla),
+                lambda_m=self.lambda_val,
+                diam_m=self.diam_val,
+            )
+            n_eff = float(p5h["n_eff"])
+            th_eff = float(p5h["theta_eff_deg"])
+            eta_airy = float(p5h["eta_airy"])
+            z_wave = float(p5h["Z_wave_ohm"])
+        else:
+            n_eff, th_eff, eta_airy, z_wave = 1.0, self.theta_deg, 1.0, Z_VAKUUM
+            p5h = {"n_eff": n_eff, "theta_eff_deg": th_eff, "eta_airy": eta_airy, "Z_wave_ohm": z_wave}
+
+        self.n_eff_5h_list.append(n_eff)
+        self.theta_eff_5h_list.append(th_eff)
+        self.eta_airy_5h_list.append(eta_airy)
+        self.z_wave_5h_list.append(z_wave)
+
+        if self.strict_assert:
+            assert self.cap_50t_ok and self.env_112t_ok and n_eff >= 1.0 - 1e-12
+        return p5h
+
+    def registriere_zeitschritt_zeilen(
+        self,
+        frame_idx: int,
+        t_akt: float,
+        tau_akt: float,
+        mean_t_k: float,
+        t_back_k: float,
+        ed_mev: float,
+        zeeman_mev: float,
+        e_cpass_raw: float,
+        liss_i: float,
+        liss_q: float,
+        oes_322: float,
+        oes_459: float,
+    ) -> None:
+        """Prüft Frame-Wächter und baut an Stützstellen sofort beide Primal-Zeilen (+1 / -1) in Q auf."""
+        dyson_gap = self.t_hop_mev - abs(float(ed_mev) - 0.5 * float(zeeman_mev))
+        if dyson_gap < self.min_dyson_gap_mev:
+            self.min_dyson_gap_mev = dyson_gap
+        if dyson_gap <= 0.0:
+            self.dyson_pole_free = False
+        if mean_t_k >= self.t_melt_k:
+            self.melt_safe = False
+        if self.ist_kryo_sl and t_back_k >= T_CRIT_KELVIN:
+            self.kryo_back_meissner_safe = False
+        if (t_akt < self.t_front or tau_akt > 10.0) and (abs(oes_322) > 0.0 or abs(oes_459) > 0.0):
+            self.dark_oes_zero = False
+
+        if frame_idx in self._crest_map:
+            k = self._crest_map[frame_idx]
+            u_f = Fraction(int(round(float(liss_i) * 100.0)), 100)
+            v_f = Fraction(int(round(float(liss_q) * 100.0)), 100)
+            self.uv_crest_fracs.append((u_f, v_f))
+
+            # Beide Primal-Zeilen (+1 = ober, -1 = unter) für Heydemann (5 Parameter)
+            row_h_pos = [Fraction(1), v_f * v_f, u_f * v_f, u_f, v_f]
+            rhs_h_pos = u_f * u_f
+            row_h_neg = [-x for x in row_h_pos]
+            rhs_h_neg = -rhs_h_pos
+            self.M_heyd_rows.append(row_h_pos)
+            self.rhs_heyd_vals.append(rhs_h_pos)
+            self.M_heyd_rows.append(row_h_neg)
+            self.rhs_heyd_vals.append(rhs_h_neg)
+
+            # Bei Referenz-Slot: sofortige O(1)-Einsetzprobe beider Zeilen ohne Zertifikats-Löser!
+            if self.ref_heyd_q is not None:
+                c0, c1, c2, c3, c4, eps_ref = self.ref_heyd_q
+                c_vec = (c0, c1, c2, c3, c4)
+                ok_pos = sum(m_j * c_j for m_j, c_j in zip(row_h_pos, c_vec)) + eps_ref >= rhs_h_pos
+                ok_neg = sum(m_j * c_j for m_j, c_j in zip(row_h_neg, c_vec)) + eps_ref >= rhs_h_neg
+                if ok_pos:
+                    self.ref_heyd_rows_ok_count += 1
+                if ok_neg:
+                    self.ref_heyd_rows_ok_count += 1
+                if self.strict_assert:
+                    assert ok_pos and ok_neg, f"Primal-Zeile an Stützstelle k={k} verletzt!"
+
+            # Beide Primal-Zeilen (+1 / -1) für Fidelity e_cpass_raw [uV/m] (3 Parameter)
+            u_g = Fraction(k - 10, 10)
+            y_ec = Fraction(int(round(float(e_cpass_raw) * 1e9)), 1000)
+            row_e_pos = [Fraction(1), u_g, u_g * u_g]
+            self.M_ec_rows.append(row_e_pos)
+            self.rhs_ec_vals.append(y_ec)
+            self.M_ec_rows.append([-x for x in row_e_pos])
+            self.rhs_ec_vals.append(-y_ec)
+
+        if frame_idx in self._dark_tail_map:
+            u_d = Fraction(int(round(float(liss_i) * 100.0)), 100)
+            v_d = Fraction(int(round(float(liss_q) * 100.0)), 100)
+            self.uv_dark_radii_sq.append(u_d * u_d + v_d * v_d)
+
+    def finalisiere_zertifikat(self):
+        """Einmaliger Abschluss nach Schleifenende (max. 1x Farkas-Löser pro Kanal, JSON-sicher)."""
+        heyd_mode = "unverified"
+        heyd_eps_str = "0/1"
+        heyd_neg_c1_float = 1.0
+        ec_eps_str = "0/1"
+        farkas_solver_calls = 0
+
+        if self.ref_heyd_q is not None and self.ref_heyd_rows_ok_count == 42:
+            # Referenz-Profil bereits komplett im Zeitschritt per Einsetzprobe zertifiziert (0 Löser-Aufrufe)
+            c0, c1, _, _, _, eps_h = self.ref_heyd_q
+            heyd_mode = f"step_substitution_{self.ref_slot_name}"
+            heyd_eps_str = f"{eps_h.numerator}/{eps_h.denominator}"
+            heyd_neg_c1_float = float(-c1)
+        elif len(self.uv_crest_fracs) == 21:
+            radii_crest = [u * u + v * v for u, v in self.uv_crest_fracs]
+            r_span = max(radii_crest) - min(radii_crest)
+            if r_span <= Fraction(3, 250) or self.pl is None or not hasattr(self.pl, "loese_exaktes_farkas_zertifikat"):
+                eps_c = r_span / 2
+                heyd_mode = "circle_minimax_exact"
+                heyd_eps_str = f"{eps_c.numerator}/{eps_c.denominator}"
+                heyd_neg_c1_float = 1.0
+            else:
+                c_h, eps_h, _ = self.pl.loese_exaktes_farkas_zertifikat(self.M_heyd_rows, self.rhs_heyd_vals)
+                farkas_solver_calls += 1
+                heyd_mode = "farkas_6pt_solved_once"
+                heyd_eps_str = f"{eps_h.numerator}/{eps_h.denominator}"
+                heyd_neg_c1_float = float(-c_h[1])
+
+        if len(self.M_ec_rows) == 42 and self.pl is not None and hasattr(self.pl, "loese_exaktes_farkas_zertifikat"):
+            _, eps_ec, _ = self.pl.loese_exaktes_farkas_zertifikat(self.M_ec_rows, self.rhs_ec_vals)
+            farkas_solver_calls += 1
+            ec_eps_str = f"{eps_ec.numerator}/{eps_ec.denominator}"
+
+        dark_circle_eps_str = "0/1"
+        if self.uv_dark_radii_sq:
+            eps_dk = (max(self.uv_dark_radii_sq) - min(self.uv_dark_radii_sq)) / 2
+            dark_circle_eps_str = f"{eps_dk.numerator}/{eps_dk.denominator}"
+
+        eta_arr = np.asarray(self.eta_airy_5h_list, dtype=float)
+        cert_summary = {
+            "stage": "stage1_passive_no_front_back",
+            "heydemann_mode": heyd_mode,
+            "heydemann_primal_rows": len(self.M_heyd_rows),
+            "heydemann_eps_q": heyd_eps_str,
+            "heydemann_neg_c1": round(heyd_neg_c1_float, 6),
+            "fidelity_ec_primal_rows": len(self.M_ec_rows),
+            "fidelity_ec_eps_uVm_q": ec_eps_str,
+            "dark_tail_circle_eps_q": dark_circle_eps_str,
+            "farkas_solver_calls": farkas_solver_calls,
+            "peak_eta_airy_5h": round(float(np.max(eta_arr)) if len(eta_arr) else 0.0, 6),
+            "min_dyson_gap_mev": round(float(self.min_dyson_gap_mev), 4),
+            "guards": {
+                "cap_50t_ok": self.cap_50t_ok,
+                "env_112t_ok": self.env_112t_ok,
+                "dyson_pole_free": self.dyson_pole_free,
+                "melt_safe": self.melt_safe,
+                "kryo_back_meissner_safe": self.kryo_back_meissner_safe,
+                "dark_oes_zero": self.dark_oes_zero,
+            },
+        }
+        if self.strict_assert:
+            assert all(cert_summary["guards"].values()), f"Step-Vertex-Guard verletzt: {cert_summary['guards']}"
+
+        sigs_5h = {
+            "n_eff_5H_sig": np.asarray(self.n_eff_5h_list, dtype=float),
+            "theta_eff_5H_sig": np.asarray(self.theta_eff_5h_list, dtype=float),
+            "eta_airy_5H_sig": eta_arr,
+            "z_wave_5H_sig": np.asarray(self.z_wave_5h_list, dtype=float),
+        }
+        return cert_summary, sigs_5h
 
 
 # Fundamentale Naturkonstanten
@@ -205,7 +518,6 @@ DEFAULT_REGLER = {
     "lambda_val": 0.1,
     "theta_deg": 45.0,
     "theta_pol_deg": 45.0,
-    "cone_deg": 45.0,
     "oam_ell": 1,
     "ambient_temp": 50.0,
     "sam_sigma": 1.0,
@@ -353,6 +665,10 @@ SIGNAL_SCHEMA = {
     "gitter_jf": ("A/m^2", "2D-Peak-Snapshot der Vorderseiten-Stromdichte"),
     "gitter_ne": ("1/m^3", "2D-Peak-Snapshot der Plasma-Elektronendichte"),
     "gitter_temp_map": ("K", "2D-Peak-Snapshot der Scheibentemperatur"),
+    "n_eff_5H_sig": ("1", "Effektiver E/B-Brechungsindex n_eff(E, B) >= 1 (Vorab-Uebergabe an Planck 5H)"),
+    "theta_eff_5H_sig": ("deg", "Selbstkollimierter Einfallswinkel theta_eff(tau) [deg] (Planck 5H)"),
+    "eta_airy_5H_sig": ("1", "Fraunhofer-Airy-Kopplung eta_airy(tau) aus Planck 5H"),
+    "z_wave_5H_sig": ("Ohm", "Scheiben-Wellenimpedanz Z_wave(E/B, eta_airy) [Ohm] (Planck 5H)"),
 }
 
 
@@ -1115,7 +1431,7 @@ class ZirkulaererSchildSimuliert:
         masse = volumen * aktuelle_dichte
         return max(1e-12, masse)
 
-    def update_schild(self, E0_eff_gas, theta_base, omega, tau, delta_skin, dt, sheath_data, v_s_rel, gas_pressure_pa, ell=1):
+    def update_schild(self, E0_eff_gas, theta_base, omega, tau, delta_skin, dt, sheath_data, v_s_rel, gas_pressure_pa, ell=1, cone_deg=None):
         current_temp_celsius = self.temp_center - 273.15
         current_temp_kelvin = self.temp_center         
 
@@ -1291,7 +1607,14 @@ class ZirkulaererSchildSimuliert:
             raise ValueError(f"Physik-Fehler: Unbekanntes Kammergas '{aktives_gas}'!")
 
         # Lorentz-invarianter Transversalvektor k_trans = k_wave * |sin(theta_eff)| = k_0 * |sin(theta)|
-        k_transversal = k_wave * abs(sin_th_eff)
+        if cone_deg is None or abs(float(cone_deg) - float(theta_base)) < 1e-12:
+            sin_cone_eff = abs(sin_th_eff)
+        else:
+            cone_rad_s = math.radians(float(cone_deg))
+            beta_z_s = float(np.clip(v_s_rel, 0.0, 0.99))
+            gamma_z_s = 1.0 / math.sqrt(1.0 - beta_z_s ** 2)
+            sin_cone_eff = abs((math.sin(cone_rad_s) / gamma_z_s) / max(1e-6, 1.0 - beta_z_s * math.cos(cone_rad_s)))
+        k_transversal = k_wave * sin_cone_eff
 
         r_unique = np.unique([pt["r"] for pt in self.gitter])
         ne_radial_map = {}
@@ -1860,7 +2183,12 @@ def _berechne_simulation_ungecacht(regler):
         alpha_kopplung=alpha_negf_init,
         temp_celsius=ambient_temp,
         aspect_ratio=aspect_ratio_negf,
-        n_grid=201  # Kompakteres Gitter für Echtzeit-Performance in der GUI
+        n_grid=201,
+        d_film_m=d_film_m,
+        d_ci_m=d_ci_m,
+    )
+    step_collector = StepVertexCollector(
+        regler=regler, props_mat=props_mat, t_front=T_FRONT, t_hop_mev=negf_solver.t_mev
     )
     last_negf_state = (0.0, 0.0, 0.0, alpha_negf_init, negf_solver.zeeman_mev)  # (T_R, T_L, ed_shift, alpha, zeeman_mev)
     max_scba_clip_res = 0.0
@@ -2014,6 +2342,43 @@ def _berechne_simulation_ungecacht(regler):
             # =================================================================
             # 3. SÄULE: PHONON-INDUZIERTES MAGNETFELD B_phonon (Song, Zhang & Yang)
             # =================================================================
+            ell_ph = float(regler.get("oam_ell", 1))
+            sam_ph = float(np.clip(float(regler.get("sam_sigma", 1.0)), -1.0, 1.0))
+            theta_pol_ph = float(regler.get("theta_pol_deg", 45.0))
+            chiral_pol_abs = abs(math.sin(2.0 * math.radians(theta_pol_ph)))
+
+            if "ermittle_effektiven_kegelwinkel_deg" in globals():
+                cone_deg_ph = ermittle_effektiven_kegelwinkel_deg(regler)
+            else:
+                raw_cone_ph = regler.get("cone_deg", None)
+                cone_deg_ph = (
+                    abs(float(raw_cone_ph))
+                    if raw_cone_ph is not None
+                    else (
+                        abs(float(theta_deg))
+                        if abs(float(theta_deg)) > 1e-6
+                        else (0.0 if abs(ell_ph) < 1e-6 else 45.0)
+                    )
+                )
+
+            radius_scheibe_ph = max(1e-4, diam_val / 2.0)
+            k_trans_opt_ph = k_wave_val * abs(math.sin(math.radians(cone_deg_ph)))
+            if abs(ell_ph) < 1e-6:
+                r_vortex_peak_ph = 0.0
+            else:
+                r_vortex_peak_ph = (abs(ell_ph) + 0.8) / max(1e-4, k_trans_opt_ph)
+
+            if r_vortex_peak_ph > radius_scheibe_ph:
+                overlap_ph = math.exp(
+                    -((r_vortex_peak_ph - radius_scheibe_ph) ** 2)
+                    / (2.0 * (0.25 * radius_scheibe_ph) ** 2)
+                )
+            else:
+                overlap_ph = 1.0
+
+            # Normierter chiraler Gesamtdrehimpuls |J_z / (2*hbar)| (exakt 0 am Beth-Nullpunkt, 1 bei kobalt_50c)
+            chiral_beth_abs = chiral_pol_abs * (0.5 * abs(ell_ph + sam_ph)) * overlap_ph
+
             gamma_m = props_mat.get("gamma_mech", 0.03)
             molar_m = props_mat.get("molar_mass", 0.055845)
             m_ion_kg = molar_m / N_AVOGADRO
@@ -2024,8 +2389,13 @@ def _berechne_simulation_ungecacht(regler):
             l_char_phonon = max(1e-9, lambda_val / (2.0 * math.pi))
 
             # Magnetisierung M_phonon aus chiraler Gitter-Oszillation (vf-Schnelle)
-            m_phonon_vol = gamma_ion * (gamma_m * schild.density * abs(vf) * l_char_phonon) * abs(math.sin(2.0 * theta_rad))
-            b_phonon = float(np.clip(MU_0 * m_phonon_vol * eta_em, 0.0, 50.0))
+            m_phonon_vol = (
+                gamma_ion
+                * (gamma_m * schild.density * abs(vf) * l_char_phonon)
+                * chiral_beth_abs
+            )
+            b_phonon_cap = 50.0 * min(1.0, chiral_beth_abs)
+            b_phonon = float(np.clip(MU_0 * m_phonon_vol * eta_em, 0.0, b_phonon_cap))
             b_phonon_list.append(b_phonon)
 
             A_platte = math.pi * (diam_val / 2.0) ** 2
@@ -2159,56 +2529,63 @@ def _berechne_simulation_ungecacht(regler):
             grad_asym = (KB_BOLTZMANN * t_e_k) / (E_CHARGE * max(1e-3, radius_scheibe))
             tau_biermann = 0.5 * schild_masse * (radius_scheibe**2) * (grad_asym / 1e4) * math.sin(theta_rad)
 
-            # 3. Chiraler Phononen-Drehimpuls (Song, Zhang & Yang)
-            # SAM direkt aus dem Regler [-1.0 bis +1.0], OAM als ganzzahlige Ladung ell
-            ell = regler.get("oam_ell", 1)
-            sigma_sam = float(regler.get("sam_sigma", 1.0))
+            # 3. Vorzeichenrichtiger chiraler Phononen-Drehimpuls (tau_phonon -> Beth-Vortex)
+            ell_rot = float(regler.get("oam_ell", 1))
+            sigma_sam_rot = float(np.clip(float(regler.get("sam_sigma", 1.0)), -1.0, 1.0))
+            theta_pol_rot = float(regler.get("theta_pol_deg", 45.0))
+            s2th_pol_rot = math.sin(2.0 * math.radians(theta_pol_rot))
 
-            # 1. Abschätzung des Ringradius des ersten Maximums von J_ell:
-            radius_scheibe = diam_val / 2.0
-            r_vortex_peak = (abs(float(ell)) + 0.8) / max(1e-3, k_transversal)
-
-            # 2. Geometrische Überdeckung: Dämpfung, sobald der Ring über den Rand wandert
-            if r_vortex_peak > radius_scheibe:
-                overlap_faktor = math.exp(-((r_vortex_peak - radius_scheibe)**2) / (2.0 * (0.25 * radius_scheibe)**2))
+            if "overlap_ph" in locals():
+                overlap_faktor = overlap_ph
             else:
-                overlap_faktor = 1.0
+                cone_rot = (
+                    ermittle_effektiven_kegelwinkel_deg(regler)
+                    if "ermittle_effektiven_kegelwinkel_deg" in globals()
+                    else (abs(float(theta_deg)) if abs(float(theta_deg)) > 1e-6 else (0.0 if abs(ell_rot) < 1e-6 else 45.0))
+                )
+                k_trans_rot = k_wave_val * abs(math.sin(math.radians(cone_rot)))
+                r_vortex_peak = 0.0 if abs(ell_rot) < 1e-6 else ((abs(ell_rot) + 0.8) / max(1e-4, k_trans_rot))
+                overlap_faktor = (
+                    math.exp(-((r_vortex_peak - radius_scheibe) ** 2) / (2.0 * (0.25 * radius_scheibe) ** 2))
+                    if r_vortex_peak > radius_scheibe
+                    else 1.0
+                )
 
-            # 3. Kopplung skaliert mit dem Gesamtdrehimpuls pro Photon mit geometrischer Begrenzung:
-            beth_faktor = abs(float(ell) + sigma_sam) * overlap_faktor
+            beth_signed = 0.5 * (ell_rot + sigma_sam_rot) * overlap_faktor
+            chiral_beth_signed = s2th_pol_rot * beth_signed
 
-            # 3. Chiraler Phononen-Drehimpuls (Song, Zhang & Yang) nach Beth-Vortex-Theorem
             gamma_m = props_mat.get("gamma_mech", 0.03)
-            e_kin_vibration = 0.5 * schild.density * (vf**2) * volumen_scheibe
-            tau_phonon = gamma_m * e_kin_vibration * abs(math.sin(2.0 * theta_rad)) * beth_faktor
+            v_sound_sub = float(props_mat.get("v_sound", 4720.0))
+            z_akust_sub = max(1e5, schild.density * v_sound_sub)
+            v_akust_ms = p_treibend_gesamt / z_akust_sub
+            e_kin_vibration = 0.5 * schild.density * (v_akust_ms ** 2) * volumen_scheibe
+            tau_phonon = (gamma_m * e_kin_vibration * chiral_beth_signed) + (cached_J_L * A_platte)
 
-            tau_netto = max(0.0, tau_lorentz + tau_biermann + tau_phonon)
-            max_tau_val = max(max_tau_val, tau_netto)
+            tau_netto = tau_lorentz + tau_biermann + tau_phonon
+            if abs(tau_netto) > abs(max_tau_val):
+                max_tau_val = tau_netto
 
-            # 3. Trägheitsmoment der Kreisscheibe I = 0.5 * M * R^2
-            I_disk = 0.5 * schild_masse * (radius_scheibe**2)
-
-            # 4. Bremsmomente: Aerodynamik + Elektromagnetische Wirbelstrombremse
+            # 4. Vorzeichenfähige Rotations-Dynamik (omega_rot in rad/s, + und - stabil)
+            I_disk = max(1e-6, 0.5 * schild_masse * (radius_scheibe ** 2))
             rho_gas_d = gas_zustand.get("rho_gas", 1e-4)
-            tau_aero = (0.005 * rho_gas_d * (omega_rot * radius_scheibe)**2 * (radius_scheibe**3))
+            c_aero_quad = 0.005 * rho_gas_d * (radius_scheibe ** 5)
 
-            # Wirbelstrombremse: j^2/sigma dissipiert Rotationsenergie im axialen B-Feld
-            # Tritt bei Supraleitern unter Tc NICHT auf (verlustfreier Suprastrom)
             if material_typ == "Supraleiter" and schild.temp_center < T_CRIT_KELVIN:
-                tau_eddy = 0.0
+                c_eddy_lin = 0.0
             else:
                 sigma_disk = max(1e3, get_dynamic_conductivity(material_typ, current_t_c, b_total_tesla))
-                # Geometriefaktor k ~ 0.25 für geschlossene Wirbelstrompfade auf Kreisscheiben
                 k_geom = 0.25
-                tau_eddy = k_geom * (math.pi / 8.0) * sigma_disk * max(1e-4, schild.d1_eff) * (radius_scheibe**4) * (b_axial**2) * omega_rot
+                c_eddy_lin = (
+                    k_geom * (math.pi / 8.0) * sigma_disk
+                    * max(1e-4, schild.d1_eff) * (radius_scheibe ** 4) * (b_axial ** 2)
+                )
 
-            tau_drag = tau_aero + tau_eddy + (1e-6 * omega_rot)
+            # Semi-implizite Integration: verhindert Euler-Überschwingen bei 50T-Wirbelstrombremse
+            c_drag_eff = c_eddy_lin + 1e-6 + (c_aero_quad * abs(omega_rot))
+            omega_rot = (I_disk * omega_rot + tau_netto * dt) / (I_disk + c_drag_eff * dt)
+            if abs(omega_rot) > abs(max_omega_rot):
+                max_omega_rot = omega_rot
 
-            # 5. Numerischer Drehimpuls-Zeitschritt (alpha = tau / I)
-            alpha_rot = (tau_netto - tau_drag) / max(1e-6, I_disk)
-            omega_rot = max(0.0, omega_rot + alpha_rot * dt)
-            max_omega_rot = max(max_omega_rot, omega_rot)
-                
             rpm_aktuell = omega_rot * (60.0 / (2.0 * math.pi))
             drehzahl_rpm_list.append(rpm_aktuell)
             drehmoment_list.append(tau_netto)
@@ -2231,8 +2608,16 @@ def _berechne_simulation_ungecacht(regler):
 
         ell_val = int(regler.get("oam_ell", 1))
 
+        # Stufe 1: Passive Vorab-Übergabe des aktuellen Zeitschritts an Planck.py (5H / Talbot-Wächter)
+        _p5h_vorab = step_collector.vorab_uebergabe_5h(
+            t_akt=t, tau_akt=tau, e0_eff_gas=E0_eff_gas,
+            b_total_tesla=b_total_tesla, b_phonon=b_phonon,
+        )
+
         vx, vy, j_f, j_b, ind_val, d1_eff, mean_t, z_metrik_val, zylinder_metrik, current_theta_dyn, aktuelles_T, def_val = schild.update_schild(
-            E0_eff_gas, theta_deg, omega, tau, delta_skin, dt, sheath_data=sheath, v_s_rel=v_s_rel, gas_pressure_pa=gas_pressure_pa, ell=ell_val
+        E0_eff_gas, theta_deg, omega, tau, delta_skin, dt, sheath_data=sheath,
+        v_s_rel=v_s_rel, gas_pressure_pa=gas_pressure_pa, ell=ell_val,
+        cone_deg=ermittle_effektiven_kegelwinkel_deg(regler),
         )
 
         # Synchronen Zone-1-Clusterdruck auf Gesamtdruck & relativistische 5A-Freiflugkinematik addieren
@@ -2257,7 +2642,7 @@ def _berechne_simulation_ungecacht(regler):
         radius_scheibe = diam_val / 2.0
         sigma_b = 0.75 * p_treibend_gesamt * ((radius_scheibe / max(1e-4, d1_eff)) ** 2)
         mantelflaeche = 2.0 * math.pi * radius_scheibe * max(1e-4, d1_eff)
-        tau_torsion = tau_netto / max(1e-6, mantelflaeche * radius_scheibe)
+        tau_torsion = abs(tau_netto) / max(1e-6, mantelflaeche * radius_scheibe)
         sigma_vergleich = math.sqrt(sigma_b**2 + 3.0 * (tau_torsion**2))
 
         current_temp_c = mean_t - 273.15
@@ -2324,7 +2709,7 @@ def _berechne_simulation_ungecacht(regler):
             akt_ed_mev = getattr(schild, "ed_shift_mev", 0.0)
             temp_junc_c = 0.5 * (T_L_negf + T_R_negf) - 273.15
             akt_zeeman_mev = _SPINMODUL.berechne_native_negf_parameter(
-                props_mat, b_total_tesla, temp_junc_c, aspect_ratio_negf
+                props_mat, b_total_tesla, temp_junc_c, aspect_ratio_negf, d_film_m=d_film_m, d_ci_m=d_ci_m, cluster_coverage=cov_ir_akt, diam_m=diam_val
             )["zeeman_split_mev"]
             negf_schwelle = max(1e-5, 0.01 * abs(dT_junction))
             alpha_schwelle = max(1e-4, 0.02 * alpha_dyn)
@@ -2345,6 +2730,7 @@ def _berechne_simulation_ungecacht(regler):
                     b_field_tesla=b_total_tesla,
                     temp_celsius=temp_junc_c,
                     alpha_neu=alpha_dyn,
+                    cluster_coverage=cov_ir_akt,
                 )
                 seebeck_akt = get_seebeck_koeffizient(material_typ, temp_junc_c)
                 mu_L_dyn = float(np.clip(15.0 - seebeck_akt * dT_junction * 1000.0, 1.0, 60.0))
@@ -2364,8 +2750,8 @@ def _berechne_simulation_ungecacht(regler):
                 max_fixed_point_diff = max(max_fixed_point_diff, float(negf_out.get("fixed_point_diff", 0.0)))
 
                 ell_cpass = float(regler.get("oam_ell", 1))
-                sam_cpass = float(regler.get("sam_sigma", 1.0))
-                theta_pol_rad = math.radians(float(regler.get("theta_pol_deg", theta_deg)))
+                sam_cpass = float(np.clip(float(regler.get("sam_sigma", 1.0)), -1.0, 1.0))
+                theta_pol_rad = math.radians(float(regler.get("theta_pol_deg", 45.0)))
                 s2th = math.sin(2.0 * theta_pol_rad)
                 chiral_sign = math.copysign(1.0, s2th) if abs(s2th) > 1e-9 else 0.0
                 helicity_sign = math.copysign(1.0, ell_cpass + sam_cpass) if abs(ell_cpass + sam_cpass) > 1e-9 else 0.0
@@ -2631,6 +3017,21 @@ def _berechne_simulation_ungecacht(regler):
         s_path_list.append(float(s_path))
         doppler_ax_list.append(float(rel_doppler_faktor))
 
+        step_collector.registriere_zeitschritt_zeilen(
+            frame_idx=len(t_list),
+            t_akt=t,
+            tau_akt=tau,
+            mean_t_k=mean_t,
+            t_back_k=schild.temp_back,
+            ed_mev=ed_akt,
+            zeeman_mev=(0.0 if t < T_FRONT else akt_zeeman_mev),
+            e_cpass_raw=E_cpass,
+            liss_i=liss_I_list[-1],
+            liss_q=liss_Q_list[-1],
+            oes_322=N_photons_eff,
+            oes_459=N_photons_459_eff,
+        )
+
         t_list.append(t)
         vx_list.append(vx); vy_list.append(vy); vf_list.append(vf)
         d1_list.append(d1_eff); joule_list.append(p_joule)
@@ -2691,6 +3092,8 @@ def _berechne_simulation_ungecacht(regler):
     delta_t_arr = np.maximum(0.0, np.array(temp_list) - ambient_k)
     reale_spannung_thermal = seebeck_s_arr * delta_t_arr
     grid_source = getattr(schild, "peak_grid_data", schild.last_grid_data)
+
+    step_vertex_cert, step_5h_sigs = step_collector.finalisiere_zertifikat()
 
     signals_dict = {
         "zeit": np.array(t_list), 
@@ -2760,6 +3163,7 @@ def _berechne_simulation_ungecacht(regler):
         "spin_phase_sig": np.array(spin_phase_list),
         "s_path_sig": np.array(s_path_list),
         "doppler_axial_sig": np.array(doppler_ax_list),
+        **step_5h_sigs,
     }
 
 
@@ -2812,6 +3216,7 @@ def _berechne_simulation_ungecacht(regler):
         "max_conservation_res": float(max_conservation_res),
         "max_grid_cons_res": float(max_grid_cons_res),
         "max_fixed_point_diff": float(max_fixed_point_diff),
+        "step_vertex_cert": step_vertex_cert,
     }
 
 
@@ -2820,7 +3225,7 @@ def _berechne_simulation_ungecacht(regler):
 # Speichert Zeitreihen pickle-frei (.npz + .json) unter .cache_spintronic/
 # mit automatischer SHA-256-Invalidierung ueber Spintronic.py + Spinmodul.py + regler.
 # =============================================================================
-_SIM_CACHE_FORMAT = "spintronic_sim_cache_v5_1"
+_SIM_CACHE_FORMAT = "spintronic_sim_cache_v5_2"
 _GRID_LIST_KEYS = ("gitter_jf", "gitter_ne", "gitter_temp_map")
 _SCALAR_SIGNAL_KEYS = ("T_FRONT", "max_temp")
 
@@ -2859,11 +3264,11 @@ def kanonisiere_regler(regler):
         "E0_val": repr(float(regler["E0_val"])),
         "lambda_val": repr(float(regler["lambda_val"])),
         "theta_deg": repr(theta_deg_val),
-        "theta_pol_deg": repr(float(regler.get("theta_pol_deg", theta_deg_val))),
-        "cone_deg": repr(float(regler.get("cone_deg", 45.0))),
+        "theta_pol_deg": repr(float(regler.get("theta_pol_deg", 45.0))),
+        "cone_deg": repr(float(ermittle_effektiven_kegelwinkel_deg(regler))),
         "oam_ell": int(regler.get("oam_ell", 1)),
         "ambient_temp": repr(float(regler.get("ambient_temp", -196.0))),
-        "sam_sigma": repr(float(regler.get("sam_sigma", 1.0))),
+        "sam_sigma": repr(float(np.clip(float(regler.get("sam_sigma", 1.0)), -1.0, 1.0))),
         "d_film_nm": repr(float(regler.get("d_film_nm", 10.0))),
         "d_ci_nm": repr(float(regler.get("d_ci_nm", 500.0))),
         "material_typ": str(regler.get("material_typ", "Supraleiter")),
@@ -2873,7 +3278,8 @@ def kanonisiere_regler(regler):
         "platte_fest": bool(regler.get("platte_fest", True)),
         "is_dust": bool(regler.get("is_dust", False)),
     }
-    ignoriere = set(kanon.keys()) | {"use_cache", "omega_rot"}
+    # In kanonisiere_regler(regler):
+    ignoriere = set(kanon.keys()) | {"use_cache", "omega_rot", "strict_vertex_assert"}
     for zusatz_k in sorted(k for k in regler.keys() if k not in ignoriere):
         val = regler[zusatz_k]
         kanon[str(zusatz_k)] = repr(float(val)) if isinstance(val, float) else val
@@ -2917,7 +3323,7 @@ def _speichere_simulation_im_cache(res, regler, cache_key, cache_dir=None):
         "regler_input": {
             str(k): (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v)
             for k, v in regler.items()
-            if k != "use_cache"
+            if k not in ("use_cache", "strict_vertex_assert")
         },
         "regler_kanon": kanonisiere_regler(regler),
         "diam_val": float(regler["diam_val"]),
@@ -3218,24 +3624,36 @@ def baue_lissajous_dioden_dashboard_fig(res, regler_werte):
         i_up, i_dn = 0, max(0, len(dt_raw) - 1)
         gain_ec, gain_jl = 1.0, 1.0
 
-    # Mikroskopische Spin-Dioden-Kennlinie fuer das aktuell gewaehlte Material berechnen
+    # Mikroskopische Spin-Dioden-Kennlinie vorzeichen- & nullpunkttreu zum aktuellen Regler-Satz
     props_mat = get_material_profile(material_typ)
     alpha_akt = berechne_effektives_alpha_aus_reglern(regler_werte, props_mat)
-    alpha_diode = alpha_akt if alpha_akt > 1e-9 else berechne_effektives_alpha_aus_reglern(
-        {**regler_werte, "theta_deg": 45.0, "theta_pol_deg": 45.0}, props_mat
-    )
+    theta_pol_d = float(regler_werte.get("theta_pol_deg", regler_werte.get("theta_deg", 45.0)))
+    s2th_d = math.sin(2.0 * math.radians(theta_pol_d))
+    jz_d = float(regler_werte.get("oam_ell", 1)) + float(regler_werte.get("sam_sigma", 1.0))
+    chiral_sgn_d = math.copysign(1.0, s2th_d) if abs(s2th_d) > 1e-9 else 0.0
+    helicity_sgn_d = math.copysign(1.0, jz_d) if abs(jz_d) > 1e-9 else 0.0
+    diode_sgn = chiral_sgn_d * helicity_sgn_d
+
     d_film_m = (d_film_nm * 1e-9) if d_film_nm > 0.0 else None
     aspect_negf = (d_film_m if d_film_m is not None else d1_val) / max(1e-4, diam_val)
     solver = CPASS_NEGF_Solver(
-        material_prop=props_mat, alpha_kopplung=max(1e-6, alpha_diode),
+        material_prop=props_mat, alpha_kopplung=max(0.0, alpha_akt),
         temp_celsius=ambient_temp, aspect_ratio=aspect_negf, n_grid=201
     )
     t0_k = max(25.0, ambient_temp + 273.15)
     dt_span = min(180.0, max(30.0, 0.75 * (t0_k - 10.0)))
     dt_grid = np.linspace(-dt_span, dt_span, 17)
-    ed_vergleich = -135.0 if ("Iridium" in gas_typ or abs(float(np.min(ed_mv))) < 1.0) else float(np.min(ed_mv))
-    diode_clean = solver.berechne_dioden_kennlinie(T_0=t0_k, delta_T_array=dt_grid, mu_L=15.0, ed_shift=0.0)
-    diode_ir = solver.berechne_dioden_kennlinie(T_0=t0_k, delta_T_array=dt_grid, mu_L=15.0, ed_shift=ed_vergleich)
+    ed_vergleich = (
+        -135.0
+        if ("Iridium" in gas_typ or len(ed_mv) == 0 or abs(float(np.min(ed_mv))) < 1.0)
+        else float(np.min(ed_mv))
+    )
+    diode_clean = solver.berechne_dioden_kennlinie(
+        T_0=t0_k, delta_T_array=dt_grid, mu_L=15.0, ed_shift=0.0, chiral_helicity_sign=diode_sgn
+    )
+    diode_ir = solver.berechne_dioden_kennlinie(
+        T_0=t0_k, delta_T_array=dt_grid, mu_L=15.0, ed_shift=ed_vergleich, chiral_helicity_sign=diode_sgn
+    )
 
     fig = Figure(figsize=(14.6, 9.6), dpi=115, facecolor="#0B132B")
     modus_txt = f"Bilayer ({d_film_nm:.0f} nm Film / {d_ci_nm:.0f} nm CI)" if d_film_nm > 0 else f"Monolith (d1 = {d1_val:.3f} m)"
@@ -3366,6 +3784,8 @@ def baue_lissajous_dioden_dashboard_fig(res, regler_werte):
     ax_d.plot(dt_k, -diode_ir["I_s_mev"] * 1e3, color="#F72585", lw=2.2, label=f"Mit Grenzflächen-Dipol (ε_d = {ed_vergleich:+.0f} meV)")
     ax_d.axhline(0.0, color="#2B3A67", lw=0.9)
     ax_d.axvline(0.0, color="#2B3A67", lw=0.9)
+    if float(np.max(np.abs(diode_ir["I_s_mev"]))) <= 1e-15: 
+        ax_d.set_ylim(-1.0, 1.0)
 
     ax_d2 = ax_d.twinx()
     for sp_edge in ax_d2.spines.values():
@@ -3974,9 +4394,35 @@ class Controler:
             traceback.print_exc()
             messagebox.showerror("Fehler im Lissajous-Dashboard", f"Analysefenster konnte nicht geöffnet werden:\n{str(e)}")
 
+def fuehre_gesamt_vertex_gate_aus(use_cache=True, json_out=""):
+    """
+    Startet das vereinigte Gesamt-Vertex-Gate (Planck 5H/Talbot/Band 1 + Tensor-Gate +
+    alle 11 ROOT-Slots inkl. front_back_daempfung) direkt aus Spintronic.py OHNE PNG-Plot.
+    """
+    basis_dir = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
+    lhp_pfad = os.path.join(basis_dir, "Lissajous_Hysterese_Pruefung.py")
+    if not os.path.isfile(lhp_pfad):
+        raise FileNotFoundError(f"Lissajous_Hysterese_Pruefung.py nicht gefunden: {lhp_pfad}")
+
+    if "Lissajous_Hysterese_Pruefung" in sys.modules:
+        lhp_mod = sys.modules["Lissajous_Hysterese_Pruefung"]
+    else:
+        spec = importlib.util.spec_from_file_location("Lissajous_Hysterese_Pruefung", lhp_pfad)
+        lhp_mod = importlib.util.module_from_spec(spec)
+        sys.modules["Lissajous_Hysterese_Pruefung"] = lhp_mod
+        spec.loader.exec_module(lhp_mod)
+
+    rep = lhp_mod.execute_unified_vertex_gate(use_cache=use_cache)
+    if json_out:
+        os.makedirs(os.path.dirname(os.path.abspath(json_out)) or ".", exist_ok=True)
+        with open(json_out, "w", encoding="utf-8") as fh:
+            json.dump(rep, fh, indent=2, ensure_ascii=False)
+    return rep
+
+
 def _starte_cli():
     parser = argparse.ArgumentParser(
-        description="Spintronic.py — Physik-Hauptkern, Selbstbeschreibende Signals-API & Simulations-Cache"
+        description="Spintronic.py — Physik-Hauptkern, Step-Vertex-Collector & Gesamt-Vertex-Gate"
     )
     parser.add_argument(
         "--slot",
@@ -3984,6 +4430,8 @@ def _starte_cli():
         help="Headless-Lauf fuer Referenz-Profil (kobalt_50c | kryo_80K | dunkelfenster | oes_dunkelfenster | kobalt_monolith)",
     )
     parser.add_argument("--all-slots", action="store_true", help="Alle Referenz-Slots vorab berechnen und im Cache ablegen")
+    parser.add_argument("--verify-vertex", action="store_true", help="Startet das gesamte Python-Vertex-Gate OHNE PNG-Erzeugung")
+    parser.add_argument("--vertex-json", default="", help="Optionaler JSON-Ausgabepfad fuer --verify-vertex")
     parser.add_argument("--no-cache", action="store_true", help="Erzwingt Neuberechnung ohne Simulations-Cache")
     parser.add_argument("--clear-cache", action="store_true", help="Leert den lokalen Simulations-Cache (.cache_spintronic)")
     parser.add_argument("--list-signals", action="store_true", help="Gibt das vollstaendige SIGNAL_SCHEMA im Terminal aus")
@@ -3997,21 +4445,29 @@ def _starte_cli():
     if args.clear_cache:
         n_del = leere_simulations_cache()
         print(f"[Cache geleert] {n_del} Dateien entfernt.")
-        if not args.slot and not args.all_slots:
+        if not args.slot and not args.all_slots and not args.verify_vertex:
             return
 
     ziel_slots = list(REFERENCE_SLOT_PROFILES.keys()) if args.all_slots else ([args.slot] if args.slot else [])
     for sk in ziel_slots:
-        cfg = hole_slot_regler(sk)
+        cfg = {**hole_slot_regler(sk), "strict_vertex_assert": True}
         res = lade_oder_berechne_simulation(cfg, use_cache=(not args.no_cache))
         sig = res["signals"]
+        sv = res.get("step_vertex_cert", {})
         print(
             f"[SPINTRONIC OK] {sk:18s} | Frames={len(sig['zeit']):4d} | "
-            f"Peak T_e={float(np.max(sig['T_e_eV'])):.4f} eV | "
             f"Peak U_cpass={res['max_u_cpass'] * 1e6:.2f} uV | "
-            f"OES_322={float(np.max(sig['oes_raw'])):.3e} | OES_459={float(np.max(sig['oes_raw_459'])):.3e}"
+            f"StepCert={sv.get('heydemann_mode', 'n/a')} (SolverCalls={sv.get('farkas_solver_calls', 0)}, "
+            f"eta_5H={sv.get('peak_eta_airy_5h', 0.0):.4f})"
         )
 
+    if args.verify_vertex:
+        rep = fuehre_gesamt_vertex_gate_aus(use_cache=(not args.no_cache), json_out=args.vertex_json)
+        sg = rep["sha256_guard"]
+        print(
+            f"[{rep['status']}] Spinmodul={sg['spinmodul_sha256'][:12]} | "
+            f"Spintronic={sg['spintronic_sha256'][:12]} | Alle 11 ROOT-Slot-Bloecke ohne PNG verifiziert."
+        )
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:
