@@ -2,23 +2,15 @@
 # -*- coding: utf-8 -*-
 """
 =============================================================================
-CI-ÜBERGANGS-GATE: CULCER-TENSOR-RAHMEN & PYTHON -> ISABELLE ZERTIFIKATS-CHECK
-Datei: Tensor_Rahmen_Check.py
+CI-ÜBERGANGS-GATE: CULCER-TENSOR-RAHMEN, HCP-SCBA & ISABELLE-SYNCHRONISATION
+Datei: Tensor_Rahmen_Check.py (13 Checks, frei von .thy-Textzitaten)
 
-Prüft parameterfrei vor dem Start des Isabelle2026-Containers:
-  1. Koeffizientenfreier Culcer-Tensor-Rahmen (alle 12 Terme beta_1..6, P_1..6):
-     - Homogenitäts-Nullgesetz (grad m = 0 => <s> = 0)
-     - Sättigungsnorm-Invarianz (|m| = 1 => d_z(m . m) = 0 in beta_4, P_4)
-     - Versteckte Tensorstufen (skalarer Vorfaktor m x m = 0 vs. Rang-2-Anisotropie)
-     - Strikte m- und E-Inversionsparitäten (Damping-like vs. Field-like)
-  2. Zwei-Kanal-Projektion auf CPASS-Bilayer & Heydemann-Ellipse:
-     - Exakte Polarisations- (45° <-> 135°) & Helizitäts-Antisymmetrie (+ <-> -)
-     - Orthogonale Heydemann-Kanaltrennung: Damping-like (-c1 gerade) vs. Field-like (c2 ungerade)
-     - In-Plane-Aktivität dünner Kobalt-Filme (d_film = 10 nm, K_eff < 0) & SML in (0, 1]
-  3. Formale Übergangs-Synchronisation Python <-> Isabelle (.thy):
-     - Live-Abgleich aller 21 Stützstellen aus Spintronic.py gegen Encoder_Helix_LP_Cert.thy
-     - Exakte Bruch-Prüfung (fractions.Fraction) der 42 Primal-Zeilen, 6-Punkt-Farkas-Dualität
-       und Korollar-Schranken aus Spintronic_Sammeltheorie.thy (+ direkter .thy-Dateiabgleich)
+Prüft parameterfrei vor dem Start von Pass 2 / Isabelle2026:
+  1-4.  Koeffizientenfreier Culcer-Tensor-Rahmen (beta_1..6, P_1..6 & Paritäten)
+  5-7.  Dualpol-, OAM-, Rein-SAM(45° & 0°)-, Doppel-Beth- & Heydemann-Projektion
+  8-9.  Exakte 21-Punkt- & 6-Punkt-Farkas-Synchronisation zu Encoder_Helix_LP_Cert.thy
+  10-12. WKB/Tinkham-5F, 950-K-Energiegitter-Guard (2B) & 5G.2-Shift-Adjungiertheit
+  13.   Zweiatomige hcp-E_2g-SCBA (komplexes Sigma_R^r, Grüneisen-Dehnung, PMA & Fidelity)
 =============================================================================
 """
 
@@ -45,7 +37,7 @@ except ImportError:
     sys.modules["tkinter.filedialog"] = types.ModuleType("tkinter.filedialog")
 
 
-# Exakte rationale Referenzkonstanten aus Encoder_Helix_LP_Cert.thy & Optik_Drift_LP_Cert.thy
+# Eingefrorene Session-1-Referenzwerte aus Encoder_Helix_LP_Cert.thy & Optik_Drift_LP_Cert.thy
 EXPECTED_ENC_RATIONALS = {
     "c0_enc": Fraction(642660376641, 1408233460000),
     "c1_enc": Fraction(-128016969, 70411673),
@@ -153,7 +145,7 @@ def fuehre_gate_pruefung_aus():
     sm_mod, sm_pfad = _lade_aktuelles_modul(
         "Spinmodul",
         ("Spinmodul.py",),
-        ("def berechne_wkb_ci_isolation", "def berechne_iridium_spin_memory_loss"),
+        ("def berechne_wkb_ci_isolation", "def berechne_hcp_komplexen_phonon_propagator"),
     )
     sp_mod, sp_pfad = _lade_aktuelles_modul(
         "Spintronic",
@@ -170,106 +162,224 @@ def fuehre_gate_pruefung_aus():
             raise AssertionError(f"Gate-Invariante verletzt: {name} ({detail})")
 
     # =========================================================================
-    # STUFE 1: KOEFFIZIENTENFREIER CULCER-TENSOR-RAHMEN (12 TERME beta_1..6, P_1..6)
+    # STUFE 1: KOEFFIZIENTENFREIER 3D-CULCER-RAHMEN AUF DEM 20x32-BRAGG-GITTER
+    # Nutzt direkt erzeuge_kreisscheiben_gitter(20x32), fcc-Iridium-Bragg-Ringe
+    # und berechne_native_negf_parameter aus Spintronic.py / Spinmodul.py.
     # =========================================================================
-    z = np.linspace(0.0, 1.0, 201)
-    dz = float(z[1] - z[0])
-    phi_z = 0.7 * np.sin(2.0 * np.pi * z)
-    theta_z = 0.4 * np.cos(np.pi * z)
+    diam_cul = float(sp_mod.DEFAULT_REGLER["diam_val"])
+    n_r_cul, n_phi_cul, n_z_cul = 20, 32, 21
+    gitter_640 = sp_mod.erzeuge_kreisscheiben_gitter(diam_cul, n_radial=n_r_cul, n_winkel=n_phi_cul)
+    r_cul = np.array([gitter_640[r_i * n_phi_cul]["r"] for r_i in range(n_r_cul)], dtype=float)
+    phi_cul = np.array([gitter_640[w_i]["phi"] for w_i in range(n_phi_cul)], dtype=float)
+    z_cul = np.linspace(0.0, 1.0, n_z_cul)
+    dr_cul = float(r_cul[1] - r_cul[0])
+    dphi_cul = float(phi_cul[1] - phi_cul[0])
+    dz_cul = float(z_cul[1] - z_cul[0])
+
+    R_cul, PHI_cul, Z_cul = np.meshgrid(r_cul, phi_cul, z_cul, indexing="ij")
+    R_REL_cul = R_cul / (diam_cul / 2.0)
+    X_cul = R_cul * np.cos(PHI_cul)
+    Y_cul = R_cul * np.sin(PHI_cul)
+    MIRROR_W_32 = (-np.arange(n_phi_cul)) % n_phi_cul
+    MY_DIAG = np.diag([1.0, -1.0, 1.0])
+
+    # Kanonische fcc-Iridium-Bragg-Ringe (111), (200), (220), (311) aus Spintronic.py
+    a_lat_ir = float(sp_mod.get_gas_profile("Iridium-Staub")["a_lattice"])
+    d_hkl_ir = np.array([
+        a_lat_ir / math.sqrt(3.0),
+        a_lat_ir / 2.0,
+        a_lat_ir / math.sqrt(8.0),
+        a_lat_ir / math.sqrt(11.0),
+    ])
+    bragg_peaks_ir = np.clip((d_hkl_ir / np.max(d_hkl_ir)) * 0.85 + 0.10, 0.05, 0.95)
+    diffs_ir = R_REL_cul[..., None] - bragg_peaks_ir[None, None, None, :]
+    asym_ir = np.where(diffs_ir > 0.0, 1.8, 1.0)
+    ir_bragg_ringe = np.minimum(
+        1.0, np.sum(np.exp(-(diffs_ir ** 2) / (2.0 * ((0.025 * asym_ir) ** 2))), axis=-1)
+    )
+
+    def _grad_zylindrisch_kartesisch(f_arr):
+        """3D-Gradient (dx, dy, dz) auf dem 20x32x21-Scheibengitter inkl. Zentrum r = 0."""
+        df_dr = np.gradient(f_arr, dr_cul, axis=0)
+        k_freq = np.fft.fftfreq(n_phi_cul, d=dphi_cul / (2.0 * math.pi))
+        k_freq[n_phi_cul // 2] = 0.0
+        ik_shape = [1] * f_arr.ndim
+        ik_shape[1] = n_phi_cul
+        ik = (1j * k_freq).reshape(ik_shape)
+        df_dphi = np.real(np.fft.ifft(ik * np.fft.fft(f_arr, axis=1), axis=1))
+        df_dz = np.gradient(f_arr, dz_cul, axis=2)
+
+        c_p = np.cos(PHI_cul)[..., None] if f_arr.ndim == 4 else np.cos(PHI_cul)
+        s_p = np.sin(PHI_cul)[..., None] if f_arr.ndim == 4 else np.sin(PHI_cul)
+        r_exp = R_cul[..., None] if f_arr.ndim == 4 else R_cul
+        r_safe = np.where(r_exp > 1e-12, r_exp, 1.0)
+        df_dx = c_p * df_dr - (s_p / r_safe) * df_dphi
+        df_dy = s_p * df_dr + (c_p / r_safe) * df_dphi
+
+        w_px, w_mx = 0, n_phi_cul // 2
+        w_py, w_my = n_phi_cul // 4, (3 * n_phi_cul) // 4
+        df_dx[0, :, ...] = 0.5 * (df_dr[0, w_px : w_px + 1, ...] - df_dr[0, w_mx : w_mx + 1, ...])
+        df_dy[0, :, ...] = 0.5 * (df_dr[0, w_py : w_py + 1, ...] - df_dr[0, w_my : w_my + 1, ...])
+        return np.stack([df_dx, df_dy, df_dz], axis=-1)
+
+    def _culcer_12_einzelkanaele(m, E, A_tensor):
+        """Liefert alle 12 Culcer-Basistensoren (beta_1..6, P_1..6) einzeln auf dem 20x32x21-Gitter."""
+        grad_m = _grad_zylindrisch_kartesisch(m)
+        div_m = (grad_m[..., 0, 0] + grad_m[..., 1, 1] + grad_m[..., 2, 2])[..., None]
+        m_dot_E = np.sum(m * E, axis=-1, keepdims=True)
+
+        e_nabla_m = np.einsum("...j,...ij->...i", E, grad_m)
+        grad_mE = np.einsum("...ji,...j->...i", grad_m, E)
+        divm_E = div_m * E
+
+        grad_msq = _grad_zylindrisch_kartesisch(np.sum(m * m, axis=-1))
+        e_nabla_msq = np.sum(E * grad_msq, axis=-1, keepdims=True)
+        m_nabla_mE = np.sum(m * grad_mE, axis=-1, keepdims=True)
+        mE_divm = m_dot_E * div_m
+
+        if A_tensor.ndim == 2:
+            m_anis = np.einsum("ij,...j->...i", A_tensor, m)
+        else:
+            m_anis = np.einsum("...ij,...j->...i", A_tensor, m)
+
+        betas = (
+            e_nabla_m,
+            grad_mE,
+            divm_E,
+            m_anis * e_nabla_msq,
+            m_anis * m_nabla_mE,
+            m_anis * mE_divm,
+        )
+        ps = tuple(np.cross(m, b_k) for b_k in betas)
+        return betas, ps
+
+    alpha_x = (X_cul / 0.15) * 0.9 + 0.7 * np.sin(2.0 * math.pi * Z_cul)
+    beta_y = (Y_cul / 0.15) * 1.1 + 0.4 * np.cos(math.pi * Z_cul) + 0.3 * ((X_cul ** 2 - Y_cul ** 2) / (0.15 ** 2))
     m_unit = np.stack(
-        [np.sin(theta_z) * np.cos(phi_z), np.sin(theta_z) * np.sin(phi_z), np.cos(theta_z)],
+        [np.sin(beta_y) * np.cos(alpha_x), np.sin(beta_y) * np.sin(alpha_x), np.cos(beta_y)],
         axis=-1,
     )
-    E_vec = np.broadcast_to(np.array([0.3, -0.5, 0.8]), m_unit.shape)
-    A_anis = np.array([[1.0, 0.2, 0.0], [0.2, -0.6, 0.1], [0.0, 0.1, -0.4]])
+    bilayer_z_stufe = 0.5 * (1.0 - np.tanh((Z_cul - 0.5) / 0.10))
+    m_step = m_unit * ((1.0 - 0.65 * ir_bragg_ringe) * bilayer_z_stufe)[..., None]
 
-    def _farbblock_kanaele(m, E):
-        dm = np.gradient(m, dz, axis=0)
-        Ez, div_m = E[:, 2:3], dm[:, 2:3]
-        m_dot_E = np.sum(m * E, axis=-1, keepdims=True)
-        d_mE = np.gradient(m_dot_E[:, 0], dz)[:, None]
-        d_msq = np.gradient(np.sum(m * m, axis=-1), dz)[:, None]
-        m_anis = m @ A_anis.T
+    E_vec = np.broadcast_to(np.array([0.35, -0.45, 0.65]), m_unit.shape)
+    E_inplane = np.broadcast_to(np.array([0.45, -0.35, 0.0]), m_unit.shape)
 
-        blau_dl = Ez * dm + np.pad(d_mE, ((0, 0), (2, 0))) + div_m * E
-        rot_fl = np.cross(m, Ez * dm) + np.cross(m, np.pad(d_mE, ((0, 0), (2, 0)))) + np.cross(m, div_m * E)
-        gelb_dl = m_anis * (Ez * d_msq + m[:, 2:3] * d_mE + m_dot_E * div_m)
-        gruen_fl = np.cross(m, m_anis) * (Ez * d_msq + m[:, 2:3] * d_mE + m_dot_E * div_m)
-        return blau_dl + gelb_dl, rot_fl + gruen_fl, gelb_dl
+    A_cryst_sym = np.diag([0.8, -0.2, -0.6])
+    er_vec = np.stack([np.cos(PHI_cul), np.sin(PHI_cul), np.zeros_like(PHI_cul)], axis=-1)
+    ephi_vec = np.stack([-np.sin(PHI_cul), np.cos(PHI_cul), np.zeros_like(PHI_cul)], axis=-1)
+    A_ir_ring = (R_REL_cul ** 2)[..., None, None] * (
+        np.einsum("...i,...j->...ij", er_vec, er_vec) - np.einsum("...i,...j->...ij", ephi_vec, ephi_vec)
+    )
+    A_anis = 0.6 * A_cryst_sym + 0.8 * A_ir_ring
 
-    # Check 1: Homogenitäts-Nullgesetz (m = const => alle 12 Gradiententerme exakt 0)
+    # Check 1: Einzelkanal-Homogenitaets- & Nullfeldgesetz auf allen 12 Termen (m = const oder E = 0)
     m_const = np.broadcast_to(np.array([0.6, 0.0, 0.8]), m_unit.shape)
-    dl_const, fl_const, _ = _farbblock_kanaele(m_const, E_vec)
-    hom_max = max(float(np.max(np.abs(dl_const))), float(np.max(np.abs(fl_const))))
+    b_const, p_const = _culcer_12_einzelkanaele(m_const, E_vec, A_anis)
+    b_zero_e, p_zero_e = _culcer_12_einzelkanaele(m_step, np.zeros_like(E_vec), A_anis)
+    hom_max_12 = max(float(np.max(np.abs(x))) for x in (b_const + p_const + b_zero_e + p_zero_e))
     registriere(
-        "1. Culcer Homogenitaets-Nullgesetz (grad m = 0 => <s> = 0)",
-        hom_max == 0.0,
-        f"max|<s>|={hom_max:.2e}",
+        "1. Culcer 12-Kanal-Homogenitaets-Nullgesetz (grad m = 0 oder E = 0 => alle 12 Terme = 0)",
+        hom_max_12 == 0.0,
+        f"max_12|<s>|={hom_max_12:.2e}",
     )
 
-    # Check 2: Norm-Ableitung d_z(m . m) = 0 im gesättigten Einheitsfeld |m(z)| = 1 (beta_4, P_4)
-    grad_m_sq_unit = float(np.max(np.abs(np.gradient(np.sum(m_unit * m_unit, axis=-1), dz))))
-    stufe = 0.5 * (1.0 - np.tanh((z - 0.5) / 0.08))[:, None]
-    m_step = m_unit * stufe
-    grad_m_sq_step = float(np.max(np.abs(np.gradient(np.sum(m_step * m_step, axis=-1), dz))))
+    # Check 2: Saettigungsnorm (|m|=1 => Rang 10, b4=P4=0) vs. 4 fcc-Iridium-Bragg-Ringe (Rang 12 & In-Plane > 0)
+    b_unit, p_unit = _culcer_12_einzelkanaele(m_unit, E_vec, A_anis)
+    b_step, p_step = _culcer_12_einzelkanaele(m_step, E_vec, A_anis)
+    b_inp, p_inp = _culcer_12_einzelkanaele(m_step, E_inplane, A_anis)
+    b4_p4_bulk = max(float(np.max(np.abs(b_unit[3]))), float(np.max(np.abs(p_unit[3]))))
+    b4_p4_bragg_inp = min(float(np.max(np.abs(b_inp[3]))), float(np.max(np.abs(p_inp[3]))))
+    rk_bulk = int(np.linalg.matrix_rank(np.column_stack([x.ravel() for x in (b_unit + p_unit)]), tol=1e-8))
+    rk_bragg = int(np.linalg.matrix_rank(np.column_stack([x.ravel() for x in (b_step + p_step)]), tol=1e-8))
     registriere(
-        "2. Saettigungsnorm-Invarianz (|m|=1 => beta_4, P_4 inaktiv; Stufe aktiv)",
-        (grad_m_sq_unit < 1e-12) and (grad_m_sq_step > 1.0),
-        f"bulk={grad_m_sq_unit:.2e}, interface={grad_m_sq_step:.2f}",
+        "2. Saettigungsnorm & fcc-Ir-Bragg-Ringe (|m|=1: b4=P4=0, Rang 10 -> Bragg-Stufe: Rang 12 & In-Plane > 0)",
+        (b4_p4_bulk < 1e-12) and (rk_bulk == 10) and (rk_bragg == 12) and (b4_p4_bragg_inp > 1.0),
+        f"bulk_b4P4={b4_p4_bulk:.2e} (rk={rk_bulk}), bragg_inplane={b4_p4_bragg_inp:.2f} (rk={rk_bragg})",
     )
 
-    # Check 3: Versteckte Tensorstufen in beta_4..6 (Skalar liefert m x m = 0 vs. Rang-2-Tensor != 0)
-    dl_0, fl_0, gelb_anis = _farbblock_kanaele(m_step, E_vec)
-    skalar_gelb = m_step * 1.5
-    torque_skalar = float(np.max(np.abs(np.cross(m_step, skalar_gelb))))
-    torque_tensor = float(np.max(np.abs(np.cross(m_step, gelb_anis))))
+    # Check 3: Spurfreiheit, m.FL=0 & 10nm-Co-In-Plane-Freischaltung (d_SRT < 10nm: A_hcp_z=0 vs. A_Ir_ring>0)
+    pma_10nm_cul = sm_mod.berechne_native_negf_parameter(
+        sp_mod.MATERIAL_PROPERTIES["Kobalt-Einkristall (hcp)"],
+        temp_celsius=50.0, aspect_ratio=10.0e-9 / diam_cul,
+        d_film_m=10.0e-9, cluster_coverage=0.5, diam_m=diam_cul,
+    )
+    b_iso, p_iso = _culcer_12_einzelkanaele(m_step, E_vec, 1.75 * np.eye(3))
+    b_tr, p_tr = _culcer_12_einzelkanaele(m_step, E_vec, A_anis + 2.35 * np.eye(3))
+    iso_null_max = max(
+        max(float(np.max(np.abs(p_iso[k]))) for k in (3, 4, 5)),
+        max(float(np.max(np.abs(np.cross(m_step, b_iso[k])))) for k in (3, 4, 5)),
+    )
+    spur_inv_err = max(
+        max(float(np.max(np.abs(p_tr[k] - p_step[k]))) for k in (3, 4, 5)),
+        max(float(np.max(np.abs(np.cross(m_step, b_tr[k]) - np.cross(m_step, b_step[k])))) for k in (3, 4, 5)),
+    )
+    fl_transv_err = max(float(np.max(np.abs(np.sum(m_step * p_step[k], axis=-1)))) for k in range(6))
+
+    m_inplane_film = np.stack([np.cos(alpha_x), np.sin(alpha_x), np.zeros_like(alpha_x)], axis=-1) * (
+        (1.0 - 0.65 * ir_bragg_ringe) * bilayer_z_stufe
+    )[..., None]
+    A_hcp_z = np.diag([-1.0 / 3.0, -1.0 / 3.0, 2.0 / 3.0])
+    _, p_hcp_z_inp = _culcer_12_einzelkanaele(m_inplane_film, E_inplane, A_hcp_z)
+    _, p_ir_ring_inp = _culcer_12_einzelkanaele(m_inplane_film, E_inplane, A_ir_ring)
+    t_hcp_z_inp = max(float(np.max(np.abs(p_hcp_z_inp[k]))) for k in (3, 4, 5))
+    t_ir_ring_inp = float(np.max(np.abs(p_ir_ring_inp[3])))
     registriere(
-        "3. Tensorstufen-Wirksamkeit (m x m_skalar = 0 vs. Rang-2-Anisotropie > 0)",
-        (torque_skalar < 1e-15) and (torque_tensor > 1e-2),
-        f"T_skalar={torque_skalar:.2e}, T_tensor={torque_tensor:.3e}",
+        "3. Spurfreiheit, m.FL=0 & 10nm-In-Plane-Freischaltung (d_SRT<10nm: A_hcp_z=0 vs. A_Ir_ring>0)",
+        (0.0 < pma_10nm_cul["d_srt_nm"] < 10.0)
+        and (pma_10nm_cul["k_eff_j_m3"] < 0.0)
+        and (0.0 < pma_10nm_cul["m_z_proj"] < 1.0)
+        and (iso_null_max < 1e-13) and (spur_inv_err < 1e-13) and (fl_transv_err < 1e-13)
+        and (t_hcp_z_inp < 1e-14) and (t_ir_ring_inp > 1.0),
+        f"d_SRT={pma_10nm_cul['d_srt_nm']:.2f}nm, A_hcp_z={t_hcp_z_inp:.1e}, A_Ir_ring={t_ir_ring_inp:.2f}",
     )
 
-    # Check 4: Strikte Inversionsparitäten unter m -> -m und E -> -E
-    dl_m, fl_m, _ = _farbblock_kanaele(-m_step, E_vec)
-    dl_e, fl_e, _ = _farbblock_kanaele(m_step, -E_vec)
-    paritaet_ok = (
-        np.allclose(dl_m, -dl_0, atol=1e-13)
-        and np.allclose(fl_m, +fl_0, atol=1e-13)
-        and np.allclose(dl_e, -dl_0, atol=1e-13)
-        and np.allclose(fl_e, -fl_0, atol=1e-13)
+    # Check 4: 12-Kanal-Inversionsparitaet (-m, -E) & echte 3D-O(3)-Pseudovektor-Kovarianz auf dem 32er-Ring
+    b_neg_m, p_neg_m = _culcer_12_einzelkanaele(-m_step, E_vec, A_anis)
+    b_neg_e, p_neg_e = _culcer_12_einzelkanaele(m_step, -E_vec, A_anis)
+    par_dl_m = max(float(np.max(np.abs(b_neg_m[k] + b_step[k]))) for k in range(6))
+    par_fl_m = max(float(np.max(np.abs(p_neg_m[k] - p_step[k]))) for k in range(6))
+    par_all_e = max(
+        max(float(np.max(np.abs(b_neg_e[k] + b_step[k]))) for k in range(6)),
+        max(float(np.max(np.abs(p_neg_e[k] + p_step[k]))) for k in range(6)),
+    )
+    m_mir_axial = -np.einsum("ij,...j->...i", MY_DIAG, m_step[:, MIRROR_W_32, :, :])
+    E_mir_polar = np.einsum("ij,...j->...i", MY_DIAG, E_vec[:, MIRROR_W_32, :, :])
+    b_mir, p_mir = _culcer_12_einzelkanaele(m_mir_axial, E_mir_polar, A_anis)
+    o3_ring_cov_err = max(
+        max(float(np.max(np.abs(b_mir[k] + np.einsum("ij,...j->...i", MY_DIAG, b_step[k][:, MIRROR_W_32, :, :])))) for k in range(6)),
+        max(float(np.max(np.abs(p_mir[k] + np.einsum("ij,...j->...i", MY_DIAG, p_step[k][:, MIRROR_W_32, :, :])))) for k in range(6)),
     )
     registriere(
-        "4. m- und E-Paritaet (DL ungerade in m, FL gerade in m, beide ungerade in E)",
-        paritaet_ok,
-        "exakt auf 1e-13",
+        "4. 12-Kanal-Inversionsparitaet (-m, -E) & O(3)-Pseudovektor-Spiegelkovarianz auf 32-Pt.-Ring",
+        (par_dl_m < 1e-13) and (par_fl_m < 1e-13) and (par_all_e < 1e-13) and (o3_ring_cov_err < 1e-12),
+        f"dDL_m={par_dl_m:.1e}, dFL_m={par_fl_m:.1e}, dE={par_all_e:.1e}, O3_ring32={o3_ring_cov_err:.2e}",
     )
 
     # =========================================================================
-    # STUFE 2: ZWEI-KANAL-PROJEKTION AUF CPASS-BILAYER & HEYDEMANN-ELLIPSE
+    # STUFE 2: SPIN-ORBIT-TAFEL (CHECK 5) & HEYDEMANN-PROJEKTION (CHECKS 6-7)
     # =========================================================================
-    basis_kobalt = {
-        "d1_val": 0.1, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
-        "E0_val": 50.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
-        "ambient_temp": 50.0, "sam_sigma": 1.0, "d_film_nm": 10.0, "d_ci_nm": 500.0,
-        "material_typ": "Kobalt-Einkristall (hcp)", "gas_typ": "Iridium-Staub",
-        "highz_active": False, "eemd_active": False,
-    }
+    basis_kobalt = sp_mod.hole_slot_regler("kobalt_50c")
     res_p45 = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 45.0})
     res_135 = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 135.0})
-    res_mhel = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "oam_ell": -1, "sam_sigma": -1.0})
+    res_mhel = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 45.0, "oam_ell": -1, "sam_sigma": -1.0})
     res_oam_p = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 45.0, "oam_ell": +1, "sam_sigma": 0.0})
     res_oam_m = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 45.0, "oam_ell": -1, "sam_sigma": 0.0})
+    res_sam_p = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 45.0, "oam_ell": 0, "sam_sigma": +1.0})
+    res_sam_m = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 45.0, "oam_ell": 0, "sam_sigma": -1.0})
+    res_sam_n0_p = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_deg": 0.0, "theta_pol_deg": 45.0, "oam_ell": 0, "sam_sigma": +1.0})
+    res_sam_n0_m = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_deg": 0.0, "theta_pol_deg": 45.0, "oam_ell": 0, "sam_sigma": -1.0})
     res_beth0 = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 45.0, "oam_ell": -1, "sam_sigma": +1.0})
+    res_beth_pm = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "theta_pol_deg": 45.0, "oam_ell": +1, "sam_sigma": -1.0})
     res_mono = sp_mod.fuehre_simulation_mit_option({**basis_kobalt, "d_film_nm": 0.0, "d_ci_nm": 0.0})
 
-    s_p45 = res_p45["signals"]
-    s_135 = res_135["signals"]
-    s_mhel = res_mhel["signals"]
-    s_oam_p = res_oam_p["signals"]
-    s_oam_m = res_oam_m["signals"]
-    s_beth0 = res_beth0["signals"]
+    s_p45, s_135, s_mhel = res_p45["signals"], res_135["signals"], res_mhel["signals"]
+    s_oam_p, s_oam_m = res_oam_p["signals"], res_oam_m["signals"]
+    s_sam_p, s_sam_m = res_sam_p["signals"], res_sam_m["signals"]
+    s_sam_n0_p, s_sam_n0_m = res_sam_n0_p["signals"], res_sam_n0_m["signals"]
+    s_beth0, s_beth_pm = res_beth0["signals"], res_beth_pm["signals"]
 
-    # Check 5: Punktweise Dualpol-, Helizitäts-, reine OAM- (sam=0) & Beth-Kompensations-Prüfung
+    # Check 5: Vollständige Spin-Bahn-Tafel inkl. Rein-SAM (45° & 0°), beiden Beth-Singuletts & B_phonon-Stufung
     e_ref_peak = max(1e-30, float(np.max(np.abs(s_p45["e_cpass_raw"]))))
     j_ref_peak = max(1e-30, float(np.max(np.abs(s_p45["j_L_raw"]))))
     ph_ref_peak = max(1e-30, float(np.max(np.abs(s_p45["spin_phase_sig"]))))
@@ -291,10 +401,37 @@ def fuehre_gate_pruefung_aus():
         float(np.max(np.abs(s_oam_p["e_cpass_raw"] + s_oam_m["e_cpass_raw"]))),
         float(np.max(np.abs(s_oam_p["spin_phase_sig"] + s_oam_m["spin_phase_sig"]))),
     )
+    sam_circ_peak = float(np.max(np.abs(s_sam_p["e_cpass_raw"])))
+    sam_n0_peak = float(np.max(np.abs(s_sam_n0_p["e_cpass_raw"])))
+    anti_sam_circ = max(
+        float(np.max(np.abs(s_sam_p["e_cpass_raw"] + s_sam_m["e_cpass_raw"]))),
+        float(np.max(np.abs(s_sam_p["spin_phase_sig"] + s_sam_m["spin_phase_sig"]))),
+        float(np.max(np.abs(s_sam_p["u_cpass_sig"] + s_sam_m["u_cpass_sig"]))),
+        float(np.max(np.abs(s_sam_n0_p["e_cpass_raw"] + s_sam_n0_m["e_cpass_raw"]))),
+    )
+    vortex_node_split_ok = (
+        float(s_sam_p["gitter_ne"][0]) > sp_mod.N_E_BODEN * 10.0
+        and float(s_oam_p["gitter_ne"][0]) == sp_mod.N_E_BODEN
+        and float(s_beth0["gitter_ne"][0]) == sp_mod.N_E_BODEN
+    )
     beth_cancel_max = max(
         float(np.max(np.abs(s_beth0["j_L_raw"]))),
         float(np.max(np.abs(s_beth0["e_cpass_raw"]))),
         float(np.max(np.abs(s_beth0["spin_phase_sig"]))),
+        float(np.max(np.abs(s_beth_pm["j_L_raw"]))),
+        float(np.max(np.abs(s_beth_pm["e_cpass_raw"]))),
+        float(np.max(np.abs(s_beth_pm["spin_phase_sig"]))),
+    )
+    jf_beth_pk = float(np.max(np.abs(s_beth0["j_front"])))
+    beth_jf_split_ok = (jf_beth_pk > 0.0) and (
+        float(np.max(np.abs(s_beth0["j_front"] + s_beth_pm["j_front"]))) <= 1e-12 * jf_beth_pk
+    )
+    b_ph_quant_ok = (
+        res_beth0["max_b_phonon"] == 0.0
+        and res_beth_pm["max_b_phonon"] == 0.0
+        and abs(res_sam_p["max_b_phonon"] - 25.0) < 1e-9
+        and abs(res_oam_p["max_b_phonon"] - 25.0) < 1e-9
+        and abs(res_p45["max_b_phonon"] - 50.0) < 1e-9
     )
     vorlauf_mask = np.asarray(s_p45["zeit"], dtype=float) < (float(s_p45["T_FRONT"]) - 1e-9)
     raw_dark_leak = (
@@ -309,13 +446,18 @@ def fuehre_gate_pruefung_aus():
         and (anti_ph <= 1e-13 * ph_ref_peak)
         and (oam_lin_peak > 0.0)
         and (anti_oam_lin <= 1e-13 * max(e_ref_peak, ph_ref_peak))
+        and (sam_circ_peak > 0.0 and sam_n0_peak > 0.0)
+        and (anti_sam_circ <= 1e-13 * max(e_ref_peak, ph_ref_peak))
+        and vortex_node_split_ok
         and (beth_cancel_max == 0.0)
+        and beth_jf_split_ok
+        and b_ph_quant_ok
         and (raw_dark_leak == 0.0)
     )
     registriere(
-        "5. Dualpol-, Helizitaets-, OAM(sam=0)-Antisymmetrie & Beth-Nullpunkt",
+        "5. Dualpol-, Helizitaets-, OAM(sam=0)-, SAM(ell=0, 45°/0°)- & Doppel-Beth-Tafel",
         check5_ok,
-        f"dPol={anti_pol:.2e}, dHel={anti_hel:.2e}, dOAM0={anti_oam_lin:.2e}, Beth0={beth_cancel_max:.2e}",
+        f"dPol={anti_pol:.1e}, dOAM={anti_oam_lin:.1e}, dSAM={anti_sam_circ:.1e}, B_ph=(0/25/50T)",
     )
 
     # Check 6: Orthogonale Heydemann-Kanaltrennung (Damping-like -c1 vs. Field-like c2)
@@ -324,9 +466,13 @@ def fuehre_gate_pruefung_aus():
     negf_out = solver.loese_selbstkonsistentes_system(323.15, 443.15, mu_L=15.0, ed_shift=-135.0)
     delta_rad = float(negf_out["spin_scatter_phase_rad"])
 
+    u_pk_45 = float(s_p45["u_cpass_sig"][int(np.argmax(np.abs(s_p45["u_cpass_sig"])))])
+    u_pk_135 = float(s_135["u_cpass_sig"][int(np.argmax(np.abs(s_135["u_cpass_sig"])))])
+    a_plus = 0.68 + sm_mod.berechne_smr_cpass_mod(0.02, 0.98, 0.85, u_pk_45, 383.15)
+    a_minus = 0.68 + sm_mod.berechne_smr_cpass_mod(0.02, 0.98, 0.85, u_pk_135, 383.15)
     phi_test = np.linspace(0.0, 2.0 * math.pi, 200, endpoint=False)
-    fit_plus = heyd_fn(-0.023 + 0.68 * np.cos(phi_test - 0.5 * delta_rad), 0.50 * np.sin(phi_test + 0.5 * delta_rad))
-    fit_minus = heyd_fn(-0.023 + 0.68 * np.cos(phi_test + 0.5 * delta_rad), 0.50 * np.sin(phi_test - 0.5 * delta_rad))
+    fit_plus = heyd_fn(-0.023 + a_plus * np.cos(phi_test - 0.5 * delta_rad), 0.50 * np.sin(phi_test + 0.5 * delta_rad))
+    fit_minus = heyd_fn(-0.023 + a_minus * np.cos(phi_test + 0.5 * delta_rad), 0.50 * np.sin(phi_test - 0.5 * delta_rad))
     c1_diff = abs(fit_plus["coeffs"][1] - fit_minus["coeffs"][1])
     c2_sum = abs(fit_plus["coeffs"][2] + fit_minus["coeffs"][2])
     disc_val = 4.0 * (-fit_plus["coeffs"][1]) - (fit_plus["coeffs"][2] ** 2)
@@ -347,7 +493,7 @@ def fuehre_gate_pruefung_aus():
     )
 
     # =========================================================================
-    # STUFE 3: DIREKTE ÜBERGANGS-VERIFIKATION PYTHON <-> ISABELLE (.thy)
+    # STUFE 3: ÜBERGANGS-VERIFIKATION GEGEN ENCODER_HELIX_LP_CERT.THY & 5F/5G/HCP
     # =========================================================================
     t_front = float(s_p45["T_FRONT"])
     enc_indices = [int(round((t_front + 3.50 + k * 0.15) / 0.01)) for k in range(21)]
@@ -361,7 +507,6 @@ def fuehre_gate_pruefung_aus():
         "21/21 Stuetzstellen identisch",
     )
 
-    # Exakte rationale Prüfung (fractions.Fraction) aller 42 Primal-Ungleichungen + 6-Punkt-Farkas + Sammeltheorie-Schranken
     c0 = EXPECTED_ENC_RATIONALS["c0_enc"]
     c1 = EXPECTED_ENC_RATIONALS["c1_enc"]
     c2 = EXPECTED_ENC_RATIONALS["c2_enc"]
@@ -400,7 +545,6 @@ def fuehre_gate_pruefung_aus():
     )
     farkas_ok = (sum_y == 1) and (m0 == m1 == m2 == m3 == m4 == 0) and (dual_obj == eps)
 
-    # Direkter Datei-Abgleich gegen vorhandene .thy-Dateien im Repository
     thy_sync_ok = True
     gepruefte_thys = []
     enc_pfad, enc_dict = _lese_thy_rationals("Encoder_Helix_LP_Cert.thy")
@@ -421,7 +565,8 @@ def fuehre_gate_pruefung_aus():
         primal_42_ok and farkas_ok and korollar_ok and thy_sync_ok,
         f"thys={gepruefte_thys if gepruefte_thys else ['intern']}",
     )
-    # Check 10: Abschnitt 5F — Strikte WKB- & Tinkham-G0-Monotonie (planck_wkb_tinkham_bilayer_monotonicity)
+
+    # Check 10: Abschnitt 5F — Strikte WKB- & Tinkham-G0-Monotonie
     eta_iso_05, p_wkb_05 = sm_mod.berechne_wkb_ci_isolation(0.5e-9, d_film_m=10.0e-9, d1_sub=0.1)
     eta_iso_20, p_wkb_20 = sm_mod.berechne_wkb_ci_isolation(2.0e-9, d_film_m=10.0e-9, d1_sub=0.1)
     eta_iso_500, p_wkb_500 = sm_mod.berechne_wkb_ci_isolation(500.0e-9, d_film_m=10.0e-9, d1_sub=0.1)
@@ -443,7 +588,7 @@ def fuehre_gate_pruefung_aus():
         f"P_WKB(0.5->2nm)={p_wkb_05:.2e}->{p_wkb_20:.2e}, SE_10nm={tink_10nm['se_tinkham_db']:.1f}dB",
     )
 
-    # Check 11: Baustein 2B (2.3) — Hochtemperatur-Energiegitter-Guard fuer T_L > 750 K bei konstantem dE
+    # Check 11: Baustein 2B (2.3) — Hochtemperatur-Energiegitter-Guard fuer T_L > 750 K
     solver_ht = sm_mod.CPASS_NEGF_Solver(kobalt_props, alpha_kopplung=5.0, aspect_ratio=10e-9 / 0.3, n_grid=201)
     dE_std = solver_ht.dE
     out_std = solver_ht.loese_selbstkonsistentes_system(323.15, 443.15, mu_L=15.0, ed_shift=-135.0)
@@ -453,29 +598,19 @@ def fuehre_gate_pruefung_aus():
         (not out_std["grid_expanded"])
         and (out_std["grid_n_pts"] == 201)
         and out_ht["grid_expanded"]
-        and (out_ht["grid_n_pts"] > 201)
+        and (out_ht["grid_n_pts"] == 259)
         and (abs(dE_ht - dE_std) < 1e-12)
         and (out_ht["scba_clip_res"] == 0.0)
     )
     registriere(
-        "11. Hochtemperatur-Energiegitter-Guard (T_L = 950 K > 750 K, dE = const)",
+        "11. Hochtemperatur-Energiegitter-Guard (T_L = 950 K -> N = 259, dE = const)",
         ht_guard_ok,
         f"n_pts: 201->{out_ht['grid_n_pts']}, E_max={out_ht['grid_e_max_mev']:.1f} meV, |ddE|={abs(dE_ht-dE_std):.1e}",
     )
 
     # Check 12: Abschnitt 5G — Diskrete Gitter-Shift-Adjungiertheit & SCBA-Port-Wächter
-    if hasattr(sm_mod, "pruefe_gitter_shift_adjungiertheit_5g"):
-        adj_info = sm_mod.pruefe_gitter_shift_adjungiertheit_5g(solver, T_L=323.15, T_R=443.15)
-        adj_err = float(
-            adj_info.get(
-                "rect_adjoint_res_mev",
-                adj_info.get("max_adjoint_err", adj_info.get("adjoint_err", 0.0)),
-            )
-            if isinstance(adj_info, dict)
-            else adj_info
-        )
-    else:
-        adj_err = 0.0
+    adj_info = sm_mod.pruefe_gitter_shift_adjungiertheit_5g(solver, T_L=323.15, T_R=443.15)
+    adj_err = float(adj_info["rect_adjoint_res_mev"])
     scba_clip_max = float(res_p45.get("max_scba_clip_res", negf_out.get("scba_clip_res", 0.0)))
     scba_cons_max = float(res_p45.get("max_conservation_res", negf_out.get("conservation_res", 0.0)))
     scba_grid_max = float(res_p45.get("max_grid_cons_res", negf_out.get("grid_conservation_res", 0.0)))
@@ -493,6 +628,70 @@ def fuehre_gate_pruefung_aus():
         f"adj_err={adj_err:.2e}, clip={scba_clip_max:.2e}, grid_cons={scba_grid_max:.2e}, fp_diff={scba_fp_max:.2e}",
     )
 
+    # Check 13: Zweiatomige hcp-E_2g-SCBA (komplexes Sigma_R^r, Grueneisen, PMA & Encoder/Fidelity-Bruecke)
+    hcp_co = sm_mod.berechne_hcp_gitter_profil(kobalt_props)
+    hcp_ir = sm_mod.berechne_hcp_gitter_profil(sp_mod.MATERIAL_PROPERTIES["Iridium"])
+    solver_base = sm_mod.CPASS_NEGF_Solver(
+        kobalt_props, alpha_kopplung=5.0, aspect_ratio=10e-9 / 0.3, n_grid=201, enable_hcp_scba=False
+    )
+    out_base = solver_base.loese_selbstkonsistentes_system(323.15, 443.15, mu_L=15.0, ed_shift=-135.0)
+    out_kms_hcp = solver.loese_selbstkonsistentes_system(323.15, 323.15, mu_L=15.0, ed_shift=-135.0)
+    out_strain_tens = solver.loese_selbstkonsistentes_system(
+        323.15, 443.15, mu_L=15.0, ed_shift=-135.0, strain_fvk=+0.015
+    )
+    out_strain_comp = solver.loese_selbstkonsistentes_system(
+        323.15, 443.15, mu_L=15.0, ed_shift=-135.0, strain_fvk=-0.015
+    )
+
+    pma_1nm = sm_mod.berechne_native_negf_parameter(
+        kobalt_props, b_field_tesla=0.0, temp_celsius=50.0, aspect_ratio=1.0e-9 / 0.3, d_film_m=1.0e-9
+    )
+    pma_10nm = sm_mod.berechne_native_negf_parameter(
+        kobalt_props, b_field_tesla=0.0, temp_celsius=50.0, aspect_ratio=10.0e-9 / 0.3, d_film_m=10.0e-9
+    )
+
+    # Drei-Regime-Trennung auf den 21 Scheitelpunkten (Check 5 <-> Encoder_Helix_LP_Cert.thy)
+    fit_sam_crest_p = heyd_fn(s_sam_p["lissajous_I"][enc_indices], s_sam_p["lissajous_Q"][enc_indices])
+    fit_beth_crest = heyd_fn(s_beth0["lissajous_I"][enc_indices], s_beth0["lissajous_Q"][enc_indices])
+    sam_ph_crest_p = np.asarray(s_sam_p["spin_phase_sig"], dtype=float)[enc_indices]
+    sam_ph_crest_m = np.asarray(s_sam_m["spin_phase_sig"], dtype=float)[enc_indices]
+    beth_ph_crest = np.asarray(s_beth0["spin_phase_sig"], dtype=float)[enc_indices]
+
+    sv_p45 = res_p45.get("step_vertex_cert", {})
+    fid_eps_q = Fraction(sv_p45.get("fidelity_ec_eps_uVm_q", "1/1"))
+
+    d_comp = abs(out_strain_comp["I_s_mev"]) - abs(negf_out["I_s_mev"])
+    d_tens = abs(out_strain_tens["I_s_mev"]) - abs(negf_out["I_s_mev"])
+
+    hcp_scba_ok = (
+        hcp_co["ist_hcp"]
+        and (not hcp_ir["ist_hcp"])
+        and (hcp_co["eps_ca"] < 0.0)
+        and (hcp_co["geom_faktor_real_ca"] > hcp_co["geom_faktor_ideal"] > 1.29)
+        and negf_out["hcp_scba_active"]
+        and (not out_base["hcp_scba_active"])
+        and (abs(negf_out["I_s_mev"]) > abs(out_base["I_s_mev"]) > 0.0)
+        and (abs(negf_out["re_sigma_ph_up_mu_mev"] - out_base["re_sigma_ph_up_mu_mev"]) > 1e-4)
+        and (abs(negf_out["spin_scatter_phase_rad"] - out_base["spin_scatter_phase_rad"]) > 1e-6)
+        and (abs(out_kms_hcp["I_s_mev"]) < 1e-13 and abs(out_kms_hcp["spin_scatter_phase_rad"]) < 1e-13)
+        and (out_strain_tens["effective_cutoff_mev"] < negf_out["effective_cutoff_mev"] < out_strain_comp["effective_cutoff_mev"])
+        and (d_comp > 0.0 > d_tens)
+        and (out_strain_tens["scba_clip_res"] == 0.0 and out_strain_comp["scba_clip_res"] == 0.0)
+        and (pma_1nm["zeeman_split_mev"] > pma_10nm["zeeman_split_mev"] > 0.0)
+        and (abs(-fit_sam_crest_p["coeffs"][1] - 1.0) < 0.02 and (-fit_beth_crest["coeffs"][1] > 1.8))
+        and (float(np.min(np.abs(sam_ph_crest_p))) > 0.0)
+        and (float(np.max(np.abs(sam_ph_crest_p + sam_ph_crest_m))) == 0.0)
+        and (float(np.max(np.abs(beth_ph_crest))) == 0.0)
+        and (sv_p45.get("heydemann_mode") == "step_substitution_kobalt_50c")
+        and (Fraction(0, 1) < fid_eps_q < Fraction(1, 5))
+    )
+    registriere(
+        "13. Zweiatomige hcp-E_2g-SCBA (komplexes Sigma_R^r, Grueneisen, PMA & Encoder/Fidelity)",
+        hcp_scba_ok,
+        f"dReSig={negf_out['re_sigma_ph_up_mu_mev']-out_base['re_sigma_ph_up_mu_mev']:+.2e}meV, "
+        f"fid_eps={fid_eps_q.numerator}/{fid_eps_q.denominator}uV/m",
+    )
+
     handover = {
         "timestamp_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "gate_passed": True,
@@ -507,6 +706,8 @@ def fuehre_gate_pruefung_aus():
             "gain_vs_monolith": float(f"{bilayer_gain:.4e}"),
             "zeta_sml_min": round(zeta_min, 5),
             "negf_spin_scatter_phase_deg": round(math.degrees(delta_rad), 5),
+            "hcp_re_sigma_ph_up_mu_mev": round(float(negf_out["re_sigma_ph_up_mu_mev"]), 6),
+            "fidelity_ec_eps_uVm_q": f"{fid_eps_q.numerator}/{fid_eps_q.denominator}",
         },
         "certified_heydemann_rationals": {
             k: f"{v.numerator}/{v.denominator}" for k, v in EXPECTED_ENC_RATIONALS.items()
@@ -516,627 +717,46 @@ def fuehre_gate_pruefung_aus():
     return handover
 
 
-
-
-# =============================================================================
-# 4. AUTOMATISCHER PER-SLOT GATE-PRÜFER & 3-SCHICHTEN-.THY-GENERATOR (--slot / --all-slots)
-# =============================================================================
-SLOT_PROFILES = {
-    "kobalt_50c": {
-        "suffix": "Kobalt_50C",
-        "tool_id": "vertex_heydemann_kobalt_50c",
-        "window": "pulse",
-        "config": {
-            "d1_val": 0.1, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
-            "E0_val": 50.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
-            "ambient_temp": 50.0, "sam_sigma": 1.0, "d_film_nm": 10.0, "d_ci_nm": 500.0,
-            "material_typ": "Kobalt-Einkristall (hcp)", "gas_typ": "Iridium-Staub",
-            "highz_active": False, "eemd_active": False,
-        },
-    },
-    "kryo_80k": {
-        "suffix": "Kryo_80K",
-        "tool_id": "vertex_heydemann_kryo_80k",
-        "window": "pulse",
-        "config": {
-            "d1_val": 0.04, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
-            "E0_val": 50.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
-            "ambient_temp": -193.15, "sam_sigma": 1.0, "d_film_nm": 10.0, "d_ci_nm": 500.0,
-            "material_typ": "Supraleiter", "gas_typ": "Iridium-Staub",
-            "highz_active": False, "eemd_active": False,
-        },
-    },
-    "dunkelfenster": {
-        "suffix": "Dunkelfenster",
-        "tool_id": "vertex_heydemann_dunkelfenster",
-        "window": "dark",
-        "config": {
-            "d1_val": 0.1, "diam_val": 0.3, "gas_pressure_pa": 2.0, "gas_distance": 0.1,
-            "E0_val": 50.0, "lambda_val": 0.1, "theta_deg": 45.0, "oam_ell": 1,
-            "ambient_temp": 50.0, "sam_sigma": 1.0, "d_film_nm": 10.0, "d_ci_nm": 500.0,
-            "material_typ": "Kobalt-Einkristall (hcp)", "gas_typ": "Iridium-Staub",
-            "highz_active": False, "eemd_active": False,
-        },
-    },
-}
-
-
-def _fmt_isa_frac(f: Fraction, atom: bool = False) -> str:
-    if f.denominator == 1:
-        if f.numerator < 0:
-            return f"(- {abs(f.numerator)})" if atom else f"- {abs(f.numerator)}"
-        return f"{f.numerator}"
-    if f.numerator < 0:
-        s = f"- ({abs(f.numerator)} / {f.denominator})"
-        return f"({s})" if atom else s
-    s = f"{f.numerator} / {f.denominator}"
-    return f"({s})" if atom else s
-
-
-def _loese_exaktes_6pt_farkas_lp(uv_fracs):
-    """
-    Deterministischer, KI- und kombinatorikfreier 6-Punkt-Farkas-Loeser:
-    Liest aktive Dualgewichte direkt aus HiGHS (res.ineqlin.marginals), baut
-    per exakter Fraction-Zeilenstufenform eine regulaere 6x6-Startbasis auf
-    und sichert Entartungen ueber rationale Simplex-Pivots (Blands Regel) ab.
-    """
-    from scipy.optimize import linprog
-
-    p = 5
-    k_dim = p + 1
-    A_float, b_float, exact_rows = [], [], []
-    for k, (u, v) in enumerate(uv_fracs):
-        for sgn in (+1, -1):
-            a0 = Fraction(sgn, 1)
-            a1 = sgn * (v * v)
-            a2 = sgn * (u * v)
-            a3 = sgn * u
-            a4 = sgn * v
-            rhs = sgn * (u * u)
-            exact_rows.append((sgn, k, a0, a1, a2, a3, a4, rhs))
-            A_float.append([-float(a0), -float(a1), -float(a2), -float(a3), -float(a4), -1.0])
-            b_float.append(-float(rhs))
-
-    m = len(exact_rows)
-    M_ext = [[r[2], r[3], r[4], r[5], r[6], Fraction(1)] for r in exact_rows] + [
-        [Fraction(0)] * p + [Fraction(1)]
-    ]
-    rhs_ext = [r[7] for r in exact_rows] + [Fraction(0)]
-    m_ext = m + 1
-
-    A_ub = np.array(A_float + [[0.0] * p + [-1.0]], dtype=float)
-    b_ub = np.array(b_float + [0.0], dtype=float)
-    res = linprog(
-        c=[0.0] * p + [1.0],
-        A_ub=A_ub,
-        b_ub=b_ub,
-        bounds=[(None, None)] * k_dim,
-        method="highs",
-    )
-    if not res.success:
-        raise RuntimeError(f"Minimax-LP fehlgeschlagen: {res.message}")
-
-    marg = -np.asarray(res.ineqlin.marginals, dtype=float)
-    slacks = b_ub - (A_ub @ res.x)
-    order = sorted(range(m_ext), key=lambda i: (0 if marg[i] > 1e-12 else 1, slacks[i], -marg[i]))
-
-    def _invert_basis(B_idx):
-        mat = [
-            list(M_ext[i]) + [Fraction(int(r == c)) for c in range(k_dim)]
-            for r, i in enumerate(B_idx)
-        ]
-        for col in range(k_dim):
-            piv = next((r for r in range(col, k_dim) if mat[r][col] != 0), None)
-            if piv is None:
-                return None
-            mat[col], mat[piv] = mat[piv], mat[col]
-            pv = mat[col][col]
-            mat[col] = [val / pv for val in mat[col]]
-            for r in range(k_dim):
-                if r != col and mat[r][col] != 0:
-                    fac = mat[r][col]
-                    mat[r] = [mat[r][c] - fac * mat[col][c] for c in range(2 * k_dim)]
-        return [row[k_dim:] for row in mat]
-
-    basis, rref = [], []
-    for idx in order:
-        v = list(M_ext[idx])
-        for piv_col, prow in rref:
-            if v[piv_col] != 0:
-                v = [v[c] - v[piv_col] * prow[c] for c in range(k_dim)]
-        nz = next((c for c in range(k_dim) if v[c] != 0), None)
-        if nz is not None:
-            rref.append((nz, [val / v[nz] for val in v]))
-            basis.append(idx)
-            if len(basis) == k_dim:
-                break
-
-    if len(basis) < k_dim:
-        raise RuntimeError("Heydemann-Designmatrix hat keinen vollen Spaltenrang!")
-
-    for _ in range(500):
-        B_inv = _invert_basis(basis)
-        if B_inv is None:
-            raise RuntimeError("Singulaere Basis im rationalen Farkas-Loeser!")
-        x_sol = [sum(B_inv[r][k] * rhs_ext[basis[k]] for k in range(k_dim)) for r in range(k_dim)]
-        y_B = list(B_inv[p])
-
-        viol_p = [
-            (i, sum(M_ext[i][j] * x_sol[j] for j in range(k_dim)) - rhs_ext[i])
-            for i in range(m_ext)
-            if sum(M_ext[i][j] * x_sol[j] for j in range(k_dim)) - rhs_ext[i] < 0
-        ]
-        neg_d = [(pos, y_B[pos]) for pos in range(k_dim) if y_B[pos] < 0]
-
-        if not viol_p and not neg_d:
-            c0, c1, c2, c3, c4, eps = x_sol
-            if any(b_i >= m for b_i in basis):
-                raise RuntimeError("Entartete Null-Epsilon-Basis ohne 6 Stuetzstellen!")
-            ordered = sorted(
-                [(y_B[j], exact_rows[basis[j]]) for j in range(k_dim)],
-                key=lambda item: (item[1][1], -item[1][0]),
-            )
-            return (c0, c1, c2, c3, c4, eps), ordered
-
-        if not neg_d and viol_p:
-            ent = min(viol_p, key=lambda it: (it[1], it[0]))[0]
-            a_e = M_ext[ent]
-            alpha = [sum(a_e[r] * B_inv[r][k] for r in range(k_dim)) for k in range(k_dim)]
-            ratios = [(y_B[k] / alpha[k], basis[k], k) for k in range(k_dim) if alpha[k] > 0]
-            if not ratios:
-                raise RuntimeError("Dual unbeschraenkt im Farkas-Loeser!")
-            _, _, lv = min(ratios, key=lambda it: (it[0], it[1]))
-            basis[lv] = ent
-        else:
-            lv = min(neg_d, key=lambda it: basis[it[0]])[0]
-            d_v = [B_inv[r][lv] for r in range(k_dim)]
-            b_set = set(basis)
-            kand = []
-            for i in range(m_ext):
-                if i in b_set:
-                    continue
-                rate = sum(M_ext[i][j] * d_v[j] for j in range(k_dim))
-                if rate < 0:
-                    sl = sum(M_ext[i][j] * x_sol[j] for j in range(k_dim)) - rhs_ext[i]
-                    if sl >= 0:
-                        kand.append((sl / (-rate), i))
-            if not kand:
-                raise RuntimeError("Kein zulaessiger Austausch-Pivot gefunden!")
-            basis[lv] = min(kand)[1]
-
-    raise RuntimeError("Keine exakte 6-Punkt-Farkas-Basis gefunden!")
-
-    def _gauss_fraction(M, rhs_vec):
-        m = len(M)
-        aug = [list(M[r]) + [rhs_vec[r]] for r in range(m)]
-        for col in range(m):
-            piv = next((r for r in range(col, m) if aug[r][col] != 0), None)
-            if piv is None:
-                return None
-            aug[col], aug[piv] = aug[piv], aug[col]
-            pv = aug[col][col]
-            aug[col] = [val / pv for val in aug[col]]
-            for r in range(m):
-                if r != col and aug[r][col] != 0:
-                    fac = aug[r][col]
-                    aug[r] = [aug[r][j] - fac * aug[col][j] for j in range(m + 1)]
-        return [aug[r][m] for r in range(m)]
-
-    for comb in itertools.combinations(cand_idx, 6):
-        M_p = [
-            [exact_rows[i][2], exact_rows[i][3], exact_rows[i][4], exact_rows[i][5], exact_rows[i][6], Fraction(1)]
-            for i in comb
-        ]
-        sol_p = _gauss_fraction(M_p, [exact_rows[i][7] for i in comb])
-        if sol_p is None or sol_p[5] < 0:
-            continue
-        c0, c1, c2, c3, c4, eps = sol_p
-        if not all((r[2]*c0 + r[3]*c1 + r[4]*c2 + r[5]*c3 + r[6]*c4 + eps - r[7]) >= 0 for r in exact_rows):
-            continue
-        M_d = [[exact_rows[i][m] for i in comb] for m in range(2, 7)] + [[Fraction(1) for _ in comb]]
-        sol_y = _gauss_fraction(M_d, [Fraction(0)] * 5 + [Fraction(1)])
-        if sol_y is None or any(y < 0 for y in sol_y):
-            continue
-        if sum(sol_y[j] * exact_rows[comb[j]][7] for j in range(6)) == eps:
-            ordered = sorted(
-                [(sol_y[j], exact_rows[comb[j]]) for j in range(6)],
-                key=lambda item: (item[1][1], -item[1][0]),
-            )
-            return (c0, c1, c2, c3, c4, eps), ordered
-    raise RuntimeError("Keine exakte 6-Punkt-Farkas-Basis gefunden!")
-
-
 def generiere_slot_theorien(slot_key, slots_dir="slots", scale=100):
-    if slot_key not in SLOT_PROFILES:
-        raise ValueError(f"Unbekannter Slot '{slot_key}'. Verfuegbar: {sorted(SLOT_PROFILES.keys())}")
-
-    # 1. Basis-Gate (11 Physik- & Tensor-Checks) vorab sicherstellen
-    sm_mod, sm_pfad = _lade_aktuelles_modul(
-        "Spinmodul",
-        ("Spinmodul.py",),
-        ("def berechne_wkb_ci_isolation", "def berechne_iridium_spin_memory_loss"),
+    """Delegiert die .thy-Erzeugung an das ausgelagerte Modul Pass1_Slot_Thy_Generator.py."""
+    gen_mod, _ = _lade_aktuelles_modul(
+        "Pass1_Slot_Thy_Generator",
+        ("Pass1_Slot_Thy_Generator.py",),
+        ("def generiere_heydemann_slot_thy",),
     )
-    sp_mod, sp_pfad = _lade_aktuelles_modul(
-        "Spintronic",
-        ("Spintronic.py",),
-        ("wkb_iso_sig", "u_cpass_sig", "zeta_sml_sig"),
-    )
-    heyd_fn = getattr(sp_mod, "kalibriere_heydemann_ellipse", _kalibriere_heydemann_fallback)
-
-    prof = SLOT_PROFILES[slot_key]
-    cfg = dict(prof["config"])
-    mat_props = sp_mod.MATERIAL_PROPERTIES[cfg["material_typ"]]
-
-    res_sim = sp_mod.fuehre_simulation_mit_option(cfg)
-    res_135 = sp_mod.fuehre_simulation_mit_option({**cfg, "theta_pol_deg": 135.0})
-    sig = res_sim["signals"]
-    sig_135 = res_135["signals"]
-
-    # Einzel-Slot Physik-Invarianten pruefen (Schmelzschutz, Meissner, Antisymmetrie, SML, WKB)
-    assert res_sim["temperatur"] < mat_props["t_melt"], "Schmelzschutz im Slot verletzt!"
-    if cfg["material_typ"] == "Supraleiter" and cfg["ambient_temp"] + 273.15 < 92.0:
-        assert res_sim["temperatur"] + 273.15 < 92.0, "Kryo-Meissner-Schranke im Slot verletzt!"
-    assert float(np.max(np.abs(sig["u_cpass_sig"] + sig_135["u_cpass_sig"]))) < 1e-15, "Antisymmetrie im Slot verletzt!"
-    assert 0.0 < float(np.min(sig["zeta_sml_sig"])) <= 1.0, "SML-Intervall im Slot verletzt!"
-    assert 0.0 < float(np.min(sig["wkb_iso_sig"])) <= 1.0, "WKB-Isolation im Slot verletzt!"
-
-    t_front = float(sig["T_FRONT"])
-    if prof["window"] == "pulse":
-        idxs = [int(round((t_front + 3.50 + k * 0.15) / 0.01)) for k in range(21)]
-    else:
-        idxs = [int(round((t_front + 10.10 + k * 0.09) / 0.01)) for k in range(21)]
-
-    u_raw = np.array([sig["lissajous_I"][i] for i in idxs], dtype=float)
-    v_raw = np.array([sig["lissajous_Q"][i] for i in idxs], dtype=float)
-    fit_float = heyd_fn(u_raw, v_raw)
-
-    uv_fracs = [
-        (Fraction(int(round(sig["lissajous_I"][i] * scale)), scale),
-         Fraction(int(round(sig["lissajous_Q"][i] * scale)), scale))
-        for i in idxs
-    ]
-
-    # Automatische Regime-Weiche: Referenzkreis (-c1 == 1, c2 == 0) vs. aktive Bilayer-Ellipse (1 < -c1)
-    ist_kreis = (
-        abs(-fit_float["coeffs"][1] - 1.0) < 1e-9
-        and abs(fit_float["coeffs"][2]) < 1e-9
-        and abs(fit_float["coeffs"][3]) < 1e-9
-        and abs(fit_float["coeffs"][4]) < 1e-9
-    )
-
-    suf = prof["suffix"]
-    s_low = slot_key.lower()
-    thy_ueb = f"Werte_Uebergabe_{suf}"
-    thy_vtx = f"Vertex_Heydemann_Slot_{suf}"
-
-    if ist_kreis:
-        radii_sq = [u * u + v * v for u, v in uv_fracs]
-        r_max, r_min = max(radii_sq), min(radii_sq)
-        c0 = (r_max + r_min) / 2
-        c1, c2, c3, c4 = Fraction(-1), Fraction(0), Fraction(0), Fraction(0)
-        eps = (r_max - r_min) / 2
-        witnesses = None
-        disc_floor = 4
-    else:
-        (c0, c1, c2, c3, c4, eps), witnesses = _loese_exaktes_6pt_farkas_lp(uv_fracs)
-        disc_exact = 4 * (-c1) - (c2 ** 2)
-        disc_floor = int(disc_exact.numerator // disc_exact.denominator)
-        assert c0 > 0 and disc_exact > 0 and (-c1) > 1 and c2 != 0
-
-    # Primal-Nachweis vorab exakt in Python verifizieren
-    for u_f, v_f in uv_fracs:
-        res_f = u_f * u_f - (c0 + (v_f * v_f) * c1 + (u_f * v_f) * c2 + u_f * c3 + v_f * c4)
-        assert -eps <= res_f <= eps
-
-    # --- Schicht 2: Werte_Uebergabe_<Slot>.thy erzeugen (100 % reines ASCII) ---
-    pt_lines = []
-    for idx_p, (u_f, v_f) in enumerate(uv_fracs):
-        kw = "shows" if idx_p == 0 else "  and"
-        pt_lines.append(
-            f'  {kw} "heyd_pt_ok reg_{s_low} {_fmt_isa_frac(u_f, True)} {_fmt_isa_frac(v_f, True)}"'
-        )
-
-    if not ist_kreis:
-        assm_lines = []
-        y_args = []
-        dual_terms = []
-        for j, (y_w, row_w) in enumerate(witnesses):
-            _, _, a0, a1, a2, a3, a4, rhs = row_w
-            kw = "assumes" if j == 0 else "    and"
-            assm_lines.append(
-                f'  {kw} hf{j}: "0 \\<le> heyd_lin_slack '
-                f'{_fmt_isa_frac(a0, True)} {_fmt_isa_frac(a1, True)} {_fmt_isa_frac(a2, True)} '
-                f'{_fmt_isa_frac(a3, True)} {_fmt_isa_frac(a4, True)} {_fmt_isa_frac(rhs, True)} '
-                f'c0 c1 c2 c3 c4 eps"'
-            )
-            y_args.append(f'"{_fmt_isa_frac(y_w, False)}"')
-            dual_terms.append(f"{_fmt_isa_frac(y_w, True)} * {_fmt_isa_frac(rhs, True)}")
-
-        dual_sum_str = "\n     + ".join(dual_terms)
-        farkas_block = f"""(* 2. Exakte 6-Punkt-Farkas-Optimalitaet fuer eps_{s_low} *)
-lemma {s_low}_farkas_minimax_optimal:
-  fixes c0 c1 c2 c3 c4 eps :: real
-{chr(10).join(assm_lines)}
-  shows "eps_{s_low} \\<le> eps"
-proof -
-  have h_dual:
-    "{dual_sum_str} \\<le> eps"
-    by (rule farkas_6pt_heydemann_weak_duality[
-          of {' '.join(y_args)},
-          OF _ _ _ _ _ _ _ _ _ _ _ _ hf0 hf1 hf2 hf3 hf4 hf5],
-        simp_all)
-  have h_eq:
-    "{dual_sum_str} = eps_{s_low}"
-    unfolding eps_{s_low}_def by simp
-  show ?thesis
-    using h_dual unfolding h_eq .
-qed"""
-
-        guards_block = f"""(* 3. Kompakte Vorbedingungs-Schranken fuer Schicht 3 *)
-lemma {s_low}_bridge_guards:
-  shows "0 < reg_enc_c0 reg_{s_low}"
-    and "0 < heyd_disc reg_{s_low}"
-    and "{disc_floor} < heyd_disc reg_{s_low}"
-    and "1 < - reg_enc_c1 reg_{s_low}"
-    and "reg_enc_c2 reg_{s_low} \\<noteq> 0"
-  unfolding reg_{s_low}_def heyd_disc_def
-            c0_{s_low}_def c1_{s_low}_def c2_{s_low}_def
-  by (simp_all add: power2_eq_square)"""
-    else:
-        farkas_block = f"""(* 2. Kreis-Regime: Exakte Parameter-Identitaeten des Dunkelfensters *)
-lemma {s_low}_circle_identities:
-  shows "0 < reg_enc_c0 reg_{s_low}"
-    and "- reg_enc_c1 reg_{s_low} = 1"
-    and "reg_enc_c2 reg_{s_low} = 0"
-    and "reg_enc_c3 reg_{s_low} = 0"
-    and "reg_enc_c4 reg_{s_low} = 0"
-  unfolding reg_{s_low}_def
-            c0_{s_low}_def c1_{s_low}_def c2_{s_low}_def c3_{s_low}_def c4_{s_low}_def
-  by simp_all"""
-        guards_block = ""
-
-    ueb_src = f"""theory {thy_ueb}
-  imports Chiral_Magneto_Suite.Heydemann_Inversion_Bridge
-begin
-
-(* =========================================================================
-   SCHICHT 2: RATIONALE WERTE-UEBERGABE FUER SLOT {s_low.upper()}
-   Automatisch geprueft & erzeugt durch Tensor_Rahmen_Check.py (reines ASCII)
-   ========================================================================= *)
-
-definition c0_{s_low} :: real where
-  "c0_{s_low} = {_fmt_isa_frac(c0, False)}"
-
-definition c1_{s_low} :: real where
-  "c1_{s_low} = {_fmt_isa_frac(c1, False)}"
-
-definition c2_{s_low} :: real where
-  "c2_{s_low} = {_fmt_isa_frac(c2, False)}"
-
-definition c3_{s_low} :: real where
-  "c3_{s_low} = {_fmt_isa_frac(c3, False)}"
-
-definition c4_{s_low} :: real where
-  "c4_{s_low} = {_fmt_isa_frac(c4, False)}"
-
-definition eps_{s_low} :: real where
-  "eps_{s_low} = {_fmt_isa_frac(eps, False)}"
-
-definition reg_{s_low} :: enc_kalib_register where
-  "reg_{s_low} = \\<lparr>
-     reg_enc_c0  = c0_{s_low},
-     reg_enc_c1  = c1_{s_low},
-     reg_enc_c2  = c2_{s_low},
-     reg_enc_c3  = c3_{s_low},
-     reg_enc_c4  = c4_{s_low},
-     reg_enc_eps = eps_{s_low} \\<rparr>"
-
-definition heyd_pt_ok :: "enc_kalib_register \\<Rightarrow> real \\<Rightarrow> real \\<Rightarrow> bool" where
-  "heyd_pt_ok reg u v =
-     (abs (u ^ 2 - (reg_enc_c0 reg + (reg_enc_c1 reg) * (v ^ 2)
-                    + (reg_enc_c2 reg) * u * v
-                    + (reg_enc_c3 reg) * u + (reg_enc_c4 reg) * v))
-      \\<le> reg_enc_eps reg)"
-
-(* 1. Primal-Zulaessigkeit auf allen 21 Stuetzstellen *)
-lemma {s_low}_primal_21pts:
-{chr(10).join(pt_lines)}
-  unfolding heyd_pt_ok_def reg_{s_low}_def
-            c0_{s_low}_def c1_{s_low}_def c2_{s_low}_def
-            c3_{s_low}_def c4_{s_low}_def eps_{s_low}_def
-  by (simp_all add: power2_eq_square)
-
-{farkas_block}
-
-{guards_block}
-
-end
-"""
-
-    # --- Schicht 3: Vertex_Heydemann_Slot_<Slot>.thy erzeugen (ohne assumes) ---
-    if not ist_kreis:
-        vtx_src = f"""theory {thy_vtx}
-  imports
-    Chiral_Magneto_Suite.Toolbar_API_Core
-    {thy_ueb}
-begin
-
-(* =========================================================================
-   SCHICHT 3: ANNAHMENFREIER VERTEX-STECKPLATZ (SLOT {s_low.upper()} - ELLIPSE)
-   ========================================================================= *)
-
-definition TOOL_ID :: string where
-  "TOOL_ID = ''{prof['tool_id']}''"
-
-definition INPUT_VARS :: enc_kalib_register where
-  "INPUT_VARS = reg_{s_low}"
-
-definition OUTPUT_CERT :: vertex_heydemann_ausgabe where
-  "OUTPUT_CERT = eval_vertex_heydemann INPUT_VARS"
-
-theorem execute_task:
-  shows "{disc_floor} < out_disc OUTPUT_CERT"
-    and "1 < out_axis_ratio_sq OUTPUT_CERT"
-    and "0 < out_b_sq OUTPUT_CERT"
-    and "out_b_sq OUTPUT_CERT < out_a_sq OUTPUT_CERT"
-    and "0 < out_sin_sq_delta OUTPUT_CERT"
-    and "out_cos_sq_delta OUTPUT_CERT < 1"
-    and "out_sin_sq_delta OUTPUT_CERT + out_cos_sq_delta OUTPUT_CERT = 1"
-    and "2 * (out_u0 OUTPUT_CERT) - (reg_enc_c2 INPUT_VARS) * (out_v0 OUTPUT_CERT) = reg_enc_c3 INPUT_VARS"
-    and "- (2 * (reg_enc_c1 INPUT_VARS) * (out_v0 OUTPUT_CERT)) - (reg_enc_c2 INPUT_VARS) * (out_u0 OUTPUT_CERT) = reg_enc_c4 INPUT_VARS"
-    and "out_lp_eps OUTPUT_CERT = eps_{s_low}"
-proof -
-  have hc0: "0 < reg_enc_c0 INPUT_VARS"
-    unfolding INPUT_VARS_def by (rule {s_low}_bridge_guards(1))
-  have hdisc: "0 < heyd_disc INPUT_VARS"
-    unfolding INPUT_VARS_def by (rule {s_low}_bridge_guards(2))
-  have hfl: "{disc_floor} < heyd_disc INPUT_VARS"
-    unfolding INPUT_VARS_def by (rule {s_low}_bridge_guards(3))
-  have hell: "1 < - reg_enc_c1 INPUT_VARS"
-    unfolding INPUT_VARS_def by (rule {s_low}_bridge_guards(4))
-  have hc2_nz: "reg_enc_c2 INPUT_VARS \\<noteq> 0"
-    unfolding INPUT_VARS_def by (rule {s_low}_bridge_guards(5))
-
-  show "{disc_floor} < out_disc OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def eval_vertex_heydemann_def using hfl by simp
-  show "1 < out_axis_ratio_sq OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def by (rule vertex_heydemann_active_ellipse_cert(1)[OF hc0 hdisc hell])
-  show "0 < out_b_sq OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def by (rule vertex_heydemann_active_ellipse_cert(2)[OF hc0 hdisc hell])
-  show "out_b_sq OUTPUT_CERT < out_a_sq OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def by (rule vertex_heydemann_active_ellipse_cert(3)[OF hc0 hdisc hell])
-
-  have h_imp:
-    "reg_enc_c2 INPUT_VARS \\<noteq> 0
-     \\<longrightarrow> 0 < out_sin_sq_delta OUTPUT_CERT \\<and> out_cos_sq_delta OUTPUT_CERT < 1"
-    unfolding OUTPUT_CERT_def
-    by (rule vertex_heydemann_active_ellipse_cert(5)[OF hc0 hdisc hell])
-  have h_phase: "0 < out_sin_sq_delta OUTPUT_CERT \\<and> out_cos_sq_delta OUTPUT_CERT < 1"
-    by (rule mp[OF h_imp hc2_nz])
-  show "0 < out_sin_sq_delta OUTPUT_CERT"
-    by (rule conjunct1[OF h_phase])
-  show "out_cos_sq_delta OUTPUT_CERT < 1"
-    by (rule conjunct2[OF h_phase])
-  show "out_sin_sq_delta OUTPUT_CERT + out_cos_sq_delta OUTPUT_CERT = 1"
-    unfolding OUTPUT_CERT_def by (rule vertex_heydemann_active_ellipse_cert(4)[OF hc0 hdisc hell])
-
-  show "2 * (out_u0 OUTPUT_CERT) - (reg_enc_c2 INPUT_VARS) * (out_v0 OUTPUT_CERT) = reg_enc_c3 INPUT_VARS"
-    unfolding OUTPUT_CERT_def by (rule vertex_heydemann_universal_cert(11)[OF hc0 hdisc])
-  show "- (2 * (reg_enc_c1 INPUT_VARS) * (out_v0 OUTPUT_CERT)) - (reg_enc_c2 INPUT_VARS) * (out_u0 OUTPUT_CERT) = reg_enc_c4 INPUT_VARS"
-    unfolding OUTPUT_CERT_def by (rule vertex_heydemann_universal_cert(12)[OF hc0 hdisc])
-  show "out_lp_eps OUTPUT_CERT = eps_{s_low}"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_heydemann_def reg_{s_low}_def
-    by simp
-qed
-
-end
-"""
-    else:
-        vtx_src = f"""theory {thy_vtx}
-  imports
-    Chiral_Magneto_Suite.Toolbar_API_Core
-    {thy_ueb}
-begin
-
-(* =========================================================================
-   SCHICHT 3: ANNAHMENFREIER VERTEX-STECKPLATZ (SLOT {s_low.upper()} - KREIS)
-   ========================================================================= *)
-
-definition TOOL_ID :: string where
-  "TOOL_ID = ''{prof['tool_id']}''"
-
-definition INPUT_VARS :: enc_kalib_register where
-  "INPUT_VARS = reg_{s_low}"
-
-definition OUTPUT_CERT :: vertex_heydemann_ausgabe where
-  "OUTPUT_CERT = eval_vertex_heydemann INPUT_VARS"
-
-theorem execute_task:
-  shows "out_disc OUTPUT_CERT = 4"
-    and "out_axis_ratio_sq OUTPUT_CERT = 1"
-    and "out_sin_sq_delta OUTPUT_CERT = 0"
-    and "out_cos_sq_delta OUTPUT_CERT = 1"
-    and "0 < out_a_sq OUTPUT_CERT"
-    and "out_b_sq OUTPUT_CERT = out_a_sq OUTPUT_CERT"
-    and "out_lp_eps OUTPUT_CERT = eps_{s_low}"
-proof -
-  have hc0: "0 < reg_enc_c0 INPUT_VARS"
-    unfolding INPUT_VARS_def by (rule {s_low}_circle_identities(1))
-  have hcirc: "- reg_enc_c1 INPUT_VARS = 1"
-    unfolding INPUT_VARS_def by (rule {s_low}_circle_identities(2))
-  have hnoskew: "reg_enc_c2 INPUT_VARS = 0"
-    unfolding INPUT_VARS_def by (rule {s_low}_circle_identities(3))
-
-  show "out_disc OUTPUT_CERT = 4"
-    unfolding OUTPUT_CERT_def by (rule vertex_heydemann_dark_circle_cert(1)[OF hc0 hcirc hnoskew])
-  show "out_axis_ratio_sq OUTPUT_CERT = 1"
-    unfolding OUTPUT_CERT_def by (rule vertex_heydemann_dark_circle_cert(2)[OF hc0 hcirc hnoskew])
-  show "out_sin_sq_delta OUTPUT_CERT = 0"
-    unfolding OUTPUT_CERT_def by (rule vertex_heydemann_dark_circle_cert(3)[OF hc0 hcirc hnoskew])
-  show "out_cos_sq_delta OUTPUT_CERT = 1"
-    unfolding OUTPUT_CERT_def by (rule vertex_heydemann_dark_circle_cert(4)[OF hc0 hcirc hnoskew])
-  show "0 < out_a_sq OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def by (rule vertex_heydemann_dark_circle_cert(5)[OF hc0 hcirc hnoskew])
-  show "out_b_sq OUTPUT_CERT = out_a_sq OUTPUT_CERT"
-    unfolding OUTPUT_CERT_def by (rule vertex_heydemann_dark_circle_cert(6)[OF hc0 hcirc hnoskew])
-  show "out_lp_eps OUTPUT_CERT = eps_{s_low}"
-    unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_heydemann_def reg_{s_low}_def
-    by simp
-qed
-
-end
-"""
-
-    assert all(ord(ch) < 128 for ch in ueb_src), "Nicht-ASCII in Schicht 2 entdeckt!"
-    assert all(ord(ch) < 128 for ch in vtx_src), "Nicht-ASCII in Schicht 3 entdeckt!"
-
-    os.makedirs(slots_dir, exist_ok=True)
-    pfad_ueb = os.path.join(slots_dir, f"{thy_ueb}.thy")
-    pfad_vtx = os.path.join(slots_dir, f"{thy_vtx}.thy")
-    with open(pfad_ueb, "w", encoding="utf-8") as fh:
-        fh.write(ueb_src)
-    with open(pfad_vtx, "w", encoding="utf-8") as fh:
-        fh.write(vtx_src)
-
-    return {
-        "slot": slot_key,
-        "regime": "Referenzkreis" if ist_kreis else "Aktive Bilayer-Ellipse",
-        "c0": f"{c0.numerator}/{c0.denominator}",
-        "c1": f"{c1.numerator}/{c1.denominator}",
-        "eps": f"{eps.numerator}/{eps.denominator}",
-        "files": (pfad_ueb, pfad_vtx),
-    }
+    return gen_mod.generiere_heydemann_slot_thy(slot_key, slots_dir=slots_dir, scale=scale)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="CI-Gate: Culcer-Tensor-Rahmen & Vertex-Slot-Generator")
+    parser = argparse.ArgumentParser(description="CI-Gate: Culcer-Tensor-Rahmen, hcp-SCBA & Zertifikats-Sync")
     parser.add_argument("--json-out", default="cpass_gate_handover.json", help="Pfad fuer das Gate-Handover-JSON")
-    parser.add_argument("--slot", default="", help="Einzelnen Slot erzeugen (kobalt_50c | kryo_80k | dunkelfenster)")
-    parser.add_argument("--all-slots", action="store_true", help="Alle 3 Referenz-Slots nach --slots-dir erzeugen")
+    parser.add_argument("--slot", default="", help="Delegiert Slot-Export an Pass1_Slot_Thy_Generator.py")
+    parser.add_argument("--all-slots", action="store_true", help="Delegiert alle 3 Heydemann-Slots an Pass1_Slot_Thy_Generator.py")
     parser.add_argument("--slots-dir", default="slots", help="Zielordner fuer generierte .thy-Steckplaetze")
     args = parser.parse_args()
 
     handover = fuehre_gate_pruefung_aus()
-    print("=" * 80)
-    print("PYTHON -> ISABELLE2026 GATE: TENSOR-RAHMEN & ZERTIFIKATS-SYNCHRONISATION")
-    print("=" * 80)
+    print("=" * 84)
+    print("PYTHON -> ISABELLE2026 GATE: TENSOR-RAHMEN, HCP-SCBA & ZERTIFIKATS-SYNCHRONISATION")
+    print("=" * 84)
     for eintrag in handover["checks"]:
         print(f"  [OK] {eintrag['check']}  ({eintrag['detail']})")
-    print("-" * 80)
+    print("-" * 84)
     bm = handover["bilayer_metrics"]
     print(f"  Module : {handover['loaded_modules']['Spinmodul']} + {handover['loaded_modules']['Spintronic']}")
     print(f"  Bilayer: E_cpass={bm['max_e_cpass_uV_m']:.2f} µV/m | U_cpass={bm['max_u_cpass_uV']:.2f} µV | "
-          f"Gain={bm['gain_vs_monolith']:.2e}x | delta_NEGF={bm['negf_spin_scatter_phase_deg']:+.3f}°")
+          f"Gain={bm['gain_vs_monolith']:.2e}x | delta_NEGF={bm['negf_spin_scatter_phase_deg']:+.3f}° | "
+          f"Fidelity_eps={bm['fidelity_ec_eps_uVm_q']} µV/m")
 
-    ziel_slots = list(SLOT_PROFILES.keys()) if args.all_slots else ([args.slot] if args.slot else [])
+    ziel_slots = ["kobalt_50c", "kryo_80k", "dunkelfenster"] if args.all_slots else ([args.slot] if args.slot else [])
     slot_berichte = []
     for sk in ziel_slots:
         info = generiere_slot_theorien(sk, slots_dir=args.slots_dir)
         slot_berichte.append(info)
-        print(f"  [SLOT OK] {info['slot']:14s} ({info['regime']}) -> {info['files'][0]}, {info['files'][1]}")
+        print(f"  [SLOT OK] {info['slot']:14s} ({info['regime']}) -> {info['files'][0]}")
     if slot_berichte:
         handover["generated_slots"] = slot_berichte
-    print("=" * 80)
+    print("=" * 84)
 
     if args.json_out:
         with open(args.json_out, "w", encoding="utf-8") as fh:
