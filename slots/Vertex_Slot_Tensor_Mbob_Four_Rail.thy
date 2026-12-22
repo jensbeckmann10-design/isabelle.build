@@ -1260,9 +1260,15 @@ proof (rule ext)
     have hG_abs: "abs (?G * 1) = ?G * 1" using hG_pos by linarith
     have n3_abs: "pass1_i_red_true ?g 1 (abs (?G * 1)) 1 / u_hel_ref = 1"
       by (rule four_rail_simultaneous_sum_and_diff_driftfree_normalization(5)[OF hu hgam hw hguard])
+    have h_p1_eq:
+      "pass1_i_red_true ?g 1 (?G * 1) 1 / u_hel_ref
+       = pass1_i_red_true ?g 1 (abs (?G * 1)) 1 / u_hel_ref"
+      by (simp only: hG_abs)
+    have n3_one: "pass1_i_red_true ?g 1 (?G * 1) 1 / u_hel_ref = 1"
+      by (rule trans[OF h_p1_eq n3_abs])
     have n3: "pass1_i_red_true ?g 1 (?G * mbob_ideal_rail_vec Rho4 3) 1 / u_hel_ref
               = mbob_ideal_rail_vec Rho4 3"
-      unfolding h_s4_one hG_abs[symmetric] by (rule n3_abs)
+      unfolding h_s4_one by (rule n3_one)
     show ?thesis
     proof (cases "r = 0")
       case True
@@ -1681,7 +1687,7 @@ proof -
       proof (cases "r = 0")
         case True
         show ?thesis
-          unfolding True h_lin mbob_six_states_ideal_rail_vectors(4) h_id_vec
+          unfolding h_lin True mbob_six_states_ideal_rail_vectors(4) h_id_vec
                     werner_rail_vec_norm_def vec4_at_sel0123
           by simp
       next
@@ -1691,7 +1697,7 @@ proof -
         proof (cases "r = 1")
           case True
           show ?thesis
-            unfolding True h_lin mbob_six_states_ideal_rail_vectors(4) h_id_vec
+            unfolding h_lin True mbob_six_states_ideal_rail_vectors(4) h_id_vec
                       werner_rail_vec_norm_def vec4_at_sel0123
             by simp
         next
@@ -1701,14 +1707,14 @@ proof -
           proof (cases "r = 2")
             case True
             show ?thesis
-              unfolding True h_lin mbob_six_states_ideal_rail_vectors(4) h_id_vec
+              unfolding h_lin True mbob_six_states_ideal_rail_vectors(4) h_id_vec
                         werner_rail_vec_norm_def vec4_at_sel0123
               by simp
           next
             case False
             have hr3: "r = 3" using h_lt4 h_nz0 h_nz1 False by linarith
             show ?thesis
-              unfolding hr3 h_lin mbob_six_states_ideal_rail_vectors(4) h_id_vec
+              unfolding h_lin hr3 mbob_six_states_ideal_rail_vectors(4) h_id_vec
                         werner_rail_vec_norm_def vec4_at_sel0123
               by (rule h_p_plus_id4)
           qed
