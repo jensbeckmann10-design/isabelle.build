@@ -1755,13 +1755,13 @@ proof -
   qed
 
   have w_r0: "(1 / 2) * (- p) + 0 * 0 + (1 / 4) * p + (1 / 4) * 1 = (1 / 4) * (1 - p)"
-    using werner_ring_identities_no_div(2)[of "1 / 4" p] unfolding h_2q_half .
+    using werner_ring_identities_no_div(2)[where q = "1 / 4" and p = p] unfolding h_2q_half .
   have w_r1: "0 * (- p) + (1 / 2) * 0 + (- (1 / 4)) * p + (1 / 4) * 1 = (1 / 4) * (1 - p)"
-    using werner_ring_identities_no_div(3)[of "1 / 4" p] unfolding h_2q_half .
+    using werner_ring_identities_no_div(3)[where q = "1 / 4" and p = p] unfolding h_2q_half .
   have w_r2: "0 * (- p) + (- (1 / 2)) * 0 + (- (1 / 4)) * p + (1 / 4) * 1 = (1 / 4) * (1 - p)"
-    using werner_ring_identities_no_div(4)[of "1 / 4" p] unfolding h_2q_half .
+    using werner_ring_identities_no_div(4)[where q = "1 / 4" and p = p] unfolding h_2q_half .
   have w_r3: "(- (1 / 2)) * (- p) + 0 * 0 + (1 / 4) * p + (1 / 4) * 1 = (1 / 4) * (1 + 3 * p)"
-    using werner_ring_identities_no_div(5)[of "1 / 4" p] unfolding h_2q_half .
+    using werner_ring_identities_no_div(5)[where q = "1 / 4" and p = p] unfolding h_2q_half .
 
   let ?rec_w = "vec4_at ((1 / 4) * (1 - p)) ((1 / 4) * (1 - p))
                         ((1 / 4) * (1 - p)) ((1 / 4) * (1 + 3 * p))"
@@ -1840,7 +1840,7 @@ proof -
   have h_1p3_le4: "1 + 3 * p \<le> 4" using hp1 by linarith
   have "(1 / 4) * (1 + 3 * p) \<le> (1 / 4) * 4"
     by (rule mult_left_mono[OF h_1p3_le4 h_q4_nn])
-  then have h_c_dom_le1: "(1 / 4) * (1 + 3 * p) \<le> 1" by simp
+  then have h_c_dom_le1: "(1 / 4) * (1 + 3 * p) \<le> 1" by linarith
   have h_clip_dom: "holst_clip01 ((1 / 4) * (1 + 3 * p)) = (1 / 4) * (1 + 3 * p)"
     by (rule holst_clip01_in_unit_interval[OF h_c_dom_nn h_c_dom_le1])
 
@@ -1848,7 +1848,7 @@ proof -
     "((1 / 4) * (1 - p)) ^ 2 + ((1 / 4) * (1 - p)) ^ 2
      + ((1 / 4) * (1 - p)) ^ 2 + ((1 / 4) * (1 + 3 * p)) ^ 2
      = (1 / 4) * (1 + 3 * (p ^ 2))"
-    using werner_ring_identities_no_div(6)[of "1 / 4" p] unfolding h_4q2 .
+    using werner_ring_identities_no_div(6)[where q = "1 / 4" and p = p] unfolding h_4q2 .
 
   show "tap4_purity_rank4 (werner_rail_vec_norm p) = (1 / 4) * (1 + 3 * (p ^ 2))"
     unfolding tap4_purity_rank4_def h_inv_w sum4_idx_def vec4_at_sel0123
@@ -1860,7 +1860,7 @@ proof -
   have w_pur_mat:
     "(p ^ 2) * 1 + (2 * p * ((1 / 4) * (1 - p))) * 1 + 4 * (((1 / 4) * (1 - p)) ^ 2)
      = (1 / 4) * (1 + 3 * (p ^ 2))"
-    using werner_ring_identities_no_div(7)[of "1 / 4" p]
+    using werner_ring_identities_no_div(7)[where q = "1 / 4" and p = p]
     unfolding h_4q_one h_1mul_p2 h_4q2_sub h_zero_tail add_0_right .
 
   show "mat4_purity (rho_werner_4d p) = (1 / 4) * (1 + 3 * (p ^ 2))"
@@ -1876,7 +1876,7 @@ proof -
     have h3p: "3 * p - 1 \<le> 0" using h_le by linarith
     have "(1 / 2) * (3 * p - 1) \<le> (1 / 2) * 0"
       by (rule mult_left_mono[OF h3p h_half_nn])
-    then have h_arg_np: "(1 / 2) * (3 * p - 1) \<le> 0" by simp
+    then have h_arg_np: "(1 / 2) * (3 * p - 1) \<le> 0" by linarith
     show "werner_concurrence_1clock p = 0"
       unfolding werner_concurrence_1clock_def by (rule holst_relu_nonpos[OF h_arg_np])
   qed
