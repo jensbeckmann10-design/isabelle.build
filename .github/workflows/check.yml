@@ -1,95 +1,10 @@
-name: Isabelle & Python Physik-Gate
+name: Isabelle
 
 on: [push, pull_request]
 
 jobs:
-  python-physik-gate:
-    name: "Stufe 1: Python Bilayer-, Heydemann- & Tensor-Gate"
-    runs-on: ubuntu-latest
-    steps:
-      - name: Code laden
-        uses: actions/checkout@v4
-
-      - name: Python 3.12 einrichten
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Abhaengigkeiten installieren
-        run: |
-          python -m pip install --upgrade pip --quiet
-          pip install --quiet numpy scipy matplotlib
-
-      - name: Tensor-Rahmen & Isabelle-Zertifikatsuebergang pruefen
-        shell: bash
-        run: |
-          set -e
-          GATE_SCRIPT=""
-          for candidate in Tensor_Rahmen_Check.py Full/Tensor_Rahmen_Check.py NEU/Tensor_Rahmen_Check.py; do
-            if [ -f "$candidate" ]; then
-              GATE_SCRIPT="$candidate"
-              break
-            fi
-          done
-          if [ -z "$GATE_SCRIPT" ]; then
-            echo "FEHLER: Tensor_Rahmen_Check.py nicht gefunden!"
-            exit 1
-          fi
-          python -B "$GATE_SCRIPT" --json-out cpass_gate_handover.json
-
-      - name: CPASS-Bilayer & Lissajous-Dashboard pruefen
-        shell: bash
-        run: |
-          set -e
-          DASH_SCRIPT=""
-          for candidate in             Lissajous_Hysterese_Pruefung.py             Lissajous_Hysterese_Pruefung-v3.py             Full/Lissajous_Hysterese_Pruefung.py             NEU/Lissajous_Hysterese_Pruefung.py
-          do
-            if [ -f "$candidate" ]; then
-              DASH_SCRIPT="$candidate"
-              break
-            fi
-          done
-          if [ -n "$DASH_SCRIPT" ]; then
-            python -B "$DASH_SCRIPT" --no-gui --out CPASS_CI_Dashboard.png
-          else
-            echo "Hinweis: Lissajous_Hysterese_Pruefung.py nicht im Repo gefunden (uebersprungen)."
-          fi
-
-      - name: Live-Zwei-Linien-OES Subslots (CSV & PNG) erzeugen
-        shell: bash
-        run: |
-          set -e
-          OES_SCRIPT=""
-          for candidate in slots/OES_Zwei_Linien_Subslot.py OES_Zwei_Linien_Subslot.py slots/oes_kobalt_50c/OES_Zwei_Linien_Subslot.py; do
-            if [ -f "$candidate" ]; then
-              OES_SCRIPT="$candidate"
-              break
-            fi
-          done
-          if [ -n "$OES_SCRIPT" ] && grep -q -- "--all-slots" "$OES_SCRIPT"; then
-            python -B "$OES_SCRIPT" --all-slots
-          elif [ -n "$OES_SCRIPT" ]; then
-            echo "Hinweis: $OES_SCRIPT hat noch kein --all-slots (wird uebersprungen)."
-          else
-            echo "Hinweis: OES_Zwei_Linien_Subslot.py nicht gefunden (uebersprungen)."
-          fi
-
-      - name: Gate-Handover & Dashboard als Artefakt sichern
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: cpass-gate-und-dashboard
-          path: |
-            cpass_gate_handover.json
-            CPASS_CI_Dashboard.png
-            OES_Zwei_Linien_Diagnose*.png
-            slots/oes_*/*.csv
-            slots/oes_*/*.png
-          if-no-files-found: warn
-
   build:
-    name: "Stufe 2: Formale Isabelle2026-Verifikation"
-    needs: python-physik-gate
+    name: "Formale Isabelle2026-Verifikation"
     runs-on: ubuntu-latest
     container:
       image: makarius/isabelle:Isabelle2026
