@@ -9,7 +9,7 @@ begin
    THEORIE 1 VON 3 (BAUSTEIN 1 & 2): EINZELSTREIFEN-PHYSIK, HYSTERESE-WAECHTER,
    AC-4-SCHIENEN-LOCK-IN-BUS (det = -8) & STOKES/ANTI-STOKES-OES-EICHUNG
    Formale Isabelle/HOL-Bruecke zu co_ir_strip_node.py (Schritte 1 & 2 von 4).
-   Reines 7-Bit-ASCII ohne sorry, ohne linarith+ und ohne Bruch-Simp-Fallen.
+   Reines 7-Bit-ASCII fuer Session Toolbar_Tests.
    ========================================================================= *)
 
 (* --- 1. Baustein 1A: Z-Cut-(0001)-Enantiomere, Stapelfolge & Hall-Klemmen --- *)
@@ -169,8 +169,10 @@ lemma hall_ears_differential_and_galvanic_clash:
 proof -
   show "hall_ear_plus v_cm v_diff - hall_ear_minus v_cm v_diff = v_diff"
     unfolding hall_ear_plus_def hall_ear_minus_def by linarith
-  show "(1 / 2) * (hall_ear_plus v_cm v_diff + hall_ear_minus v_cm v_diff) = v_cm"
+  have h_sum_ears: "hall_ear_plus v_cm v_diff + hall_ear_minus v_cm v_diff = v_cm + v_cm"
     unfolding hall_ear_plus_def hall_ear_minus_def by linarith
+  show "(1 / 2) * (hall_ear_plus v_cm v_diff + hall_ear_minus v_cm v_diff) = v_cm"
+    unfolding h_sum_ears by (rule real_half_identities(2))
   have h_abs_pos: "0 < abs (hall_ear_plus v_cm1 0 - hall_ear_minus v_cm2 0)"
     unfolding hall_ear_plus_def hall_ear_minus_def using h_clash by linarith
   have h_rsum_pos: "0 < r_tr1 + r_tr2"
@@ -263,6 +265,30 @@ definition bus_auto_derate_i_dc :: "real \<Rightarrow> real \<Rightarrow> real" 
   "bus_auto_derate_i_dc i_req i_bank_safe =
      (if 0 < i_bank_safe then min i_req ((19 / 20) * i_bank_safe) else i_req)"
 
+lemma real_min_le_bounds:
+  fixes a b :: real
+  shows "min a b \<le> a"
+    and "min a b \<le> b"
+proof -
+  show "min a b \<le> a"
+  proof (cases "a \<le> b")
+    case True
+    then show ?thesis unfolding min_def by simp
+  next
+    case False
+    have hba: "b \<le> a" using False by linarith
+    show ?thesis unfolding min_def using False hba by simp
+  qed
+  show "min a b \<le> b"
+  proof (cases "a \<le> b")
+    case True
+    then show ?thesis unfolding min_def by simp
+  next
+    case False
+    then show ?thesis unfolding min_def by simp
+  qed
+qed
+
 lemma bus_auto_derate_guarantees_all_four_strips_safe:
   fixes i_req i0 i1 i2 i3 :: real
   assumes h0: "0 < i0" and h1: "0 < i1" and h2: "0 < i2" and h3: "0 < i3"
@@ -279,13 +305,23 @@ proof -
   have h_if: "i_act = min i_req ((19 / 20) * i_b)"
     unfolding h_act_b bus_auto_derate_i_dc_def by (rule if_P[OF hb_pos])
   show "i_act \<le> i_req"
-    unfolding h_if by simp
+    unfolding h_if by (rule real_min_le_bounds(1))
+
+  have hb_01: "i_b \<le> min i0 i1"
+    unfolding i_b_def bank4_safe_max_def by (rule real_min_le_bounds(1))
+  have hb_23: "i_b \<le> min i2 i3"
+    unfolding i_b_def bank4_safe_max_def by (rule real_min_le_bounds(2))
+  have hm_0: "min i0 i1 \<le> i0" by (rule real_min_le_bounds(1))
+  have hm_1: "min i0 i1 \<le> i1" by (rule real_min_le_bounds(2))
+  have hm_2: "min i2 i3 \<le> i2" by (rule real_min_le_bounds(1))
+  have hm_3: "min i2 i3 \<le> i3" by (rule real_min_le_bounds(2))
   have h_le_all: "i_b \<le> i0 \<and> i_b \<le> i1 \<and> i_b \<le> i2 \<and> i_b \<le> i3"
-    unfolding i_b_def bank4_safe_max_def by simp
+    using hb_01 hb_23 hm_0 hm_1 hm_2 hm_3 by linarith
+
   have h_19_20_lt: "(19 / 20) * i_b < i_b"
     using hb_pos by linarith
   have h_act_le_19: "i_act \<le> (19 / 20) * i_b"
-    unfolding h_if by simp
+    unfolding h_if by (rule real_min_le_bounds(2))
   have h_19_20: "i_act < i_b"
     using h_act_le_19 h_19_20_lt by linarith
   show "i_act < i0 \<and> i_act < i1 \<and> i_act < i2 \<and> i_act < i3"
@@ -511,18 +547,20 @@ proof -
     next
       case False
       have h_disj: "\<not> (r < 4) \<or> \<not> (c < 4)" using False by blast
-      have h_id0: "mat4_id r c = 0" unfolding mat4_id_def using False by simp
+      have h_not_cond: "\<not> (r < 4 \<and> c < 4 \<and> r = c)" using False by blast
+      have h_id0: "mat4_id r c = 0"
+        unfolding mat4_id_def by (rule if_not_P[OF h_not_cond])
       have h_mul0: "mat4_mul M_4rails_tomo inv_M_4rails_tomo r c = 0"
       proof (rule disjE[OF h_disj])
         assume hr_out: "\<not> (r < 4)"
-        have "\<And>k. M_4rails_tomo r k = 0"
+        have h_r0: "\<And>k. M_4rails_tomo r k = 0"
           unfolding M_4rails_tomo_def by (rule mat4_rows_outside_zero[OF disjI1[OF hr_out]])
-        then show ?thesis unfolding mat4_mul_def sum4_idx_def by simp
+        show ?thesis unfolding mat4_mul_def sum4_idx_def h_r0 by simp
       next
         assume hc_out: "\<not> (c < 4)"
-        have "\<And>k. inv_M_4rails_tomo k c = 0"
+        have h_c0: "\<And>k. inv_M_4rails_tomo k c = 0"
           unfolding inv_M_4rails_tomo_def by (rule mat4_rows_outside_zero[OF disjI2[OF hc_out]])
-        then show ?thesis unfolding mat4_mul_def sum4_idx_def by simp
+        show ?thesis unfolding mat4_mul_def sum4_idx_def h_c0 by simp
       qed
       show ?thesis unfolding h_mul0 h_id0 ..
     qed
@@ -544,18 +582,20 @@ proof -
     next
       case False
       have h_disj: "\<not> (r < 4) \<or> \<not> (c < 4)" using False by blast
-      have h_id0: "mat4_id r c = 0" unfolding mat4_id_def using False by simp
+      have h_not_cond: "\<not> (r < 4 \<and> c < 4 \<and> r = c)" using False by blast
+      have h_id0: "mat4_id r c = 0"
+        unfolding mat4_id_def by (rule if_not_P[OF h_not_cond])
       have h_mul0: "mat4_mul inv_M_4rails_tomo M_4rails_tomo r c = 0"
       proof (rule disjE[OF h_disj])
         assume hr_out: "\<not> (r < 4)"
-        have "\<And>k. inv_M_4rails_tomo r k = 0"
+        have h_r0: "\<And>k. inv_M_4rails_tomo r k = 0"
           unfolding inv_M_4rails_tomo_def by (rule mat4_rows_outside_zero[OF disjI1[OF hr_out]])
-        then show ?thesis unfolding mat4_mul_def sum4_idx_def by simp
+        show ?thesis unfolding mat4_mul_def sum4_idx_def h_r0 by simp
       next
         assume hc_out: "\<not> (c < 4)"
-        have "\<And>k. M_4rails_tomo k c = 0"
+        have h_c0: "\<And>k. M_4rails_tomo k c = 0"
           unfolding M_4rails_tomo_def by (rule mat4_rows_outside_zero[OF disjI2[OF hc_out]])
-        then show ?thesis unfolding mat4_mul_def sum4_idx_def by simp
+        show ?thesis unfolding mat4_mul_def sum4_idx_def h_c0 by simp
       qed
       show ?thesis unfolding h_mul0 h_id0 ..
     qed
@@ -581,8 +621,15 @@ proof -
           using hr by (elim disjE) (simp_all add: mat4_vec_mul_def mat4_id_def sum4_idx_def)
       next
         case False
+        have h_id_r0: "\<And>k. mat4_id r k = 0"
+        proof -
+          fix k :: nat
+          have h_nc: "\<not> (r < 4 \<and> k < 4 \<and> r = k)" using False by blast
+          show "mat4_id r k = 0"
+            unfolding mat4_id_def by (rule if_not_P[OF h_nc])
+        qed
         have h_lhs: "mat4_vec_mul mat4_id v r = 0"
-          unfolding mat4_vec_mul_def mat4_id_def sum4_idx_def using False by simp
+          unfolding mat4_vec_mul_def sum4_idx_def h_id_r0 by simp
         have h_rhs: "v r = 0"
           by (rule hv_out[OF False])
         show ?thesis unfolding h_lhs h_rhs ..
