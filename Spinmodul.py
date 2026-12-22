@@ -37,38 +37,119 @@ def trapz_integral(y_arr, dx):
 # =============================================================================
 # 1. DYNAMISCHE PARAMETER-EXTRAKTION AUS MATERIAL_PROPERTIES & REGLERN
 # =============================================================================
-def berechne_native_negf_parameter(material_prop, b_field_tesla=0.0, temp_celsius=50.0, aspect_ratio=0.333):
-    """
-    Berechnet den Tight-Binding-Hopping-Parameter t, die Phononen-Grenzenergie
-    hbar*omega_0 und die ferromagnetische Austausch-Modulation direkt aus
-    dem Material-Wörterbuch von Spintronic.py.
+HCP_CA_IDEAL = math.sqrt(8.0 / 3.0)  # Ideale dichteste hcp-Kugelpackung (~1.632993)
 
-    Tight-Binding-Relation nach Gl. (S51): t = hbar^2 / (2 * m_e * a^2)
+
+def berechne_hcp_gitter_profil(material_prop, c_over_a_override=None):
     """
+    Bestimmt die kristallographischen Kenngroessen der 2-atomigen hcp-Basis (P6_3/mmc):
+      - Intrinsische uniaxiale Gitterstauchung eps_ca = ((c/a) - sqrt(8/3)) / sqrt(8/3)
+      - Idealer (3*sqrt(3)/4) vs. realer (2*sqrt(3)/(c/a)^2) basaler Kanalflaechenfaktor.
+    """
+    mp = material_prop if isinstance(material_prop, dict) else {}
+    d_atomic = float(mp.get("d_atomic", 2.034e-10))
+    ist_hcp = bool(
+        mp.get("ist_hcp", ("Ku" in mp) or (abs(d_atomic - 2.034e-10) < 1e-13))
+    )
+    if not ist_hcp:
+        return {
+            "ist_hcp": False,
+            "c_over_a": HCP_CA_IDEAL,
+            "eps_ca": 0.0,
+            "geom_faktor_ideal": 1.0,
+            "geom_faktor_real_ca": 1.0,
+            "geom_faktor": 1.0,
+        }
+
+    ca_real = (
+        float(c_over_a_override)
+        if c_over_a_override is not None
+        else float(mp.get("c_over_a", 1.623))
+    )
+    eps_ca = (ca_real - HCP_CA_IDEAL) / HCP_CA_IDEAL
+    geom_ideal = 3.0 * math.sqrt(3.0) / 4.0
+    geom_real = (2.0 * math.sqrt(3.0)) / (ca_real ** 2)
+    # Nutzt standardmaessig 3*sqrt(3)/4 (synchron zu Spintronic.py), ausser c_over_a ist explizit gesetzt
+    use_real = (c_over_a_override is not None) or ("c_over_a" in mp)
+    return {
+        "ist_hcp": True,
+        "c_over_a": ca_real,
+        "eps_ca": float(eps_ca),
+        "geom_faktor_ideal": float(geom_ideal),
+        "geom_faktor_real_ca": float(geom_real),
+        "geom_faktor": float(geom_real if use_real else geom_ideal),
+    }
+
+
+def berechne_native_negf_parameter(
+    material_prop, b_field_tesla=0.0, temp_celsius=50.0, aspect_ratio=0.333,
+    d_film_m=None, d_ci_m=None, cluster_coverage=0.0, diam_m=0.3
+):
+    """
+    Berechnet Hopping t, Phononen-Referenzenergie hbar*omega_0 und die dynamische
+    hcp-Anisotropie-/Zeeman-Modulation inkl. asymmetrischer Bilayer-PMA:
+      K_PMA,vol(cov) = (K_s,CI(d_ci) + K_s,0 + K_s,Ir * cov) / d_film
+    """
+    hcp_prof = berechne_hcp_gitter_profil(material_prop)
     d_atomic = float(material_prop.get("d_atomic", 2.034e-10))  # [m]
     omega_ph = float(material_prop.get("omega_ph", 5.5e13))     # [rad/s]
 
-    # 1. Elektronischer Hopping-Parameter t in [meV]
     t_joule = (HBAR_SI ** 2) / (2.0 * M_ELEC * (d_atomic ** 2))
     t_mev = (t_joule / E_CHARGE) * 1000.0
-
-    # 2. Phononische Cutoff-Energie hbar * omega_0 in [meV]
     cutoff_mev = ((HBAR_SI * omega_ph) / E_CHARGE) * 1000.0
 
-    # 3. Optionaler Zeeman-/Anisotropie-Beitrag für Ferromagnete (z.B. hcp-Kobalt)
-    ku_val = float(material_prop.get("Ku", 0.0))
-    ms_val = float(material_prop.get("Ms", 0.0))
-    t_curie = float(material_prop.get("t_curie", 1115.0))
+    ku_0 = float(material_prop.get("Ku", 0.0))
+    ms_0 = float(material_prop.get("Ms", 0.0))
+    t_curie_c = float(material_prop.get("t_curie", 1115.0))
 
     zeeman_split_mev = 0.0
-    if ms_val > 0.0 and temp_celsius < t_curie:
-        nz_demag = 1.0 / (1.0 + 2.7 * aspect_ratio)
+    k_eff = 0.0
+    m_z_proj = 1.0
+    d_srt_nm = 0.0
+
+    if ms_0 > 0.0 and temp_celsius < t_curie_c:
+        # Stetige thermische Skalierung bezogen auf Raumtemperatur (20 °C) bis T_Curie
+        t_curie_k = t_curie_c + 273.15
+        t_akt_k = max(4.0, float(temp_celsius) + 273.15)
+        t_ref_k = 293.15
+        if t_akt_k <= t_ref_k:
+            m_therm = 1.0
+        else:
+            m_therm = math.sqrt(max(0.0, (t_curie_k - t_akt_k) / max(1.0, t_curie_k - t_ref_k)))
+        k_therm = m_therm ** 3  # Callen-Callen-Skalierung K(T) / K(T_ref) ~ (M(T)/M_0)^3
+
+        ms_val = ms_0 * m_therm
+        ku_val = ku_0 * k_therm
+
+        nz_demag = 1.0 / (1.0 + 2.7 * max(0.0, float(aspect_ratio)))
         e_demag = 0.5 * MU_0 * nz_demag * (ms_val ** 2)
-        k_eff = ku_val - e_demag
+
+        ist_duennfilm = (d_film_m is not None and float(d_film_m) > 0.0) or (float(aspect_ratio) < 1e-3)
+        if hcp_prof["ist_hcp"] and ist_duennfilm:
+            d_eff_pma = (
+                float(d_film_m)
+                if (d_film_m is not None and float(d_film_m) > 0.0)
+                else max(1.0e-9, float(aspect_ratio) * max(1e-4, float(diam_m)))
+            )
+            cov = float(np.clip(float(cluster_coverage), 0.0, 1.0))
+            hat_ci = True if d_ci_m is None else (float(d_ci_m) > 0.0)
+
+            ks_ci = float(material_prop.get("Ks_ci_j_m2", 0.65e-3)) if hat_ci else 0.0
+            ks_surf0 = float(material_prop.get("Ks_surf0_j_m2", 0.25e-3))
+            ks_ir_add = float(material_prop.get("Ks_ir_j_m2", 0.95e-3)) * cov
+            ks_total = (ks_ci + ks_surf0 + ks_ir_add) * k_therm
+
+            k_pma_vol = ks_total / d_eff_pma
+            if e_demag > ku_val:
+                d_srt_nm = (ks_total / (e_demag - ku_val)) * 1e9
+        else:
+            k_pma_vol = 0.0
+
+        k_eff = (ku_val + k_pma_vol) - e_demag
         m_z_proj = 1.0 if k_eff > 0.0 else max(0.1, 1.0 + k_eff / max(1e3, e_demag))
 
         mu_bohr_mev_t = 0.0578838  # [meV/T]
-        b_int = b_field_tesla + 0.01 * MU_0 * ms_val * m_z_proj
+        b_int = float(b_field_tesla) + 0.01 * MU_0 * ms_val * m_z_proj
         zeeman_split_mev = mu_bohr_mev_t * b_int
 
     return {
@@ -76,23 +157,63 @@ def berechne_native_negf_parameter(material_prop, b_field_tesla=0.0, temp_celsiu
         "cutoff_mev": float(cutoff_mev),
         "d_atomic": d_atomic,
         "zeeman_split_mev": float(zeeman_split_mev),
+        "k_eff_j_m3": float(k_eff),
+        "m_z_proj": float(m_z_proj),
+        "d_srt_nm": float(d_srt_nm),
+        "ist_hcp": hcp_prof["ist_hcp"],
+        "c_over_a": hcp_prof["c_over_a"],
+        "eps_ca": hcp_prof["eps_ca"],
+    }
+
+
+def ermittle_effektiven_kegelwinkel_deg(regler_werte) -> float:
+    """
+    Synchronisiert den Bessel-Kegelwinkel cone_deg zwischen Spinmodul und 2D-Scheibengitter:
+      - Explizit gesetztes cone_deg hat Vorrang.
+      - Ohne cone_deg folgt der Kegel bei Schraegeinfall |theta_deg|;
+        bei senkrechtem Einfall (theta_deg == 0) gilt cone_deg = 0° fuer ell = 0 (ebene Welle)
+        bzw. 45° Axicon-Kegel fuer ell != 0 (damit J_|ell|(k_perp * r) nicht auf 0 kollabiert).
+    """
+    raw_cone = regler_werte.get("cone_deg", None)
+    if raw_cone is not None and raw_cone != "":
+        return abs(float(raw_cone))
+    theta_geo = abs(float(regler_werte.get("theta_deg", 45.0)))
+    ell = int(round(float(regler_werte.get("oam_ell", 1))))
+    if theta_geo > 1e-6:
+        return theta_geo
+    return 0.0 if ell == 0 else 45.0
+
+
+def berechne_poincare_stokes_zustand(regler_werte) -> dict:
+    """Normierter Strahl-Stokes-Vektor s1^2 + s2^2 + s3^2 == 1 getrennt vom Dualpol-Koppler."""
+    theta_pol_deg = float(regler_werte.get("theta_pol_deg", 45.0))
+    sam_s3 = float(np.clip(float(regler_werte.get("sam_sigma", 1.0)), -1.0, 1.0))
+    ell = int(round(float(regler_werte.get("oam_ell", 1))))
+    p_lin = math.sqrt(max(0.0, 1.0 - sam_s3 * sam_s3))
+    th_rad = math.radians(theta_pol_deg)
+    s1 = p_lin * math.cos(2.0 * th_rad)
+    s2 = p_lin * math.sin(2.0 * th_rad)
+    coupler = math.sin(2.0 * th_rad)
+    return {
+        "s1": s1,
+        "s2": s2,
+        "s3": sam_s3,
+        "norm_sq": s1 * s1 + s2 * s2 + sam_s3 * sam_s3,
+        "coupler_chi": coupler,
+        "j_z_hbar": float(ell) + sam_s3,
     }
 
 
 def berechne_effektives_alpha_aus_reglern(regler_werte, material_prop, basis_alpha=5.0):
     """
     Koppelt den dimensionslosen Dissipationsparameter alpha der super-ohmschen
-    Spektraldichte Gl. (11) an:
-    1. Polarisation theta_pol_deg (symmetrisch unter 90° - theta), OAM ell, SAM sigma
-       und optionale Scheiben-/Plasmarotation omega_rot,
-    2. Endliches Modenprofil über den geometrischen Kegelwinkel cone_deg,
-    3. SPP-Nahfeld- und Cluster-Konversion im Modus 'Iridium-Staub'.
+    Spektraldichte Gl. (11) an Dualpol-Koppler theta_pol_deg (Default 45°, entkoppelt
+    von theta_deg), normiertes SAM [-1..1], OAM ell und synchronisiertes cone_deg.
     """
-    theta_fallback = float(regler_werte.get("theta_deg", 45.0))
-    theta_pol_deg = float(regler_werte.get("theta_pol_deg", theta_fallback))
-    cone_deg = float(regler_werte.get("cone_deg", 45.0))
+    theta_pol_deg = float(regler_werte.get("theta_pol_deg", 45.0))
+    cone_deg = ermittle_effektiven_kegelwinkel_deg(regler_werte)
     ell = float(regler_werte.get("oam_ell", 1))
-    sigma_sam = float(regler_werte.get("sam_sigma", 1.0))
+    sigma_sam = float(np.clip(float(regler_werte.get("sam_sigma", 1.0)), -1.0, 1.0))
     omega_rot = float(regler_werte.get("omega_rot", 0.0))
     diam_val = float(regler_werte.get("diam_val", 0.3))
     lambda_val = float(regler_werte.get("lambda_val", 0.1))
@@ -189,18 +310,17 @@ def berechne_iridium_spin_memory_loss(cluster_coverage=0.0, delta_sml=0.35):
         return 1.0
     return float(math.exp(-max(0.0, float(delta_sml)) * cov))
 
-
 def berechne_smr_cpass_mod(theta_sh_eff, eta_spin, zeta_sml, u_cpass_volt, temp_ref_k):
     """
+    Gerade (Damping-like, -c1) SMR-Halbachsenmodulation unter U_cpass -> -U_cpass
     Parameterfreie Spin-Hall-Magnetowiderstands-Modulation (SMR) der azimutalen
-    Lissajous-Halbachse über die thermische Spannung V_th = k_B * T_0 / e:
-        cpass_mod = 0.5 * theta_sh_eff * eta_spin * zeta_sml * tanh(e * U_cpass / (k_B * T_0)).
+    Lissajous-Halbachse über die thermische Spannung V_th = k_B * T_0 / e
     """
     t_safe_k = max(4.0, float(temp_ref_k))
     v_thermal = (KB_BOLTZMANN * t_safe_k) / E_CHARGE
-    arg = float(np.clip(float(u_cpass_volt) / max(1e-9, v_thermal), -50.0, 50.0))
+    arg = float(np.clip(abs(float(u_cpass_volt)) / max(1e-9, v_thermal), 0.0, 50.0))
     return float(
-        0.5 * float(theta_sh_eff) * float(eta_spin) * float(zeta_sml) * math.tanh(arg)
+        0.5 * abs(float(theta_sh_eff)) * float(eta_spin) * float(zeta_sml) * math.tanh(arg)
     )
 
 def berechne_wkb_ci_isolation(d_ci_m, d_film_m=None, d1_sub=0.1, phi_b_ev=1.2, m_eff_rel=0.40):
@@ -369,6 +489,44 @@ def super_ohmische_spektraldichte(omega_mev, cutoff_mev, alpha_val):
     w_pos = np.maximum(0.0, omega_mev)
     return alpha_val * ((w_pos ** 3) / (cutoff_mev ** 2)) * np.exp(-w_pos / cutoff_mev)
 
+def berechne_hcp_komplexen_phonon_propagator(
+    omega_mev, cutoff_mev, alpha_val, material_prop=None, strain_fvk=0.0, enable_hcp_scba=True
+):
+    """
+    Baut den komplexen retardierten Phononen-Propagator Sigma_R^r(w) = Delta_R(w) - 0.5j*Gamma_R(w):
+      - Grundton-Kontinuum Gl. (11) mit Grueneisen-Frequenzverschiebung hw_eff = hw_0*(1 - gamma*eps_fvk)
+      - Zweiatomige optische hcp-E_2g-Oberschwingungen (m = 2, 3) mit super-ohmschem Formfaktor
+        Phi_m(w) = (w/Omega_m)^2 / (1 + (w/Omega_m)^2), strikt Gamma_R > 0 und kausalem Realteil Delta_R.
+    """
+    mp = material_prop if isinstance(material_prop, dict) else {}
+    hcp_prof = berechne_hcp_gitter_profil(mp)
+    gamma_mech = float(mp.get("gamma_mech", 0.15))
+
+    cutoff_eff = float(cutoff_mev) * max(0.5, 1.0 - gamma_mech * float(strain_fvk))
+    w_pos = np.maximum(0.0, np.asarray(omega_mev, dtype=float))
+    gamma_base = super_ohmische_spektraldichte(w_pos, cutoff_eff, alpha_val)
+
+    if (not enable_hcp_scba) or (not hcp_prof["ist_hcp"]) or alpha_val <= 1e-12:
+        return gamma_base, np.zeros_like(w_pos), cutoff_eff
+
+    eps_ca_abs = abs(hcp_prof["eps_ca"])
+    overtone_specs = (
+        (2.0, (gamma_mech ** 2) * (1.0 + 2.0 * eps_ca_abs)),
+        (3.0, (gamma_mech ** 3) * (1.0 + 3.0 * eps_ca_abs)),
+    )
+    d_opt_r = np.zeros_like(w_pos, dtype=complex)
+    for m_harm, weight_m in overtone_specs:
+        om_m = m_harm * cutoff_eff
+        gam_m = 0.25 * cutoff_eff  # Dispersionsbreite des optischen hcp-E_2g-Zweigs (aliasfrei auf n=201)
+        u_sq = (w_pos / max(1e-9, om_m)) ** 2
+        phi_chiral = u_sq / (1.0 + u_sq)
+        g_sq = weight_m * float(alpha_val) * (cutoff_eff ** 2)
+        d_m = (1.0 / (w_pos - om_m + 1j * gam_m)) - (1.0 / (w_pos + om_m + 1j * gam_m))
+        d_opt_r = d_opt_r + (g_sq * phi_chiral) * d_m
+
+    gamma_tot = gamma_base + np.maximum(0.0, -2.0 * np.imag(d_opt_r))
+    delta_real = np.real(d_opt_r)
+    return gamma_tot, delta_real, cutoff_eff
 
 # =============================================================================
 # 3. SELBSTKONSISTENTER NEGF-SCBA-KERNLÖSER
@@ -379,15 +537,28 @@ class CPASS_NEGF_Solver:
     (S23)-(S38) in der selbstkonsistenten Bornschen Näherung (SCBA).
     """
     def __init__(self, material_prop, alpha_kopplung=5.0, b_field_tesla=0.0,
-                 temp_celsius=50.0, aspect_ratio=0.333, n_grid=401):
+                 temp_celsius=50.0, aspect_ratio=0.333, n_grid=401,
+                 strain_fvk=0.0, enable_hcp_scba=True,
+                 d_film_m=None, d_ci_m=None, cluster_coverage=0.0):
+        self._d_film_m = d_film_m
+        self._d_ci_m = d_ci_m
+        self._cluster_coverage = float(cluster_coverage)
         params = berechne_native_negf_parameter(
-            material_prop, b_field_tesla, temp_celsius, aspect_ratio
+            material_prop, b_field_tesla, temp_celsius, aspect_ratio,
+            d_film_m=self._d_film_m, d_ci_m=self._d_ci_m,
+            cluster_coverage=self._cluster_coverage,
         )
         self.t_mev = params["t_mev"]
         self.cutoff_mev = params["cutoff_mev"]
         self.d_atomic = params["d_atomic"]
         self.zeeman_mev = params["zeeman_split_mev"]
+        self.k_eff_j_m3 = params["k_eff_j_m3"]
+        self.m_z_proj = params["m_z_proj"]
+        self.d_srt_nm = params["d_srt_nm"]
+        self.ist_hcp = params["ist_hcp"]
         self.alpha = alpha_kopplung
+        self.strain_fvk = float(strain_fvk)
+        self.enable_hcp_scba = bool(enable_hcp_scba)
         self._material_prop = material_prop
         self._aspect_ratio = aspect_ratio
 
@@ -452,8 +623,7 @@ class CPASS_NEGF_Solver:
         Gamma_L = -2.0 * np.imag(Sigma_L_r)
         return Sigma_L_r, Gamma_L
 
-    def loese_selbstkonsistentes_system(self, T_L, T_R, mu_L=1.0, ed_shift=0.0,
-                                        max_iter=40, tol=1e-7, mix=0.4):
+    def loese_selbstkonsistentes_system(self, T_L, T_R, mu_L=1.0, ed_shift=0.0, max_iter=40, tol=1e-7, mix=0.4, strain_fvk=None):
         """
         Löst die gekoppelten Gleichungen (5)-(10) bzw. (S23)-(S34) selbstkonsistent
         und weist Kausalitäts-Klemmung (scba_clip_res) sowie Stromerhaltung aus.
@@ -468,7 +638,8 @@ class CPASS_NEGF_Solver:
                 "grid_conservation_res": 0.0, "fixed_point_diff": 0.0,
                 "spin_phase_rad": 0.0, "spin_scatter_phase_rad": 0.0,
                 "grid_n_pts": self.n_pts, "grid_e_max_mev": float(self.energy_grid[-1]),
-                "grid_expanded": False,
+                "grid_expanded": False, "re_sigma_ph_up_mu_mev": 0.0, "re_sigma_ph_dn_mu_mev": 0.0,
+                "effective_cutoff_mev": float(self.cutoff_mev), "hcp_scba_active": bool(self.ist_hcp and self.enable_hcp_scba),
             }
 
         grid_expanded = self._sichere_energiegitter_abdeckung(T_L=T_L, mu_L=mu_L)
@@ -486,13 +657,19 @@ class CPASS_NEGF_Solver:
         Sigma_L_lesser = 1j * f_L * Gamma_L
         Sigma_L_greater = -1j * one_minus_f_L * Gamma_L
 
-        # 2. Rechtes chirales Phononen-Reservoir (CI) nach Gl. (S36)-(S37)
-        Gamma_R = super_ohmische_spektraldichte(self.omega_grid, self.cutoff_mev, self.alpha)
+        # 2. Rechtes chirales Phononen-Reservoir (CI) nach Gl. (S36)-(S37) inkl. komplexer hcp-E_2g-Oberschwingungen
+        akt_strain = self.strain_fvk if strain_fvk is None else float(strain_fvk)
+        Gamma_R, Delta_R, cutoff_eff = berechne_hcp_komplexen_phonon_propagator(
+            self.omega_grid, self.cutoff_mev, self.alpha,
+            material_prop=self._material_prop,
+            strain_fvk=akt_strain,
+            enable_hcp_scba=self.enable_hcp_scba,
+        )
         n_R = bose_einstein(self.omega_grid, T_R)
         Sigma_R_lesser = -1j * n_R * Gamma_R
         Sigma_R_greater = -1j * (n_R + 1.0) * Gamma_R
-        Sigma_R_r = -0.5j * Gamma_R
-        Sigma_R_a = +0.5j * Gamma_R
+        Sigma_R_r = Delta_R - 0.5j * Gamma_R
+        Sigma_R_a = Delta_R + 0.5j * Gamma_R
 
         # 3. Vor-Ort-Hamiltonian H_dot = 2t + ed_shift (+/- Zeeman)
         H_dot_up = 2.0 * self.t_mev + ed_shift - 0.5 * self.zeeman_mev
@@ -593,7 +770,7 @@ class CPASS_NEGF_Solver:
         spin_phase_rad = float(np.angle(G_up_r[idx_mu] * np.conj(G_dn_r[idx_mu])))
 
         ph_skew_raw = float(np.angle(Bar_Sigma_up_r[idx_mu] * np.conj(Bar_Sigma_dn_r[idx_mu])))
-        xi_weight = math.tanh(abs(xi_integral) / max(1e-6, self.cutoff_mev))
+        xi_weight = math.tanh(abs(xi_integral) / max(1e-6, cutoff_eff))
         spin_scatter_phase_rad = ph_skew_raw * xi_weight
 
         return {
@@ -613,6 +790,10 @@ class CPASS_NEGF_Solver:
             "fixed_point_diff": float(diff),
             "spin_phase_rad": spin_phase_rad,
             "spin_scatter_phase_rad": spin_scatter_phase_rad,
+            "re_sigma_ph_up_mu_mev": float(np.real(Bar_Sigma_up_r[idx_mu])),
+            "re_sigma_ph_dn_mu_mev": float(np.real(Bar_Sigma_dn_r[idx_mu])),
+            "effective_cutoff_mev": float(cutoff_eff),
+            "hcp_scba_active": bool(self.ist_hcp and self.enable_hcp_scba),
             "grid_n_pts": self.n_pts,
             "grid_e_max_mev": float(self.energy_grid[-1]),
             "grid_expanded": bool(grid_expanded),
@@ -642,40 +823,67 @@ class CPASS_NEGF_Solver:
             return np.convolve(g_arr, kernel, mode="full")[:n] * prefactor
         return np.convolve(g_arr, kernel[::-1], mode="full")[k_max : k_max + n] * prefactor
 
-    def aktualisiere_betriebspunkt(self, b_field_tesla=0.0, temp_celsius=50.0, alpha_neu=None):
-        """Aktualisiert Zeeman-Aufspaltung und optional alpha ohne Neuaufbau des Energiegitters."""
+    def aktualisiere_betriebspunkt(
+        self, b_field_tesla=0.0, temp_celsius=50.0, alpha_neu=None,
+        strain_fvk=None, cluster_coverage=None
+    ):
+        """Aktualisiert Zeeman/PMA (inkl. Ir-Bedeckung), alpha und Dehnung ohne Gitter-Neuaufbau."""
+        if cluster_coverage is not None:
+            self._cluster_coverage = float(cluster_coverage)
         params = berechne_native_negf_parameter(
-            self._material_prop, b_field_tesla, temp_celsius, self._aspect_ratio
+            self._material_prop, b_field_tesla, temp_celsius, self._aspect_ratio,
+            d_film_m=self._d_film_m, d_ci_m=self._d_ci_m,
+            cluster_coverage=self._cluster_coverage,
         )
         self.zeeman_mev = params["zeeman_split_mev"]
+        self.k_eff_j_m3 = params["k_eff_j_m3"]
+        self.m_z_proj = params["m_z_proj"]
+        self.d_srt_nm = params["d_srt_nm"]
         if alpha_neu is not None:
             self.alpha = float(alpha_neu)
+        if strain_fvk is not None:
+            self.strain_fvk = float(strain_fvk)
 
-    def berechne_dioden_kennlinie(self, T_0, delta_T_array, mu_L=1.0, ed_shift=0.0):
+    def berechne_dioden_kennlinie(
+        self, T_0, delta_T_array, mu_L=1.0, ed_shift=0.0, chiral_helicity_sign=1.0
+    ):
         """
-        Berechnet I_s(Delta_T), xi(Delta_T) und das Dioden-Gleichrichtungsverhältnis
-        eta(Delta_T) = |I_s(+Delta_T) / I_s(-Delta_T)| nach Gl. (15).
+        Berechnet I_s(Delta_T), xi(Delta_T) vorzeichenrichtig inkl. Polarisations-/SAM-/OAM-Paritaet
+        und das Dioden-Gleichrichtungsverhaeltnis eta(Delta_T) = |I_s(+Delta_T) / I_s(-Delta_T)| [Gl. 15].
         """
         dt_arr = np.asarray(delta_T_array, dtype=float)
-        i_s_list, xi_list = [], []
+        sgn = float(chiral_helicity_sign)
+        if abs(sgn) <= 1e-12 or self.alpha <= 1e-12:
+            null_arr = np.zeros_like(dt_arr)
+            eta_null = {float(dT): 1.0 for dT in dt_arr if dT > 0}
+            return {
+                "delta_T": dt_arr,
+                "I_s_mev": null_arr,
+                "xi_integral": null_arr,
+                "rectification_eta": eta_null,
+            }
 
+        i_s_list, xi_list = [], []
         for dT in dt_arr:
             T_L = max(5.0, T_0 + 0.5 * dT)
             T_R = max(5.0, T_0 - 0.5 * dT)
             res = self.loese_selbstkonsistentes_system(T_L, T_R, mu_L=mu_L, ed_shift=ed_shift)
-            i_s_list.append(res["I_s_mev"])
-            xi_list.append(res["xi_integral"])
+            i_s_list.append(res["I_s_mev"] * sgn)
+            xi_list.append(res["xi_integral"] * sgn)
 
-        i_s_arr = np.array(i_s_list)
-        xi_arr = np.array(xi_list)
+        i_s_arr = np.array(i_s_list, dtype=float)
+        xi_arr = np.array(xi_list, dtype=float)
 
         eta_dict = {}
         for idx, dT in enumerate(dt_arr):
             if dT > 0:
                 neg_matches = np.where(np.isclose(dt_arr, -dT, atol=1e-5))[0]
                 if len(neg_matches) > 0:
+                    num = abs(i_s_arr[idx])
                     denom = abs(i_s_arr[neg_matches[0]])
-                    eta_dict[float(dT)] = float(abs(i_s_arr[idx]) / max(1e-15, denom))
+                    eta_dict[float(dT)] = (
+                        1.0 if (num <= 1e-14 and denom <= 1e-14) else float(num / max(1e-15, denom))
+                    )
 
         return {
             "delta_T": dt_arr,
@@ -692,7 +900,8 @@ def evaluiere_cpass_negf_aus_reglern(
     regler_werte, material_prop, temp_front_k, temp_back_k,
     sigma_quasiparticles, b_total_tesla=0.0, psi_sq_condensate=0.0,
     mu_L_mev=15.0, ed_shift_mev=0.0,
-    sigma_ref=None, cluster_coverage=None, beta_phi_rand=0.0, k_sub_solid=None
+    sigma_ref=None, cluster_coverage=None, beta_phi_rand=0.0, k_sub_solid=None,
+    strain_fvk=0.0
 ):
     """
     Zustandsfreie Referenz- und Port-Schnittstelle (synchron zur Zeitschleife in Spintronic.py):
@@ -743,21 +952,25 @@ def evaluiere_cpass_negf_aus_reglern(
         b_field_tesla=b_total_tesla,
         temp_celsius=temp_mean_c,
         aspect_ratio=aspect_ratio,
+        strain_fvk=strain_fvk,
+        d_film_m=d_film_m,
+        d_ci_m=d_ci_m,
+        cluster_coverage=(cov_eff if ist_staub else 0.0),
     )
     res = solver.loese_selbstkonsistentes_system(
         T_L=T_L_eff, T_R=T_R_eff, mu_L=mu_L_mev, ed_shift=ed_shift_mev
     )
 
-    theta_pol_deg = float(regler_werte.get("theta_pol_deg", regler_werte.get("theta_deg", 45.0)))
+    theta_pol_deg = float(regler_werte.get("theta_pol_deg", 45.0))
     ell_cpass = float(regler_werte.get("oam_ell", 1))
-    sam_cpass = float(regler_werte.get("sam_sigma", 1.0))
+    sam_cpass = float(np.clip(float(regler_werte.get("sam_sigma", 1.0)), -1.0, 1.0))
     s2th = math.sin(2.0 * math.radians(theta_pol_deg))
     chiral_sign = math.copysign(1.0, s2th) if abs(s2th) > 1e-9 else 0.0
     helicity_sign = math.copysign(1.0, ell_cpass + sam_cpass) if abs(ell_cpass + sam_cpass) > 1e-9 else 0.0
 
     i_s_joule = (-res["I_s_mev"]) * 1e-3 * E_CHARGE * chiral_sign * helicity_sign
-    ist_hexagonal = ("Ku" in material_prop) or (material_prop.get("d_atomic") == 2.034e-10)
-    geom_faktor = (3.0 * math.sqrt(3.0) / 4.0) if ist_hexagonal else 1.0
+    hcp_prof = berechne_hcp_gitter_profil(material_prop)
+    geom_faktor = hcp_prof["geom_faktor"]
     J_L_si = i_s_joule / (geom_faktor * (solver.d_atomic ** 2))
 
     theta_sh_sub = float(material_prop.get("theta_sh", 0.02))
@@ -799,18 +1012,33 @@ def evaluiere_cpass_negf_aus_reglern(
         "spin_phase_rad": res["spin_phase_rad"],
         "spin_scatter_phase_rad": res["spin_scatter_phase_rad"],
         "J_s_dn_spectrum": res["J_s_dn_spectrum"],
+        "hcp_scba_active": res["hcp_scba_active"],
+        "hcp_c_over_a": hcp_prof["c_over_a"],
+        "hcp_eps_ca": hcp_prof["eps_ca"],
+        "geom_faktor_ideal": hcp_prof["geom_faktor_ideal"],
+        "geom_faktor_real_ca": hcp_prof["geom_faktor_real_ca"],
+        "effective_cutoff_mev": res["effective_cutoff_mev"],
+        "re_sigma_ph_up_mu_mev": res["re_sigma_ph_up_mu_mev"],
+        "re_sigma_ph_dn_mu_mev": res["re_sigma_ph_dn_mu_mev"],
     }
 
 def berechne_quantenport_landauer_bruecke(
-    I_s_mev, d_atomic, chiral_sign=1.0, helicity_sign=1.0, ist_hexagonal=True
+    I_s_mev, d_atomic, chiral_sign=1.0, helicity_sign=1.0, ist_hexagonal=True, c_over_a=None
 ):
     """
     Wertet alle drei in Drehimpuls_Quantenport_Bridge.thy bewiesenen Pfade aus:
       Pfad 1 (explizit): N_dot -> n_dot -> J_L = hbar * n_dot, j_spin = e * n_dot
       Pfad 2 (Python)  : J_L_py -> j_spin_py = (J_L_py / hbar) * e
       Pfad 3 (Landauer): j_spin_G0 = (G_0 / 2) * (I_V / A_chan) mit G_0 = 2*e^2/h
+    Fuer ist_hexagonal=True gilt A_chan = (2*sqrt(3)/(c/a)^2) * d_atomic^2
+    (reduziert sich bei c_over_a=None bzw. sqrt(8/3) exakt auf 3*sqrt(3)/4 * d_atomic^2).
     """
-    geom_faktor = (3.0 * math.sqrt(3.0) / 4.0) if ist_hexagonal else 1.0
+    if not ist_hexagonal:
+        geom_faktor = 1.0
+    elif c_over_a is None:
+        geom_faktor = 3.0 * math.sqrt(3.0) / 4.0
+    else:
+        geom_faktor = (2.0 * math.sqrt(3.0)) / (float(c_over_a) ** 2)
     a_chan = geom_faktor * (float(d_atomic) ** 2)
     vorzeichen = float(chiral_sign) * float(helicity_sign)
 
