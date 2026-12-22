@@ -267,21 +267,27 @@ lemma bus_auto_derate_guarantees_all_four_strips_safe:
   fixes i_req i0 i1 i2 i3 :: real
   assumes h0: "0 < i0" and h1: "0 < i1" and h2: "0 < i2" and h3: "0 < i3"
   defines "i_b \<equiv> bank4_safe_max i0 i1 i2 i3"
-    and "i_act \<equiv> bus_auto_derate_i_dc i_req i_b"
+    and "i_act \<equiv> bus_auto_derate_i_dc i_req (bank4_safe_max i0 i1 i2 i3)"
   shows "0 < i_b"
     and "i_act \<le> i_req"
     and "i_act < i0 \<and> i_act < i1 \<and> i_act < i2 \<and> i_act < i3"
 proof -
   show hb_pos: "0 < i_b"
-    unfolding i_b_def bank4_safe_max_def min_def using h0 h1 h2 h3 by linarith
+    unfolding i_b_def bank4_safe_max_def using h0 h1 h2 h3 by simp
+  have h_act_b: "i_act = bus_auto_derate_i_dc i_req i_b"
+    unfolding i_act_def i_b_def ..
   have h_if: "i_act = min i_req ((19 / 20) * i_b)"
-    unfolding i_act_def bus_auto_derate_i_dc_def by (rule if_P[OF hb_pos])
+    unfolding h_act_b bus_auto_derate_i_dc_def by (rule if_P[OF hb_pos])
   show "i_act \<le> i_req"
-    unfolding h_if min_def by linarith
+    unfolding h_if by simp
   have h_le_all: "i_b \<le> i0 \<and> i_b \<le> i1 \<and> i_b \<le> i2 \<and> i_b \<le> i3"
-    unfolding i_b_def bank4_safe_max_def min_def by linarith
+    unfolding i_b_def bank4_safe_max_def by simp
+  have h_19_20_lt: "(19 / 20) * i_b < i_b"
+    using hb_pos by linarith
+  have h_act_le_19: "i_act \<le> (19 / 20) * i_b"
+    unfolding h_if by simp
   have h_19_20: "i_act < i_b"
-    unfolding h_if min_def using hb_pos by linarith
+    using h_act_le_19 h_19_20_lt by linarith
   show "i_act < i0 \<and> i_act < i1 \<and> i_act < i2 \<and> i_act < i3"
     using h_19_20 h_le_all by linarith
 qed
@@ -371,14 +377,18 @@ proof -
     by (rule mult_pos_pos[OF hg_ac hu_k])
   have hau_neq: "?au \<noteq> 0"
     using hau_pos by linarith
-  have "(g_ac * (u_hel_ref / ?au)) * (gamma_env * scale_k * u_strip_k)
-        = ((u_hel_ref / ?au) * ?au) * (gamma_env * scale_k)"
-    by (simp only: mult.assoc mult.commute mult.left_commute)
-  also have "((u_hel_ref / ?au) * ?au) = (u_hel_ref * ?au) / ?au"
+  have "(u_hel_ref / ?au) * ?au = (u_hel_ref * ?au) / ?au"
     by (rule times_divide_eq_left)
   also have "... = u_hel_ref"
     by (rule nonzero_mult_div_cancel_right[OF hau_neq])
-  also have "u_hel_ref * (gamma_env * scale_k) = (gamma_env * scale_k) * u_hel_ref"
+  finally have h_au_canc: "(u_hel_ref / ?au) * ?au = u_hel_ref" .
+
+  have "(g_ac * (u_hel_ref / ?au)) * (gamma_env * scale_k * u_strip_k)
+        = ((u_hel_ref / ?au) * ?au) * (gamma_env * scale_k)"
+    by (simp only: mult.assoc mult.commute mult.left_commute)
+  also have "... = u_hel_ref * (gamma_env * scale_k)"
+    unfolding h_au_canc ..
+  also have "... = (gamma_env * scale_k) * u_hel_ref"
     by (rule mult.commute)
   finally have h_trim_canc:
     "(g_ac * (u_hel_ref / ?au)) * (gamma_env * scale_k * u_strip_k)
@@ -670,7 +680,8 @@ proof -
   have h_ras_div: "raw_as / k_as = g_drift * n_b"
   proof -
     have "raw_as / k_as = ((g_drift * n_b) * k_as) / k_as"
-      unfolding raw_as_def n_b_def[symmetric] by (simp only: mult.assoc mult.commute)
+      unfolding raw_as_def n_b_def[symmetric]
+      by (simp only: mult.assoc mult.commute mult.left_commute)
     also have "... = g_drift * n_b"
       by (rule nonzero_mult_div_cancel_right[OF hkas_neq])
     finally show ?thesis .
@@ -678,7 +689,8 @@ proof -
   have h_rs_div: "raw_s / k_s = exp ?x * (g_drift * n_b)"
   proof -
     have "raw_s / k_s = ((g_drift * (n_b + 1)) * k_s) / k_s"
-      unfolding raw_s_def n_b_def[symmetric] by (simp only: mult.assoc mult.commute)
+      unfolding raw_s_def n_b_def[symmetric]
+      by (simp only: mult.assoc mult.commute mult.left_commute)
     also have "... = g_drift * (n_b + 1)"
       by (rule nonzero_mult_div_cancel_right[OF hks_neq])
     also have "... = exp ?x * (g_drift * n_b)"
@@ -710,26 +722,33 @@ proof -
     by (rule times_divide_eq_left)
   also have "... = dE_mev"
     by (rule nonzero_mult_div_cancel_right[OF hkbt_neq])
-  finally have "dE_mev = kb_t * ?x"
-    by (simp add: mult.commute)
-  then have "dE_mev / ?x = (kb_t * ?x) / ?x"
-    by simp
-  also have "... = kb_t"
-    by (rule nonzero_mult_div_cancel_right[OF hx_neq])
-  finally have h_dE_div_x: "dE_mev / ?x = kb_t" .
+  finally have h_x_kbt: "?x * kb_t = dE_mev" .
 
-  have "oes_boltzmann_Te dE_mev
-          (pass1_i_red_true (1 / raw_as) k_as raw_as k_as)
-          (pass1_i_red_true (1 / raw_as) k_as raw_s k_s) = kb_t"
-    unfolding h_ias h_is oes_boltzmann_Te_def by (simp add: h_dE_div_x)
-  also have "kb_t / kb_mev_K = (t_spot_K * kb_mev_K) / kb_mev_K"
+  have "(kb_t * ?x) / ?x = kb_t"
+    by (rule nonzero_mult_div_cancel_right[OF hx_neq])
+  then have h_dE_div_x: "dE_mev / ?x = kb_t"
+    unfolding mult.commute[of kb_t ?x] h_x_kbt .
+
+  have h_exp_div1: "exp ?x / 1 = exp ?x" by simp
+  have h_ln_exp_x: "ln (exp ?x) = ?x" by simp
+  have h_oes_kbt:
+    "oes_boltzmann_Te dE_mev
+       (pass1_i_red_true (1 / raw_as) k_as raw_as k_as)
+       (pass1_i_red_true (1 / raw_as) k_as raw_s k_s) = kb_t"
+    unfolding h_ias h_is oes_boltzmann_Te_def h_exp_div1 h_ln_exp_x
+    by (rule h_dE_div_x)
+
+  have "kb_t / kb_mev_K = (t_spot_K * kb_mev_K) / kb_mev_K"
     unfolding kb_t_def mult.commute[of kb_mev_K t_spot_K] ..
   also have "... = t_spot_K"
     by (rule nonzero_mult_div_cancel_right[OF hkb_neq])
-  finally show "oes_boltzmann_Te dE_mev
-                  (pass1_i_red_true (1 / raw_as) k_as raw_as k_as)
-                  (pass1_i_red_true (1 / raw_as) k_as raw_s k_s) / kb_mev_K
-                = t_spot_K" .
+  finally have h_kbt_div: "kb_t / kb_mev_K = t_spot_K" .
+
+  show "oes_boltzmann_Te dE_mev
+          (pass1_i_red_true (1 / raw_as) k_as raw_as k_as)
+          (pass1_i_red_true (1 / raw_as) k_as raw_s k_s) / kb_mev_K
+        = t_spot_K"
+    unfolding h_oes_kbt by (rule h_kbt_div)
 qed
 
 definition rail4_collapse_safe :: "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> bool" where
@@ -750,7 +769,8 @@ theorem four_rail_simultaneous_sum_and_diff_driftfree_normalization:
     and "s2_raw \<equiv> (gamma_env * spec_w * u_hel_ref) * s2_ideal"
     and "s3_raw \<equiv> (gamma_env * spec_w * u_hel_ref) * s3_ideal"
     and "s4_raw \<equiv> (gamma_env * spec_w * u_hel_ref) * 1"
-    and "g_cal \<equiv> millikan_g_cal_guarded guard_min u_hel_ref (abs s4_raw)"
+    and "g_cal \<equiv> millikan_g_cal_guarded guard_min u_hel_ref
+                    (abs ((gamma_env * spec_w * u_hel_ref) * 1))"
   shows "0 < g_cal"
     and "pass1_i_red_true g_cal 1 s1_raw 1 / u_hel_ref = s1_ideal"
     and "pass1_i_red_true g_cal 1 s2_raw 1 / u_hel_ref = s2_ideal"
@@ -768,14 +788,17 @@ proof -
     by (rule mult_pos_pos[OF hgs_pos hu_pos])
   have hG_neq: "?G \<noteq> 0" using hG_pos by linarith
   have hu_neq: "u_hel_ref \<noteq> 0" using hu_pos by linarith
+  have hG_abs: "abs ?G = ?G" using hG_pos by linarith
 
+  have hg_s4: "g_cal = millikan_g_cal_guarded guard_min u_hel_ref (abs s4_raw)"
+    unfolding g_cal_def s4_raw_def ..
   have hs4_abs: "abs s4_raw = ?G"
     unfolding s4_raw_def using hG_pos by linarith
-  have h_not_lt: "\<not> (abs s4_raw < guard_min)"
-    unfolding hs4_abs using hguard_ok by linarith
+  have h_not_lt: "\<not> (?G < guard_min)"
+    using hguard_ok by linarith
   have hg_eq: "g_cal = u_hel_ref / ?G"
-    unfolding g_cal_def millikan_g_cal_guarded_def
-    by (subst hs4_abs)+ (rule if_not_P[OF h_not_lt])
+    unfolding hg_s4 hs4_abs millikan_g_cal_guarded_def hG_abs
+    by (rule if_not_P[OF h_not_lt])
 
   show "0 < g_cal"
     unfolding hg_eq by (rule divide_pos_pos[OF hu_pos hG_pos])
@@ -783,7 +806,7 @@ proof -
   have h_norm_any: "\<And>x :: real. pass1_i_red_true g_cal 1 (?G * x) 1 / u_hel_ref = x"
   proof -
     fix x :: real
-    have "((u_hel_ref / ?G) * ?G) = (u_hel_ref * ?G) / ?G"
+    have "(u_hel_ref / ?G) * ?G = (u_hel_ref * ?G) / ?G"
       by (rule times_divide_eq_left)
     also have "... = u_hel_ref"
       by (rule nonzero_mult_div_cancel_right[OF hG_neq])
@@ -793,18 +816,16 @@ proof -
       unfolding pass1_i_red_true_def hg_eq by (simp add: mult.assoc)
     also have "... = x * u_hel_ref"
       unfolding h_gG by (rule mult.commute)
-    finally have "pass1_i_red_true g_cal 1 (?G * x) 1 / u_hel_ref = (x * u_hel_ref) / u_hel_ref"
-      by simp
-    also have "... = x"
-      by (rule nonzero_mult_div_cancel_right[OF hu_neq])
-    finally show "pass1_i_red_true g_cal 1 (?G * x) 1 / u_hel_ref = x" .
+    finally have h_p1: "pass1_i_red_true g_cal 1 (?G * x) 1 = x * u_hel_ref" .
+    show "pass1_i_red_true g_cal 1 (?G * x) 1 / u_hel_ref = x"
+      unfolding h_p1 by (rule nonzero_mult_div_cancel_right[OF hu_neq])
   qed
 
   show h1: "pass1_i_red_true g_cal 1 s1_raw 1 / u_hel_ref = s1_ideal"
     unfolding s1_raw_def by (rule h_norm_any)
   show h2: "pass1_i_red_true g_cal 1 s2_raw 1 / u_hel_ref = s2_ideal"
     unfolding s2_raw_def by (rule h_norm_any)
-  show "pass1_i_red_true g_cal 1 s3_raw 1 / u_hel_ref = s3_ideal"
+  show h3: "pass1_i_red_true g_cal 1 s3_raw 1 / u_hel_ref = s3_ideal"
     unfolding s3_raw_def by (rule h_norm_any)
   have hs4_one: "abs s4_raw = ?G * 1"
     unfolding hs4_abs by simp
