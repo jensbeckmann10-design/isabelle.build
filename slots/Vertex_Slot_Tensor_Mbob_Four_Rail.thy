@@ -826,9 +826,7 @@ proof -
     have h_mt0: "\<And>m. mat4_transpose M_bob_sagnac r m = 0"
       unfolding mat4_transpose_def M_bob_sagnac_def
       by (rule mat4_rows_outside_zero[OF disjI2[OF hr_out]])
-    have h_left0: "\<And>k. mat4_mul (mat4_transpose M_bob_sagnac) Op r k = 0"
-      unfolding mat4_mul_def sum4_idx_def h_mt0 by simp
-    show ?thesis unfolding mbob_pullback_def mat4_mul_def sum4_idx_def h_left0 by simp
+    show ?thesis unfolding mbob_pullback_def mat4_mul_def sum4_idx_def h_mt0 by simp
   next
     assume hc_out: "\<not> (c < 4)"
     have h_mr0: "\<And>k. M_bob_sagnac k c = 0"
@@ -1235,15 +1233,16 @@ proof (rule ext)
     finally show "(gamma_env * u_hel_ref) * mbob_ideal_rail_vec (mat4_scale w_spec Rho4) k
                   = ?G * mbob_ideal_rail_vec Rho4 k" .
   qed
-  have h_raw3:
-    "(gamma_env * u_hel_ref) * mbob_ideal_rail_vec (mat4_scale w_spec Rho4) 3 = ?G * 1"
-    unfolding h_raw_eq h_s4_one ..
+  have h_eval_any:
+    "mbob_norm_rail_vec guard_min u_hel_ref gamma_env (mat4_scale w_spec Rho4) r
+     = pass1_i_red_true ?g 1 (?G * mbob_ideal_rail_vec Rho4 r) 1 / u_hel_ref"
+    unfolding mbob_norm_rail_vec_def Let_def h_raw_eq h_s4_one ..
 
   show "mbob_norm_rail_vec guard_min u_hel_ref gamma_env (mat4_scale w_spec Rho4) r
         = mbob_ideal_rail_vec Rho4 r"
   proof (cases "r < 4")
     case True
-    have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+    have h_lt4: "r < 4" by (rule True)
     have n0: "pass1_i_red_true ?g 1 (?G * mbob_ideal_rail_vec Rho4 0) 1 / u_hel_ref
               = mbob_ideal_rail_vec Rho4 0"
       by (rule four_rail_simultaneous_sum_and_diff_driftfree_normalization(2)[OF hu hgam hw hguard])
@@ -1263,18 +1262,38 @@ proof (rule ext)
       by (rule four_rail_simultaneous_sum_and_diff_driftfree_normalization(5)[OF hu hgam hw hguard])
     have n3: "pass1_i_red_true ?g 1 (?G * mbob_ideal_rail_vec Rho4 3) 1 / u_hel_ref
               = mbob_ideal_rail_vec Rho4 3"
-      using n3_abs unfolding hG_abs h_s4_one by simp
+      unfolding h_s4_one hG_abs[symmetric] by (rule n3_abs)
     show ?thesis
-      using hr n0 n1 n2 n3
-      unfolding mbob_norm_rail_vec_def Let_def h_raw3 h_raw_eq
-      by (elim disjE) simp_all
+    proof (cases "r = 0")
+      case True
+      show ?thesis unfolding h_eval_any True by (rule n0)
+    next
+      case False
+      have h_nz0: "r \<noteq> 0" by (rule False)
+      show ?thesis
+      proof (cases "r = 1")
+        case True
+        show ?thesis unfolding h_eval_any True by (rule n1)
+      next
+        case False
+        have h_nz1: "r \<noteq> 1" by (rule False)
+        show ?thesis
+        proof (cases "r = 2")
+          case True
+          show ?thesis unfolding h_eval_any True by (rule n2)
+        next
+          case False
+          have hr3: "r = 3" using h_lt4 h_nz0 h_nz1 False by linarith
+          show ?thesis unfolding h_eval_any hr3 by (rule n3)
+        qed
+      qed
+    qed
   next
     case False
     have h_id0: "mbob_ideal_rail_vec Rho4 r = 0"
       by (rule mbob_ideal_rail_vec_pullback_eval(5)[OF False])
     show ?thesis
-      unfolding mbob_norm_rail_vec_def Let_def h_raw3 h_raw_eq h_id0 pass1_i_red_true_def
-      by simp
+      unfolding h_eval_any h_id0 pass1_i_red_true_def by simp
   qed
 qed
 
@@ -1504,6 +1523,59 @@ lemma mat4_quad_form_linear_comb:
   unfolding mat4_quad_form_def mat4_add_def mat4_scale_def sum4_idx_def
   by (simp add: algebra_simps)
 
+lemma mat4_trace_linear_comb:
+  fixes a b :: real and A B :: mat4_real
+  shows "mat4_trace (mat4_add (mat4_scale a A) (mat4_scale b B))
+         = a * mat4_trace A + b * mat4_trace B"
+  unfolding mat4_trace_def mat4_add_def mat4_scale_def sum4_idx_def
+  by (simp add: algebra_simps)
+
+lemma mat4_purity_scale_add_id:
+  fixes a b :: real and A :: mat4_real
+  shows "mat4_purity (mat4_add (mat4_scale a A) (mat4_scale b mat4_id))
+         = (a ^ 2) * mat4_purity A + (2 * a * b) * mat4_trace A + 4 * (b ^ 2)"
+  unfolding mat4_purity_def mat4_trace_def mat4_mul_def mat4_add_def
+            mat4_scale_def mat4_id_def sum4_idx_def
+  by (simp add: power2_eq_square algebra_simps)
+
+lemma vec4_at_sel0123:
+  fixes a b c d :: real
+  shows "vec4_at a b c d 0 = a"
+    and "vec4_at a b c d 1 = b"
+    and "vec4_at a b c d 2 = c"
+    and "vec4_at a b c d 3 = d"
+  unfolding vec4_at_def by simp_all
+
+lemma mat4_rows_vec_mul_sel0123:
+  fixes a00 a01 a02 a03 a10 a11 a12 a13 a20 a21 a22 a23 a30 a31 a32 a33 v0 v1 v2 v3 :: real
+  shows "mat4_vec_mul (mat4_rows a00 a01 a02 a03 a10 a11 a12 a13 a20 a21 a22 a23 a30 a31 a32 a33)
+                      (vec4_at v0 v1 v2 v3) 0
+         = a00 * v0 + a01 * v1 + a02 * v2 + a03 * v3"
+    and "mat4_vec_mul (mat4_rows a00 a01 a02 a03 a10 a11 a12 a13 a20 a21 a22 a23 a30 a31 a32 a33)
+                      (vec4_at v0 v1 v2 v3) 1
+         = a10 * v0 + a11 * v1 + a12 * v2 + a13 * v3"
+    and "mat4_vec_mul (mat4_rows a00 a01 a02 a03 a10 a11 a12 a13 a20 a21 a22 a23 a30 a31 a32 a33)
+                      (vec4_at v0 v1 v2 v3) 2
+         = a20 * v0 + a21 * v1 + a22 * v2 + a23 * v3"
+    and "mat4_vec_mul (mat4_rows a00 a01 a02 a03 a10 a11 a12 a13 a20 a21 a22 a23 a30 a31 a32 a33)
+                      (vec4_at v0 v1 v2 v3) 3
+         = a30 * v0 + a31 * v1 + a32 * v2 + a33 * v3"
+  unfolding mat4_vec_mul_def mat4_rows_def sum4_idx_def vec4_at_def
+  by simp_all
+
+lemma werner_ring_identities_no_div:
+  fixes q p :: real
+  shows "p * 1 + (4 * q) * (1 - p) = 1 + (4 * q - 1) * (1 - p)"
+    and "(2 * q) * (- p) + 0 * 0 + q * p + q * 1 = q * (1 - p)"
+    and "0 * (- p) + (2 * q) * 0 + (- q) * p + q * 1 = q * (1 - p)"
+    and "0 * (- p) + (- (2 * q)) * 0 + (- q) * p + q * 1 = q * (1 - p)"
+    and "(- (2 * q)) * (- p) + 0 * 0 + q * p + q * 1 = q * (1 + 3 * p)"
+    and "(q * (1 - p)) ^ 2 + (q * (1 - p)) ^ 2 + (q * (1 - p)) ^ 2 + (q * (1 + 3 * p)) ^ 2
+         = (4 * (q ^ 2)) * (1 + 3 * (p ^ 2))"
+    and "((4 * q) * (p ^ 2)) * 1 + (2 * p * (q * (1 - p))) * 1 + 4 * ((q * (1 - p)) ^ 2)
+         = q * (1 + 3 * (p ^ 2)) + (4 * (q ^ 2) - q) * ((1 - p) ^ 2)"
+  by (simp_all add: power2_eq_square algebra_simps)
+
 theorem werner_4d_rank4_tomography_purity_and_wootters_threshold:
   fixes p :: real and x :: "nat \<Rightarrow> real"
   assumes hp0: "0 \<le> p"
@@ -1521,10 +1593,33 @@ theorem werner_4d_rank4_tomography_purity_and_wootters_threshold:
                         \<and> 0 < werner_concurrence_1clock p"
     and "(0 < werner_concurrence_1clock p) \<longleftrightarrow> (1 / 3 < p)"
 proof -
+  have h_4q_one: "(4 :: real) * (1 / 4) = 1" by simp
+  have h_4q_sub: "(4 :: real) * (1 / 4) - 1 = 0" by simp
+  have h_2q_half: "(2 :: real) * (1 / 4) = 1 / 2" by simp
+  have h_4q2: "(4 :: real) * ((1 / 4) ^ 2) = 1 / 4" by (simp add: power2_eq_square)
+  have h_4q2_sub: "(4 :: real) * ((1 / 4) ^ 2) - (1 / 4) = 0" by (simp add: power2_eq_square)
+
+  have h_tr_pm: "mat4_trace rho_psi_minus_beth = 1"
+    using bell_density_matrices_valid_and_purity_split(1) by simp
+  have h_pur_pm: "mat4_purity rho_psi_minus_beth = 1"
+    using bell_density_matrices_valid_and_purity_split(2) by simp
+  have h_tr_id: "mat4_trace mat4_id = 4"
+    unfolding mat4_trace_def mat4_id_def sum4_idx_def by simp
+  have h_4mul: "((1 / 4) * (1 - p)) * 4 = ((4 :: real) * (1 / 4)) * (1 - p)"
+    by (simp only: mult.assoc mult.commute mult.left_commute)
+
+  have h_p_plus_id4: "p * 1 + ((1 / 4) * (1 - p)) * 4 = 1"
+  proof -
+    have "p * 1 + ((1 / 4) * (1 - p)) * 4 = 1 + ((4 :: real) * (1 / 4) - 1) * (1 - p)"
+      unfolding h_4mul by (rule werner_ring_identities_no_div(1))
+    also have "... = 1"
+      unfolding h_4q_sub by simp
+    finally show ?thesis .
+  qed
+
   show "mat4_trace (rho_werner_4d p) = 1"
-    unfolding rho_werner_4d_def mat4_add_def mat4_scale_def rho_psi_minus_beth_def
-              mat4_half_outer_def mat4_id_def mat4_trace_def sum4_idx_def vec4_at_def
-    by (simp add: algebra_simps)
+    unfolding rho_werner_4d_def mat4_trace_linear_comb h_tr_pm h_tr_id
+    by (rule h_p_plus_id4)
 
   have h_q_pm: "0 \<le> mat4_quad_form rho_psi_minus_beth x"
     using bell_density_matrices_valid_and_purity_split(3)[of x] by simp
@@ -1581,12 +1676,44 @@ proof -
     show "mbob_ideal_rail_vec (rho_werner_4d p) r = werner_rail_vec_norm p r"
     proof (cases "r < 4")
       case True
-      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have h_lt4: "r < 4" by (rule True)
       show ?thesis
-        using hr
-        unfolding h_lin mbob_six_states_ideal_rail_vectors(4) h_id_vec
-                  werner_rail_vec_norm_def vec4_at_def
-        by (elim disjE) (simp_all add: algebra_simps)
+      proof (cases "r = 0")
+        case True
+        show ?thesis
+          unfolding True h_lin mbob_six_states_ideal_rail_vectors(4) h_id_vec
+                    werner_rail_vec_norm_def vec4_at_sel0123
+          by simp
+      next
+        case False
+        have h_nz0: "r \<noteq> 0" by (rule False)
+        show ?thesis
+        proof (cases "r = 1")
+          case True
+          show ?thesis
+            unfolding True h_lin mbob_six_states_ideal_rail_vectors(4) h_id_vec
+                      werner_rail_vec_norm_def vec4_at_sel0123
+            by simp
+        next
+          case False
+          have h_nz1: "r \<noteq> 1" by (rule False)
+          show ?thesis
+          proof (cases "r = 2")
+            case True
+            show ?thesis
+              unfolding True h_lin mbob_six_states_ideal_rail_vectors(4) h_id_vec
+                        werner_rail_vec_norm_def vec4_at_sel0123
+              by simp
+          next
+            case False
+            have hr3: "r = 3" using h_lt4 h_nz0 h_nz1 False by linarith
+            show ?thesis
+              unfolding hr3 h_lin mbob_six_states_ideal_rail_vectors(4) h_id_vec
+                        werner_rail_vec_norm_def vec4_at_sel0123
+              by (rule h_p_plus_id4)
+          qed
+        qed
+      qed
     next
       case False
       have "r \<noteq> 0 \<and> r \<noteq> 1 \<and> r \<noteq> 2 \<and> r \<noteq> 3" using False by linarith
@@ -1596,6 +1723,15 @@ proof -
         by simp
     qed
   qed
+
+  have w_r0: "(1 / 2) * (- p) + 0 * 0 + (1 / 4) * p + (1 / 4) * 1 = (1 / 4) * (1 - p)"
+    using werner_ring_identities_no_div(2)[of "1 / 4" p] unfolding h_2q_half .
+  have w_r1: "0 * (- p) + (1 / 2) * 0 + (- (1 / 4)) * p + (1 / 4) * 1 = (1 / 4) * (1 - p)"
+    using werner_ring_identities_no_div(3)[of "1 / 4" p] unfolding h_2q_half .
+  have w_r2: "0 * (- p) + (- (1 / 2)) * 0 + (- (1 / 4)) * p + (1 / 4) * 1 = (1 / 4) * (1 - p)"
+    using werner_ring_identities_no_div(4)[of "1 / 4" p] unfolding h_2q_half .
+  have w_r3: "(- (1 / 2)) * (- p) + 0 * 0 + (1 / 4) * p + (1 / 4) * 1 = (1 / 4) * (1 + 3 * p)"
+    using werner_ring_identities_no_div(5)[of "1 / 4" p] unfolding h_2q_half .
 
   show h_inv_w:
     "mat4_vec_mul inv_M_4rails_tomo (werner_rail_vec_norm p)
@@ -1608,12 +1744,44 @@ proof -
                     ((1 / 4) * (1 - p)) ((1 / 4) * (1 + 3 * p)) r"
     proof (cases "r < 4")
       case True
-      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have h_lt4: "r < 4" by (rule True)
       show ?thesis
-        using hr
-        unfolding mat4_vec_mul_def inv_M_4rails_tomo_def werner_rail_vec_norm_def
-                  mat4_rows_def sum4_idx_def vec4_at_def
-        by (elim disjE) (simp_all add: algebra_simps)
+      proof (cases "r = 0")
+        case True
+        show ?thesis
+          unfolding True inv_M_4rails_tomo_def werner_rail_vec_norm_def
+                    mat4_rows_vec_mul_sel0123(1) vec4_at_sel0123(1)
+          by (rule w_r0)
+      next
+        case False
+        have h_nz0: "r \<noteq> 0" by (rule False)
+        show ?thesis
+        proof (cases "r = 1")
+          case True
+          show ?thesis
+            unfolding True inv_M_4rails_tomo_def werner_rail_vec_norm_def
+                      mat4_rows_vec_mul_sel0123(2) vec4_at_sel0123(2)
+            by (rule w_r1)
+        next
+          case False
+          have h_nz1: "r \<noteq> 1" by (rule False)
+          show ?thesis
+          proof (cases "r = 2")
+            case True
+            show ?thesis
+              unfolding True inv_M_4rails_tomo_def werner_rail_vec_norm_def
+                        mat4_rows_vec_mul_sel0123(3) vec4_at_sel0123(3)
+              by (rule w_r2)
+          next
+            case False
+            have hr3: "r = 3" using h_lt4 h_nz0 h_nz1 False by linarith
+            show ?thesis
+              unfolding hr3 inv_M_4rails_tomo_def werner_rail_vec_norm_def
+                        mat4_rows_vec_mul_sel0123(4) vec4_at_sel0123(4)
+              by (rule w_r3)
+          qed
+        qed
+      qed
     next
       case False
       have h_m0: "\<And>k. inv_M_4rails_tomo r k = 0"
@@ -1646,15 +1814,38 @@ proof -
   have h_clip_dom: "holst_clip01 ((1 / 4) * (1 + 3 * p)) = (1 / 4) * (1 + 3 * p)"
     by (rule holst_clip01_in_unit_interval[OF h_c_dom_nn h_c_dom_le1])
 
+  have w_pur_r4:
+    "((1 / 4) * (1 - p)) ^ 2 + ((1 / 4) * (1 - p)) ^ 2
+     + ((1 / 4) * (1 - p)) ^ 2 + ((1 / 4) * (1 + 3 * p)) ^ 2
+     = (1 / 4) * (1 + 3 * (p ^ 2))"
+    using werner_ring_identities_no_div(6)[of "1 / 4" p] unfolding h_4q2 .
+
   show "tap4_purity_rank4 (werner_rail_vec_norm p) = (1 / 4) * (1 + 3 * (p ^ 2))"
-    unfolding tap4_purity_rank4_def h_inv_w sum4_idx_def vec4_at_def
-    by (simp add: h_clip_other h_clip_dom power2_eq_square algebra_simps)
+    unfolding tap4_purity_rank4_def h_inv_w sum4_idx_def vec4_at_sel0123
+              h_clip_other h_clip_dom
+    by (rule w_pur_r4)
+
+  have h_p2_lead: "(p ^ 2) * 1 = (((4 :: real) * (1 / 4)) * (p ^ 2)) * 1"
+    unfolding h_4q_one by simp
+  have h_zero_tail: "(0 :: real) * ((1 - p) ^ 2) = 0" by simp
+  have w_pur_mat_raw:
+    "(((4 :: real) * (1 / 4)) * (p ^ 2)) * 1
+     + (2 * p * ((1 / 4) * (1 - p))) * 1 + 4 * (((1 / 4) * (1 - p)) ^ 2)
+     = (1 / 4) * (1 + 3 * (p ^ 2)) + 0"
+    using werner_ring_identities_no_div(7)[of "1 / 4" p] unfolding h_4q2_sub h_zero_tail .
 
   show "mat4_purity (rho_werner_4d p) = (1 / 4) * (1 + 3 * (p ^ 2))"
-    unfolding mat4_purity_def rho_werner_4d_def mat4_add_def mat4_scale_def
-              rho_psi_minus_beth_def mat4_half_outer_def mat4_id_def
-              mat4_trace_def mat4_mul_def sum4_idx_def vec4_at_def
-    by (simp add: power2_eq_square algebra_simps)
+  proof -
+    have "mat4_purity (rho_werner_4d p)
+          = (((4 :: real) * (1 / 4)) * (p ^ 2)) * 1
+            + (2 * p * ((1 / 4) * (1 - p))) * 1 + 4 * (((1 / 4) * (1 - p)) ^ 2)"
+      unfolding rho_werner_4d_def mat4_purity_scale_add_id h_pur_pm h_tr_pm h_p2_lead ..
+    also have "... = (1 / 4) * (1 + 3 * (p ^ 2)) + 0"
+      by (rule w_pur_mat_raw)
+    also have "... = (1 / 4) * (1 + 3 * (p ^ 2))"
+      by (rule add_0_right)
+    finally show ?thesis .
+  qed
 
   have h_half_pos: "(0 :: real) < 1 / 2" by simp
   have h_half_nn: "(0 :: real) \<le> 1 / 2" by simp
