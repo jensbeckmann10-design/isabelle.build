@@ -801,7 +801,7 @@ proof -
               tap4_gate_wp_def tap4_gate_wm_def tap4_w_so_def holst_clip01_def
               inv_M_4rails_tomo_def mat4_rows_def mat4_vec_mul_def sum4_idx_def
               vec4_at_def min_def max_def
-    by simp
+    by (simp add: power2_eq_square)
 
   let ?s1 = "G * (- ((1 + nu) / 2))"
   let ?s2 = "G * ((1 - nu) / 2)"
@@ -962,10 +962,10 @@ lemma real_thm1_12_collect:
   by (simp add: algebra_simps)
 
 lemma affine_nonneg_from_lo_pos:
-  fixes m c lo x :: real
-  assumes hm: "0 < m"
+  fixes lo x m c :: real
+  assumes hlo: "lo \<le> x"
+    and hm: "0 < m"
     and hbd: "0 \<le> m * lo + c"
-    and hlo: "lo \<le> x"
   shows "0 \<le> m * x + c"
 proof -
   have hm_nn: "0 \<le> m" using hm by linarith
@@ -974,10 +974,10 @@ proof -
 qed
 
 lemma affine_nonpos_from_hi_pos:
-  fixes m c hi x :: real
-  assumes hm: "0 < m"
+  fixes x hi m c :: real
+  assumes hhi: "x \<le> hi"
+    and hm: "0 < m"
     and hbd: "m * hi + c \<le> 0"
-    and hhi: "x \<le> hi"
   shows "m * x + c \<le> 0"
 proof -
   have hm_nn: "0 \<le> m" using hm by linarith
@@ -986,10 +986,10 @@ proof -
 qed
 
 lemma affine_nonneg_from_hi_neg:
-  fixes m c hi x :: real
-  assumes hm: "m < 0"
+  fixes x hi m c :: real
+  assumes hhi: "x \<le> hi"
+    and hm: "m < 0"
     and hbd: "0 \<le> m * hi + c"
-    and hhi: "x \<le> hi"
   shows "0 \<le> m * x + c"
 proof -
   have hmm_nn: "0 \<le> - m" using hm by linarith
@@ -999,10 +999,10 @@ proof -
 qed
 
 lemma affine_nonpos_from_lo_neg:
-  fixes m c lo x :: real
-  assumes hm: "m < 0"
+  fixes lo x m c :: real
+  assumes hlo: "lo \<le> x"
+    and hm: "m < 0"
     and hbd: "m * lo + c \<le> 0"
-    and hlo: "lo \<le> x"
   shows "m * x + c \<le> 0"
 proof -
   have hmm_nn: "0 \<le> - m" using hm by linarith
@@ -1043,15 +1043,15 @@ proof -
     by (rule real_lin_eq_intro) simp_all
   show "pwa6_thm1_12_4rail_sum x = pwa6_target x" unfolding h_112 h_targ ..
   have hbd_0_0: "0 \<le> (- 1) * x + (3 / 25)"
-    by (rule affine_nonneg_from_hi_neg[where hi = "3 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonneg_from_hi_neg[OF hhi]) simp_all
   have hnr_0_0: "holst_relu ((- 1) * x + (3 / 25)) = (- 1) * x + (3 / 25)"
     by (rule holst_relu_nonneg[OF hbd_0_0])
   have hbd_0_1: "1 * x + (- (3 / 25)) \<le> 0"
-    by (rule affine_nonpos_from_hi_pos[where hi = "3 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonpos_from_hi_pos[OF hhi]) simp_all
   have hnr_0_1: "holst_relu (1 * x + (- (3 / 25))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_0_1] real_zero_as_affine[of x]])
   have hbd_0_2: "1 * x + (- (3 / 10)) \<le> 0"
-    by (rule affine_nonpos_from_hi_pos[where hi = "3 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonpos_from_hi_pos[OF hhi]) simp_all
   have hnr_0_2: "holst_relu (1 * x + (- (3 / 10))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_0_2] real_zero_as_affine[of x]])
   have h_L0: "pwa6_thm1_11_layer0 x = 1 * x + 0"
@@ -1061,19 +1061,19 @@ proof -
   have harg_1_0: "(- 1) * (1 * x + 0) + (31 / 50) = (- 1) * x + (31 / 50)"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_0: "0 \<le> (- 1) * x + (31 / 50)"
-    by (rule affine_nonneg_from_hi_neg[where hi = "3 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonneg_from_hi_neg[OF hhi]) simp_all
   have hnr_1_0: "holst_relu ((- 1) * x + (31 / 50)) = (- 1) * x + (31 / 50)"
     by (rule holst_relu_nonneg[OF hbd_1_0])
   have harg_1_1: "1 * (1 * x + 0) + (- (31 / 50)) = 1 * x + (- (31 / 50))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_1: "1 * x + (- (31 / 50)) \<le> 0"
-    by (rule affine_nonpos_from_hi_pos[where hi = "3 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonpos_from_hi_pos[OF hhi]) simp_all
   have hnr_1_1: "holst_relu (1 * x + (- (31 / 50))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_1_1] real_zero_as_affine[of x]])
   have harg_1_2: "1 * (1 * x + 0) + (- (251 / 275)) = 1 * x + (- (251 / 275))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_2: "1 * x + (- (251 / 275)) \<le> 0"
-    by (rule affine_nonpos_from_hi_pos[where hi = "3 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonpos_from_hi_pos[OF hhi]) simp_all
   have hnr_1_2: "holst_relu (1 * x + (- (251 / 275))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_1_2] real_zero_as_affine[of x]])
   have h_L1: "pwa6_thm1_11_layer1 (pwa6_thm1_11_layer0 x) = 1 * x + 0"
@@ -1083,13 +1083,13 @@ proof -
   have harg_2_0: "(- 1) * (1 * x + 0) + (4 / 25) = (- 1) * x + (4 / 25)"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_2_0: "0 \<le> (- 1) * x + (4 / 25)"
-    by (rule affine_nonneg_from_hi_neg[where hi = "3 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonneg_from_hi_neg[OF hhi]) simp_all
   have hnr_2_0: "holst_relu ((- 1) * x + (4 / 25)) = (- 1) * x + (4 / 25)"
     by (rule holst_relu_nonneg[OF hbd_2_0])
   have harg_2_1: "1 * (1 * x + 0) + (- (4 / 25)) = 1 * x + (- (4 / 25))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_2_1: "1 * x + (- (4 / 25)) \<le> 0"
-    by (rule affine_nonpos_from_hi_pos[where hi = "3 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonpos_from_hi_pos[OF hhi]) simp_all
   have hnr_2_1: "holst_relu (1 * x + (- (4 / 25))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_2_1] real_zero_as_affine[of x]])
   have h_L2: "pwa6_thm1_11_cascade x = (5 / 2) * x + (11 / 20)"
@@ -1132,15 +1132,15 @@ proof -
     by (rule real_lin_eq_intro) simp_all
   show "pwa6_thm1_12_4rail_sum x = pwa6_target x" unfolding h_112 h_targ ..
   have hbd_0_0: "(- 1) * x + (3 / 25) \<le> 0"
-    by (rule affine_nonpos_from_lo_neg[where lo = "3 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonpos_from_lo_neg[OF hlo]) simp_all
   have hnr_0_0: "holst_relu ((- 1) * x + (3 / 25)) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_0_0] real_zero_as_affine[of x]])
   have hbd_0_1: "0 \<le> 1 * x + (- (3 / 25))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "3 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_0_1: "holst_relu (1 * x + (- (3 / 25))) = 1 * x + (- (3 / 25))"
     by (rule holst_relu_nonneg[OF hbd_0_1])
   have hbd_0_2: "1 * x + (- (3 / 10)) \<le> 0"
-    by (rule affine_nonpos_from_hi_pos[where hi = "3 / 10"]) (simp_all add: hhi)
+    by (rule affine_nonpos_from_hi_pos[OF hhi]) simp_all
   have hnr_0_2: "holst_relu (1 * x + (- (3 / 10))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_0_2] real_zero_as_affine[of x]])
   have h_L0: "pwa6_thm1_11_layer0 x = (- (7 / 3)) * x + (2 / 5)"
@@ -1150,19 +1150,19 @@ proof -
   have harg_1_0: "(- 1) * ((- (7 / 3)) * x + (2 / 5)) + (31 / 50) = (7 / 3) * x + (11 / 50)"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_0: "0 \<le> (7 / 3) * x + (11 / 50)"
-    by (rule affine_nonneg_from_lo_pos[where lo = "3 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_1_0: "holst_relu ((7 / 3) * x + (11 / 50)) = (7 / 3) * x + (11 / 50)"
     by (rule holst_relu_nonneg[OF hbd_1_0])
   have harg_1_1: "1 * ((- (7 / 3)) * x + (2 / 5)) + (- (31 / 50)) = (- (7 / 3)) * x + (- (11 / 50))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_1: "(- (7 / 3)) * x + (- (11 / 50)) \<le> 0"
-    by (rule affine_nonpos_from_lo_neg[where lo = "3 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonpos_from_lo_neg[OF hlo]) simp_all
   have hnr_1_1: "holst_relu ((- (7 / 3)) * x + (- (11 / 50))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_1_1] real_zero_as_affine[of x]])
   have harg_1_2: "1 * ((- (7 / 3)) * x + (2 / 5)) + (- (251 / 275)) = (- (7 / 3)) * x + (- (141 / 275))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_2: "(- (7 / 3)) * x + (- (141 / 275)) \<le> 0"
-    by (rule affine_nonpos_from_lo_neg[where lo = "3 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonpos_from_lo_neg[OF hlo]) simp_all
   have hnr_1_2: "holst_relu ((- (7 / 3)) * x + (- (141 / 275))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_1_2] real_zero_as_affine[of x]])
   have h_L1: "pwa6_thm1_11_layer1 (pwa6_thm1_11_layer0 x) = (- (7 / 3)) * x + (2 / 5)"
@@ -1172,13 +1172,13 @@ proof -
   have harg_2_0: "(- 1) * ((- (7 / 3)) * x + (2 / 5)) + (4 / 25) = (7 / 3) * x + (- (6 / 25))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_2_0: "0 \<le> (7 / 3) * x + (- (6 / 25))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "3 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_2_0: "holst_relu ((7 / 3) * x + (- (6 / 25))) = (7 / 3) * x + (- (6 / 25))"
     by (rule holst_relu_nonneg[OF hbd_2_0])
   have harg_2_1: "1 * ((- (7 / 3)) * x + (2 / 5)) + (- (4 / 25)) = (- (7 / 3)) * x + (6 / 25)"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_2_1: "(- (7 / 3)) * x + (6 / 25) \<le> 0"
-    by (rule affine_nonpos_from_lo_neg[where lo = "3 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonpos_from_lo_neg[OF hlo]) simp_all
   have hnr_2_1: "holst_relu ((- (7 / 3)) * x + (6 / 25)) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_2_1] real_zero_as_affine[of x]])
   have h_L2: "pwa6_thm1_11_cascade x = (- (35 / 6)) * x + (31 / 20)"
@@ -1222,15 +1222,15 @@ proof -
     by (rule real_lin_eq_intro) simp_all
   show "pwa6_thm1_12_4rail_sum x = pwa6_target x" unfolding h_112 h_targ ..
   have hbd_0_0: "(- 1) * x + (3 / 25) \<le> 0"
-    by (rule affine_nonpos_from_lo_neg[where lo = "3 / 10"]) (simp_all add: hlo)
+    by (rule affine_nonpos_from_lo_neg[OF hlo]) simp_all
   have hnr_0_0: "holst_relu ((- 1) * x + (3 / 25)) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_0_0] real_zero_as_affine[of x]])
   have hbd_0_1: "0 \<le> 1 * x + (- (3 / 25))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "3 / 10"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_0_1: "holst_relu (1 * x + (- (3 / 25))) = 1 * x + (- (3 / 25))"
     by (rule holst_relu_nonneg[OF hbd_0_1])
   have hbd_0_2: "0 \<le> 1 * x + (- (3 / 10))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "3 / 10"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_0_2: "holst_relu (1 * x + (- (3 / 10))) = 1 * x + (- (3 / 10))"
     by (rule holst_relu_nonneg[OF hbd_0_2])
   have h_L0: "pwa6_thm1_11_layer0 x = (23 / 11) * x + (- (51 / 55))"
@@ -1240,19 +1240,19 @@ proof -
   have harg_1_0: "(- 1) * ((23 / 11) * x + (- (51 / 55))) + (31 / 50) = (- (23 / 11)) * x + (851 / 550)"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_0: "0 \<le> (- (23 / 11)) * x + (851 / 550)"
-    by (rule affine_nonneg_from_hi_neg[where hi = "13 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonneg_from_hi_neg[OF hhi]) simp_all
   have hnr_1_0: "holst_relu ((- (23 / 11)) * x + (851 / 550)) = (- (23 / 11)) * x + (851 / 550)"
     by (rule holst_relu_nonneg[OF hbd_1_0])
   have harg_1_1: "1 * ((23 / 11) * x + (- (51 / 55))) + (- (31 / 50)) = (23 / 11) * x + (- (851 / 550))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_1: "(23 / 11) * x + (- (851 / 550)) \<le> 0"
-    by (rule affine_nonpos_from_hi_pos[where hi = "13 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonpos_from_hi_pos[OF hhi]) simp_all
   have hnr_1_1: "holst_relu ((23 / 11) * x + (- (851 / 550))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_1_1] real_zero_as_affine[of x]])
   have harg_1_2: "1 * ((23 / 11) * x + (- (51 / 55))) + (- (251 / 275)) = (23 / 11) * x + (- (46 / 25))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_2: "(23 / 11) * x + (- (46 / 25)) \<le> 0"
-    by (rule affine_nonpos_from_hi_pos[where hi = "13 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonpos_from_hi_pos[OF hhi]) simp_all
   have hnr_1_2: "holst_relu ((23 / 11) * x + (- (46 / 25))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_1_2] real_zero_as_affine[of x]])
   have h_L1: "pwa6_thm1_11_layer1 (pwa6_thm1_11_layer0 x) = (23 / 11) * x + (- (51 / 55))"
@@ -1262,13 +1262,13 @@ proof -
   have harg_2_0: "(- 1) * ((23 / 11) * x + (- (51 / 55))) + (4 / 25) = (- (23 / 11)) * x + (299 / 275)"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_2_0: "0 \<le> (- (23 / 11)) * x + (299 / 275)"
-    by (rule affine_nonneg_from_hi_neg[where hi = "13 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonneg_from_hi_neg[OF hhi]) simp_all
   have hnr_2_0: "holst_relu ((- (23 / 11)) * x + (299 / 275)) = (- (23 / 11)) * x + (299 / 275)"
     by (rule holst_relu_nonneg[OF hbd_2_0])
   have harg_2_1: "1 * ((23 / 11) * x + (- (51 / 55))) + (- (4 / 25)) = (23 / 11) * x + (- (299 / 275))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_2_1: "(23 / 11) * x + (- (299 / 275)) \<le> 0"
-    by (rule affine_nonpos_from_hi_pos[where hi = "13 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonpos_from_hi_pos[OF hhi]) simp_all
   have hnr_2_1: "holst_relu ((23 / 11) * x + (- (299 / 275))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_2_1] real_zero_as_affine[of x]])
   have h_L2: "pwa6_thm1_11_cascade x = (115 / 22) * x + (- (389 / 220))"
@@ -1313,15 +1313,15 @@ proof -
     by (rule real_lin_eq_intro) simp_all
   show "pwa6_thm1_12_4rail_sum x = pwa6_target x" unfolding h_112 h_targ ..
   have hbd_0_0: "(- 1) * x + (3 / 25) \<le> 0"
-    by (rule affine_nonpos_from_lo_neg[where lo = "13 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonpos_from_lo_neg[OF hlo]) simp_all
   have hnr_0_0: "holst_relu ((- 1) * x + (3 / 25)) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_0_0] real_zero_as_affine[of x]])
   have hbd_0_1: "0 \<le> 1 * x + (- (3 / 25))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "13 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_0_1: "holst_relu (1 * x + (- (3 / 25))) = 1 * x + (- (3 / 25))"
     by (rule holst_relu_nonneg[OF hbd_0_1])
   have hbd_0_2: "0 \<le> 1 * x + (- (3 / 10))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "13 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_0_2: "holst_relu (1 * x + (- (3 / 10))) = 1 * x + (- (3 / 10))"
     by (rule holst_relu_nonneg[OF hbd_0_2])
   have h_L0: "pwa6_thm1_11_layer0 x = (23 / 11) * x + (- (51 / 55))"
@@ -1331,19 +1331,19 @@ proof -
   have harg_1_0: "(- 1) * ((23 / 11) * x + (- (51 / 55))) + (31 / 50) = (- (23 / 11)) * x + (851 / 550)"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_0: "0 \<le> (- (23 / 11)) * x + (851 / 550)"
-    by (rule affine_nonneg_from_hi_neg[where hi = "37 / 50"]) (simp_all add: hhi)
+    by (rule affine_nonneg_from_hi_neg[OF hhi]) simp_all
   have hnr_1_0: "holst_relu ((- (23 / 11)) * x + (851 / 550)) = (- (23 / 11)) * x + (851 / 550)"
     by (rule holst_relu_nonneg[OF hbd_1_0])
   have harg_1_1: "1 * ((23 / 11) * x + (- (51 / 55))) + (- (31 / 50)) = (23 / 11) * x + (- (851 / 550))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_1: "(23 / 11) * x + (- (851 / 550)) \<le> 0"
-    by (rule affine_nonpos_from_hi_pos[where hi = "37 / 50"]) (simp_all add: hhi)
+    by (rule affine_nonpos_from_hi_pos[OF hhi]) simp_all
   have hnr_1_1: "holst_relu ((23 / 11) * x + (- (851 / 550))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_1_1] real_zero_as_affine[of x]])
   have harg_1_2: "1 * ((23 / 11) * x + (- (51 / 55))) + (- (251 / 275)) = (23 / 11) * x + (- (46 / 25))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_2: "(23 / 11) * x + (- (46 / 25)) \<le> 0"
-    by (rule affine_nonpos_from_hi_pos[where hi = "37 / 50"]) (simp_all add: hhi)
+    by (rule affine_nonpos_from_hi_pos[OF hhi]) simp_all
   have hnr_1_2: "holst_relu ((23 / 11) * x + (- (46 / 25))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_1_2] real_zero_as_affine[of x]])
   have h_L1: "pwa6_thm1_11_layer1 (pwa6_thm1_11_layer0 x) = (23 / 11) * x + (- (51 / 55))"
@@ -1353,13 +1353,13 @@ proof -
   have harg_2_0: "(- 1) * ((23 / 11) * x + (- (51 / 55))) + (4 / 25) = (- (23 / 11)) * x + (299 / 275)"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_2_0: "(- (23 / 11)) * x + (299 / 275) \<le> 0"
-    by (rule affine_nonpos_from_lo_neg[where lo = "13 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonpos_from_lo_neg[OF hlo]) simp_all
   have hnr_2_0: "holst_relu ((- (23 / 11)) * x + (299 / 275)) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_2_0] real_zero_as_affine[of x]])
   have harg_2_1: "1 * ((23 / 11) * x + (- (51 / 55))) + (- (4 / 25)) = (23 / 11) * x + (- (299 / 275))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_2_1: "0 \<le> (23 / 11) * x + (- (299 / 275))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "13 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_2_1: "holst_relu ((23 / 11) * x + (- (299 / 275))) = (23 / 11) * x + (- (299 / 275))"
     by (rule holst_relu_nonneg[OF hbd_2_1])
   have h_L2: "pwa6_thm1_11_cascade x = (- (85 / 22)) * x + (651 / 220)"
@@ -1405,15 +1405,15 @@ proof -
     by (rule real_lin_eq_intro) simp_all
   show "pwa6_thm1_12_4rail_sum x = pwa6_target x" unfolding h_112 h_targ ..
   have hbd_0_0: "(- 1) * x + (3 / 25) \<le> 0"
-    by (rule affine_nonpos_from_lo_neg[where lo = "37 / 50"]) (simp_all add: hlo)
+    by (rule affine_nonpos_from_lo_neg[OF hlo]) simp_all
   have hnr_0_0: "holst_relu ((- 1) * x + (3 / 25)) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_0_0] real_zero_as_affine[of x]])
   have hbd_0_1: "0 \<le> 1 * x + (- (3 / 25))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "37 / 50"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_0_1: "holst_relu (1 * x + (- (3 / 25))) = 1 * x + (- (3 / 25))"
     by (rule holst_relu_nonneg[OF hbd_0_1])
   have hbd_0_2: "0 \<le> 1 * x + (- (3 / 10))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "37 / 50"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_0_2: "holst_relu (1 * x + (- (3 / 10))) = 1 * x + (- (3 / 10))"
     by (rule holst_relu_nonneg[OF hbd_0_2])
   have h_L0: "pwa6_thm1_11_layer0 x = (23 / 11) * x + (- (51 / 55))"
@@ -1423,19 +1423,19 @@ proof -
   have harg_1_0: "(- 1) * ((23 / 11) * x + (- (51 / 55))) + (31 / 50) = (- (23 / 11)) * x + (851 / 550)"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_0: "(- (23 / 11)) * x + (851 / 550) \<le> 0"
-    by (rule affine_nonpos_from_lo_neg[where lo = "37 / 50"]) (simp_all add: hlo)
+    by (rule affine_nonpos_from_lo_neg[OF hlo]) simp_all
   have hnr_1_0: "holst_relu ((- (23 / 11)) * x + (851 / 550)) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_1_0] real_zero_as_affine[of x]])
   have harg_1_1: "1 * ((23 / 11) * x + (- (51 / 55))) + (- (31 / 50)) = (23 / 11) * x + (- (851 / 550))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_1: "0 \<le> (23 / 11) * x + (- (851 / 550))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "37 / 50"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_1_1: "holst_relu ((23 / 11) * x + (- (851 / 550))) = (23 / 11) * x + (- (851 / 550))"
     by (rule holst_relu_nonneg[OF hbd_1_1])
   have harg_1_2: "1 * ((23 / 11) * x + (- (51 / 55))) + (- (251 / 275)) = (23 / 11) * x + (- (46 / 25))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_2: "(23 / 11) * x + (- (46 / 25)) \<le> 0"
-    by (rule affine_nonpos_from_hi_pos[where hi = "22 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonpos_from_hi_pos[OF hhi]) simp_all
   have hnr_1_2: "holst_relu ((23 / 11) * x + (- (46 / 25))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_1_2] real_zero_as_affine[of x]])
   have h_L1: "pwa6_thm1_11_layer1 (pwa6_thm1_11_layer0 x) = (- (253 / 119)) * x + (261 / 119)"
@@ -1445,13 +1445,13 @@ proof -
   have harg_2_0: "(- 1) * ((- (253 / 119)) * x + (261 / 119)) + (4 / 25) = (253 / 119) * x + (- (6049 / 2975))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_2_0: "(253 / 119) * x + (- (6049 / 2975)) \<le> 0"
-    by (rule affine_nonpos_from_hi_pos[where hi = "22 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonpos_from_hi_pos[OF hhi]) simp_all
   have hnr_2_0: "holst_relu ((253 / 119) * x + (- (6049 / 2975))) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_2_0] real_zero_as_affine[of x]])
   have harg_2_1: "1 * ((- (253 / 119)) * x + (261 / 119)) + (- (4 / 25)) = (- (253 / 119)) * x + (6049 / 2975)"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_2_1: "0 \<le> (- (253 / 119)) * x + (6049 / 2975)"
-    by (rule affine_nonneg_from_hi_neg[where hi = "22 / 25"]) (simp_all add: hhi)
+    by (rule affine_nonneg_from_hi_neg[OF hhi]) simp_all
   have hnr_2_1: "holst_relu ((- (253 / 119)) * x + (6049 / 2975)) = (- (253 / 119)) * x + (6049 / 2975)"
     by (rule holst_relu_nonneg[OF hbd_2_1])
   have h_L2: "pwa6_thm1_11_cascade x = (55 / 14) * x + (- (393 / 140))"
@@ -1496,15 +1496,15 @@ proof -
     by (rule real_lin_eq_intro) simp_all
   show "pwa6_thm1_12_4rail_sum x = pwa6_target x" unfolding h_112 h_targ ..
   have hbd_0_0: "(- 1) * x + (3 / 25) \<le> 0"
-    by (rule affine_nonpos_from_lo_neg[where lo = "22 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonpos_from_lo_neg[OF hlo]) simp_all
   have hnr_0_0: "holst_relu ((- 1) * x + (3 / 25)) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_0_0] real_zero_as_affine[of x]])
   have hbd_0_1: "0 \<le> 1 * x + (- (3 / 25))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "22 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_0_1: "holst_relu (1 * x + (- (3 / 25))) = 1 * x + (- (3 / 25))"
     by (rule holst_relu_nonneg[OF hbd_0_1])
   have hbd_0_2: "0 \<le> 1 * x + (- (3 / 10))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "22 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_0_2: "holst_relu (1 * x + (- (3 / 10))) = 1 * x + (- (3 / 10))"
     by (rule holst_relu_nonneg[OF hbd_0_2])
   have h_L0: "pwa6_thm1_11_layer0 x = (23 / 11) * x + (- (51 / 55))"
@@ -1514,19 +1514,19 @@ proof -
   have harg_1_0: "(- 1) * ((23 / 11) * x + (- (51 / 55))) + (31 / 50) = (- (23 / 11)) * x + (851 / 550)"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_0: "(- (23 / 11)) * x + (851 / 550) \<le> 0"
-    by (rule affine_nonpos_from_lo_neg[where lo = "22 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonpos_from_lo_neg[OF hlo]) simp_all
   have hnr_1_0: "holst_relu ((- (23 / 11)) * x + (851 / 550)) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_1_0] real_zero_as_affine[of x]])
   have harg_1_1: "1 * ((23 / 11) * x + (- (51 / 55))) + (- (31 / 50)) = (23 / 11) * x + (- (851 / 550))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_1: "0 \<le> (23 / 11) * x + (- (851 / 550))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "22 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_1_1: "holst_relu ((23 / 11) * x + (- (851 / 550))) = (23 / 11) * x + (- (851 / 550))"
     by (rule holst_relu_nonneg[OF hbd_1_1])
   have harg_1_2: "1 * ((23 / 11) * x + (- (51 / 55))) + (- (251 / 275)) = (23 / 11) * x + (- (46 / 25))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_1_2: "0 \<le> (23 / 11) * x + (- (46 / 25))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "22 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_1_2: "holst_relu ((23 / 11) * x + (- (46 / 25))) = (23 / 11) * x + (- (46 / 25))"
     by (rule holst_relu_nonneg[OF hbd_1_2])
   have h_L1: "pwa6_thm1_11_layer1 (pwa6_thm1_11_layer0 x) = (414 / 425) * x + (- (5683 / 10625))"
@@ -1536,13 +1536,13 @@ proof -
   have harg_2_0: "(- 1) * ((414 / 425) * x + (- (5683 / 10625))) + (4 / 25) = (- (414 / 425)) * x + (7383 / 10625)"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_2_0: "(- (414 / 425)) * x + (7383 / 10625) \<le> 0"
-    by (rule affine_nonpos_from_lo_neg[where lo = "22 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonpos_from_lo_neg[OF hlo]) simp_all
   have hnr_2_0: "holst_relu ((- (414 / 425)) * x + (7383 / 10625)) = 0 * x + 0"
     by (rule trans[OF holst_relu_nonpos[OF hbd_2_0] real_zero_as_affine[of x]])
   have harg_2_1: "1 * ((414 / 425) * x + (- (5683 / 10625))) + (- (4 / 25)) = (414 / 425) * x + (- (7383 / 10625))"
     unfolding real_neuron_arg_comp by (rule real_lin_eq_intro) simp_all
   have hbd_2_1: "0 \<le> (414 / 425) * x + (- (7383 / 10625))"
-    by (rule affine_nonneg_from_lo_pos[where lo = "22 / 25"]) (simp_all add: hlo)
+    by (rule affine_nonneg_from_lo_pos[OF hlo]) simp_all
   have hnr_2_1: "holst_relu ((414 / 425) * x + (- (7383 / 10625))) = (414 / 425) * x + (- (7383 / 10625))"
     by (rule holst_relu_nonneg[OF hbd_2_1])
   have h_L2: "pwa6_thm1_11_cascade x = (- (9 / 5)) * x + (1117 / 500)"
