@@ -48,6 +48,21 @@ next
   finally show ?case .
 qed
 
+lemma sf5_Re_exp_i_real:
+  fixes x :: real
+  shows "Re (exp (\<i> * complex_of_real x)) = cos x"
+  by (simp add: Re_exp)
+
+lemma sf5_Im_exp_i_real:
+  fixes x :: real
+  shows "Im (exp (\<i> * complex_of_real x)) = sin x"
+  by (simp add: Im_exp)
+
+lemma sf5_pow_linear_decomp:
+  fixes z :: complex and d q r :: nat
+  shows "z ^ (d * q + r) = (z ^ d) ^ q * z ^ r"
+  unfolding power_add power_mult ..
+
 lemma sf5_omega_pow_d:
   fixes d :: nat
   assumes hd: "0 < d"
@@ -65,8 +80,12 @@ proof -
     unfolding h_2pi by (simp add: sin_add)
   have h_pow: "(sf5_omega d) ^ d = exp (\<i> * complex_of_real (2 * pi))"
     unfolding sf5_omega_def sf5_exp_i_real_pow h_th ..
+  have h_re: "Re ((sf5_omega d) ^ d) = 1"
+    unfolding h_pow sf5_Re_exp_i_real by (rule h_cos)
+  have h_im: "Im ((sf5_omega d) ^ d) = 0"
+    unfolding h_pow sf5_Im_exp_i_real by (rule h_sin)
   show "(sf5_omega d) ^ d = 1"
-    unfolding h_pow using h_cos h_sin by (simp add: complex_eq_iff)
+    using h_re h_im by (simp add: complex_eq_iff)
 qed
 
 lemma sf5_omega_pow_mod:
@@ -76,14 +95,15 @@ lemma sf5_omega_pow_mod:
 proof -
   let ?q = "n div d"
   let ?r = "n mod d"
-  have h_decomp: "d * ?q + ?r = n"
+  have h_decomp: "n = d * ?q + ?r"
     by simp
-  have "(sf5_omega d) ^ (d * ?q + ?r) = ((sf5_omega d) ^ d) ^ ?q * (sf5_omega d) ^ ?r"
-    by (simp add: power_add power_mult)
+  have "(sf5_omega d) ^ n = (sf5_omega d) ^ (d * ?q + ?r)"
+    by (rule arg_cong[where f = "\<lambda>m. (sf5_omega d) ^ m", OF h_decomp])
+  also have "... = ((sf5_omega d) ^ d) ^ ?q * (sf5_omega d) ^ ?r"
+    by (rule sf5_pow_linear_decomp)
   also have "... = (sf5_omega d) ^ ?r"
     unfolding sf5_omega_pow_d[OF hd] by simp
-  finally show "(sf5_omega d) ^ n = (sf5_omega d) ^ (n mod d)"
-    unfolding h_decomp .
+  finally show "(sf5_omega d) ^ n = (sf5_omega d) ^ (n mod d)" .
 qed
 
 lemma sf5_omega_pow_neq_one:
@@ -113,10 +133,14 @@ proof
   finally have h_th_lt: "?th < 2 * pi" .
   have h_pow: "(sf5_omega d) ^ k = exp (\<i> * complex_of_real ?th)"
     unfolding sf5_omega_def sf5_exp_i_real_pow ..
+  have h_re_eq: "Re ((sf5_omega d) ^ k) = Re 1"
+    by (rule arg_cong[where f = Re, OF h_eq1])
   have h_cos1: "cos ?th = 1"
-    using arg_cong[where f = Re, OF h_eq1] unfolding h_pow by simp
+    using h_re_eq unfolding h_pow sf5_Re_exp_i_real by simp
+  have h_im_eq: "Im ((sf5_omega d) ^ k) = Im 1"
+    by (rule arg_cong[where f = Im, OF h_eq1])
   have h_sin0: "sin ?th = 0"
-    using arg_cong[where f = Im, OF h_eq1] unfolding h_pow by simp
+    using h_im_eq unfolding h_pow sf5_Im_exp_i_real by simp
   show False
   proof (cases "?th < pi")
     case True
@@ -592,16 +616,24 @@ proof -
     qed
     have h_mod: "k mod 3 < 3"
       by simp
-    have hb1: "- 5 \<le> sf5_grin33_ell k \<and> sf5_grin33_ell k \<le> 5"
-      unfolding sf5_grin33_ell_def using h_div by linarith
-    have hb2: "- 1 \<le> sf5_grin33_s3 k \<and> sf5_grin33_s3 k \<le> 1"
-      unfolding sf5_grin33_s3_def using h_mod by linarith
+    have hq_int0: "(0 :: int) \<le> int (k div 3)" by simp
+    have hq_int11: "int (k div 3) < 11" using h_div by simp
+    have hb1a: "- 5 \<le> sf5_grin33_ell k"
+      unfolding sf5_grin33_ell_def using hq_int0 by linarith
+    have hb1b: "sf5_grin33_ell k \<le> 5"
+      unfolding sf5_grin33_ell_def using hq_int11 by linarith
+    have hr_int0: "(0 :: int) \<le> int (k mod 3)" by simp
+    have hr_int3: "int (k mod 3) < 3" using h_mod by simp
+    have hb2a: "- 1 \<le> sf5_grin33_s3 k"
+      unfolding sf5_grin33_s3_def using hr_int0 by linarith
+    have hb2b: "sf5_grin33_s3 k \<le> 1"
+      unfolding sf5_grin33_s3_def using hr_int3 by linarith
     have hb3: "sf5_grin33_idx (sf5_grin33_ell k) (sf5_grin33_s3 k) = k"
       unfolding sf5_grin33_idx_def sf5_grin33_ell_def sf5_grin33_s3_def by simp
     show "- 5 \<le> sf5_grin33_ell k \<and> sf5_grin33_ell k \<le> 5
           \<and> - 1 \<le> sf5_grin33_s3 k \<and> sf5_grin33_s3 k \<le> 1
           \<and> sf5_grin33_idx (sf5_grin33_ell k) (sf5_grin33_s3 k) = k"
-      using hb1 hb2 hb3 by simp
+      using hb1a hb1b hb2a hb2b hb3 by simp
   qed
   show "\<And>q_chi s2th ell1 ell2. \<lbrakk>q_chi \<noteq> 0; s2th \<noteq> 0;
           strip_chiral_drive q_chi s2th ell1 0 = strip_chiral_drive q_chi s2th ell2 0\<rbrakk>
@@ -903,6 +935,12 @@ definition sf5_gen_cp_idx :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarr
   "sf5_gen_cp_idx Amid r s =
      (4 * Amid) * (s div Amid) + (2 * Amid) * (r mod 2) + 2 * (s mod Amid) + (r div 2)"
 
+lemma sf5_gen_cp_ring_id:
+  fixes Amid q0 b m a :: nat
+  shows "(4 * Amid) * q0 + (2 * Amid) * b + 2 * m + a =
+         2 * (Amid * (2 * q0 + b) + m) + a"
+  by (simp add: algebra_simps)
+
 theorem sf5_gen_corder_compatible:
   fixes A0 Amid :: nat
   assumes hA0: "0 < A0"
@@ -974,9 +1012,8 @@ proof -
     have hu2_rec: "2 * ?q0 + ?b = ?u2" by simp
     have hu1_rec: "Amid * ?u2 + ?m = ?u1" by simp
     have hi_rec: "2 * ?u1 + ?a = i" by simp
-    have "(4 * Amid) * ?q0 + (2 * Amid) * ?b + 2 * ?m + ?a =
-          2 * (Amid * (2 * ?q0 + ?b) + ?m) + ?a"
-      by (simp add: algebra_simps)
+    have hi_grp: "?i = 2 * (Amid * (2 * ?q0 + ?b) + ?m) + ?a"
+      unfolding sf5_gen_cp_idx_def by (rule sf5_gen_cp_ring_id)
     also have "... = i"
       unfolding hu2_rec hu1_rec hi_rec ..
     finally have h_cp_i: "(4 * Amid) * ?q0 + (2 * Amid) * ?b + 2 * ?m + ?a = i" .
@@ -1542,24 +1579,31 @@ proof -
           + (\<Sum>s<S. x 3 * (F 3 s * F 0 s) * x 0) + (\<Sum>s<S. x 3 * (F 3 s * F 1 s) * x 1)
           + (\<Sum>s<S. x 3 * (F 3 s * F 2 s) * x 2) + (\<Sum>s<S. x 3 * (F 3 s * F 3 s) * x 3)"
       unfolding sf5_sum_lessThan_4 sf5_fock_gram_ptrace_def
-      by (simp add: sum_distrib_left sum_distrib_right algebra_simps)
+      by (simp add: sum_distrib_left sum_distrib_right)
+    also have "... =
+          (\<Sum>s<S. x 0 * (F 0 s * F 0 s) * x 0 + x 0 * (F 0 s * F 1 s) * x 1
+                  + x 0 * (F 0 s * F 2 s) * x 2 + x 0 * (F 0 s * F 3 s) * x 3
+                  + x 1 * (F 1 s * F 0 s) * x 0 + x 1 * (F 1 s * F 1 s) * x 1
+                  + x 1 * (F 1 s * F 2 s) * x 2 + x 1 * (F 1 s * F 3 s) * x 3
+                  + x 2 * (F 2 s * F 0 s) * x 0 + x 2 * (F 2 s * F 1 s) * x 1
+                  + x 2 * (F 2 s * F 2 s) * x 2 + x 2 * (F 2 s * F 3 s) * x 3
+                  + x 3 * (F 3 s * F 0 s) * x 0 + x 3 * (F 3 s * F 1 s) * x 1
+                  + x 3 * (F 3 s * F 2 s) * x 2 + x 3 * (F 3 s * F 3 s) * x 3)"
+      by (simp flip: sum.distrib)
     also have "... = (\<Sum>s<S. (x 0 * F 0 s + x 1 * F 1 s + x 2 * F 2 s + x 3 * F 3 s) ^ 2)"
-      by (simp flip: sum.distrib add: power2_eq_square algebra_simps)
-    finally show ?thesis .
-  qed
-  show "0 \<le> (\<Sum>r<4. \<Sum>c<4. x r * sf5_fock_gram_ptrace S F r c * x c)"
-    unfolding h_quad_eq by (rule sum_nonneg) simp
-
-  have h_tr_eq:
-    "(\<Sum>r<4. sf5_fock_gram_ptrace S F r r) =
-     (\<Sum>s<S. (F 0 s) ^ 2 + (F 1 s) ^ 2 + (F 2 s) ^ 2 + (F 3 s) ^ 2)"
-  proof -
-    have "(\<Sum>r<4. sf5_fock_gram_ptrace S F r r) =
-          (\<Sum>s<S. F 0 s * F 0 s) + (\<Sum>s<S. F 1 s * F 1 s)
-          + (\<Sum>s<S. F 2 s * F 2 s) + (\<Sum>s<S. F 3 s * F 3 s)"
-      unfolding sf5_sum_lessThan_4 sf5_fock_gram_ptrace_def by simp
-    also have "... = (\<Sum>s<S. (F 0 s) ^ 2 + (F 1 s) ^ 2 + (F 2 s) ^ 2 + (F 3 s) ^ 2)"
-      by (simp flip: sum.distrib add: power2_eq_square)
+    proof (rule sum.cong[OF refl])
+      fix s :: nat
+      show "x 0 * (F 0 s * F 0 s) * x 0 + x 0 * (F 0 s * F 1 s) * x 1
+            + x 0 * (F 0 s * F 2 s) * x 2 + x 0 * (F 0 s * F 3 s) * x 3
+            + x 1 * (F 1 s * F 0 s) * x 0 + x 1 * (F 1 s * F 1 s) * x 1
+            + x 1 * (F 1 s * F 2 s) * x 2 + x 1 * (F 1 s * F 3 s) * x 3
+            + x 2 * (F 2 s * F 0 s) * x 0 + x 2 * (F 2 s * F 1 s) * x 1
+            + x 2 * (F 2 s * F 2 s) * x 2 + x 2 * (F 2 s * F 3 s) * x 3
+            + x 3 * (F 3 s * F 0 s) * x 0 + x 3 * (F 3 s * F 1 s) * x 1
+            + x 3 * (F 3 s * F 2 s) * x 2 + x 3 * (F 3 s * F 3 s) * x 3 =
+            (x 0 * F 0 s + x 1 * F 1 s + x 2 * F 2 s + x 3 * F 3 s) ^ 2"
+        by (simp add: power2_eq_square algebra_simps)
+    qed
     finally show ?thesis .
   qed
   show "0 \<le> (\<Sum>r<4. sf5_fock_gram_ptrace S F r r)"
@@ -1826,11 +1870,11 @@ proof -
   have hu0: "sf5_wootters_thm1_11_layer0 x = 17 / 40"
     unfolding sf5_wootters_thm1_11_layer0_def sf5_relu_neg[OF hn0] by simp
   have hu1: "sf5_wootters_thm1_11_layer1 (17 / 40) = 285411 / 590000"
-    unfolding sf5_wootters_thm1_11_layer1_def sf5_relu_def by simp
+    unfolding sf5_wootters_thm1_11_layer1_def sf5_relu_def max_def by simp
   have hu2: "sf5_wootters_thm1_11_layer2 (285411 / 590000) = 38073 / 76000"
-    unfolding sf5_wootters_thm1_11_layer2_def sf5_relu_def by simp
+    unfolding sf5_wootters_thm1_11_layer2_def sf5_relu_def max_def by simp
   have hu3: "sf5_wootters_thm1_11_layer3 (38073 / 76000) = 0"
-    unfolding sf5_wootters_thm1_11_layer3_def sf5_relu_def by simp
+    unfolding sf5_wootters_thm1_11_layer3_def sf5_relu_def max_def by simp
   show "sf5_wootters_thm1_11_cascade x = sf5_wootters_pwa_target x"
     unfolding sf5_wootters_thm1_11_cascade_def hu0 hu1 hu2 hu3 sf5_wootters_pwa_target_def
     using hx by simp
@@ -2361,7 +2405,7 @@ proof -
   have h_sp_17_40: "sf5_wootters_thm1_11_cascade (17 / 40) = 0"
     by (rule sf5_learned_wootters_spline_thm1_11_and_1_12_equivalence(4)) simp
   have h_unc_17_40: "0 < sf5_wootters_uncal (17 / 40)"
-    unfolding sf5_wootters_uncal_def sf5_relu_def by simp
+    unfolding sf5_wootters_uncal_def sf5_relu_def max_def by simp
   show "0 < out_sf5_uncal_sep_fp OUTPUT_CERT
         \<and> out_sf5_ml_spline_sep OUTPUT_CERT = 0"
     unfolding OUTPUT_CERT_def eval_vertex_sf5_fock_ml_def
