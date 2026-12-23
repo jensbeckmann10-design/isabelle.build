@@ -92,7 +92,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     Co_Ir_Four_Rail_Lockin_Bus_Bridge
     Holstermann_Four_Rail_Arithmetic_Bridge
     Vertex_Slot_Tensor_Mbob_Four_Rail
-    Vertex_Slot_Superdense_Fock_Holstermann_ML
+    Vertex_Slot_Superdence_Fock_Holstermann_ML
 
     (* --- 7. Subslot Talbot Sheath (slots/talbot_sheath/) --- *)
     Werte_Uebergabe_Talbot_Sheath
