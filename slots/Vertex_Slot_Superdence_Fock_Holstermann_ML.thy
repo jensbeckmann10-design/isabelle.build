@@ -2753,10 +2753,21 @@ proof -
           0 < sf5_wootters_uncal x \<and> sf5_wootters_thm1_11_cascade x = 0"
   proof -
     assume hgt: "1 / 3 < x" and hle: "x \<le> 17 / 40"
+    have h3_pos: "(0 :: real) < 3" by simp
+    have "(1 / 3) * 3 < x * 3"
+      by (rule mult_strict_right_mono[OF hgt h3_pos])
+    then have h3x_gt1: "1 < 3 * x"
+      by (simp add: mult.commute)
+    have h3x_sub_pos: "0 < 3 * x - 1"
+      using h3x_gt1 by linarith
+    have h_half_pos: "(0 :: real) < 1 / 2" by simp
+    have h_prod_pos: "0 < (1 / 2) * (3 * x - 1)"
+      by (rule mult_pos_pos[OF h_half_pos h3x_sub_pos])
     have hp: "0 \<le> (1 / 2) * (3 * x - 1)"
-      using hgt by linarith
+      using h_prod_pos by linarith
     have h_pos: "0 < sf5_wootters_uncal x"
-      unfolding sf5_wootters_uncal_def sf5_relu_pos[OF hp] using hgt by linarith
+      unfolding sf5_wootters_uncal_def sf5_relu_pos[OF hp]
+      by (rule h_prod_pos)
     show "0 < sf5_wootters_uncal x \<and> sf5_wootters_thm1_11_cascade x = 0"
       using h_pos h_dead[OF hle] by simp
   qed
@@ -2817,14 +2828,17 @@ proof -
   qed
   have h_eta_sum: "abs (eta_p + eta_m) \<le> 2 * eps_n"
     using hep hem by linarith
+  have h_abs_g: "abs g = g"
+    using hg_pos by simp
+  have h_abs_k: "abs k_ane = k_ane"
+    using hk_pos by simp
   have h_abs2_eq:
     "abs ((g / (2 * k_ane)) * (eta_p + eta_m)) = (g / (2 * k_ane)) * abs (eta_p + eta_m)"
-    using hg2k_pos by (simp add: abs_mult)
+    by (simp add: abs_mult h_abs_g h_abs_k)
+  have hg2k_nn: "0 \<le> g / (2 * k_ane)"
+    using hg2k_pos by linarith
   have "(g / (2 * k_ane)) * abs (eta_p + eta_m) \<le> (g / (2 * k_ane)) * (2 * eps_n)"
-  proof -
-    have "0 \<le> g / (2 * k_ane)" using hg2k_pos by linarith
-    then show ?thesis by (rule mult_left_mono[OF h_eta_sum])
-  qed
+    by (rule mult_left_mono[OF h_eta_sum hg2k_nn])
   also have "... = (g * eps_n) / k_ane"
     using hk_nz by (simp add: field_simps)
   finally have h_noise_bd: "abs ((g / (2 * k_ane)) * (eta_p + eta_m)) \<le> (g * eps_n) / k_ane"
