@@ -1,4 +1,4 @@
-theory Vertex_Slot_Superdense_Fock_Holstermann_ML
+theory Vertex_Slot_Superdence_Fock_Holstermann_ML
   imports
     Chiral_Magneto_Suite.Toolbar_API_Core
     Werte_Uebergabe_Grin_Faser
@@ -7,17 +7,17 @@ begin
 
 (* =========================================================================
    SCHICHT-3-VERTEX (ERWEITERUNG SCHRITT 5):
-   PARAMETRISCHER d-QUDIT-SUPERDENSE-KERN (d = 2, 11, 33), CARBONSYMNQUBITS,
+   PARAMETRISCHER d-QUDIT-SUPERDENCE-KERN (d = 2, 11, 33), CARBONSYMNQUBITS,
    10-REGISTER-FOCK-RAUM & TEIL-6-PURE-STATE-GESETZE, HOLSTERMANN-ReLU-ML
    (SWAP_AB-AEQUIVARIANZ & THM. 1.11/1.12 SPLINE) & 1-HZ-BETH-LASERJUSTAGE
-   Formale Isabelle/HOL-Bruecke zu superdense_fock_holstermann_ml.py und
-   Superdense_Coding.thy (inkl. Bonus & Teil 6), ohne separate Werte_Uebergabe.
+   Formale Isabelle/HOL-Bruecke zu superdence_fock_holstermann_ml.py und
+   Superdence_Coding.thy (inkl. Bonus & Teil 6), ohne separate Werte_Uebergabe.
    Reines 7-Bit-ASCII fuer Session Toolbar_Tests (ohne +-Kombinatoren, ohne sorry).
    ========================================================================= *)
 
 (* =========================================================================
    1. SCHRITT 1 VEREINT FUER ALLGEMEINES d > 0 (INKL. d = 2, 11, 33):
-      FUNDAMENTALER WEYL-HEISENBERG-QUDIT-SUPERDENSE-KERN OHNE REGISTERBALLAST
+      FUNDAMENTALER WEYL-HEISENBERG-QUDIT-SUPERDENCE-KERN OHNE REGISTERBALLAST
    ========================================================================= *)
 
 definition sf5_omega :: "nat \<Rightarrow> complex" where
@@ -411,7 +411,7 @@ next
     unfolding sf5_qudit_csum_inv_def using False by simp
 qed
 
-theorem sf5_qudit_superdense_step1_core:
+theorem sf5_qudit_superdence_step1_core:
   fixes d c1 c2 r m :: nat
   assumes hc1: "c1 < d"
     and hc2: "c2 < d"
@@ -570,11 +570,11 @@ proof -
   show "\<And>c1 c2 r m. \<lbrakk>c1 < 11; c2 < 11\<rbrakk> \<Longrightarrow>
           sf5_qudit_bob_decode 11 (sf5_qudit_alice_encode 11 c1 c2 (sf5_qudit_bell00 11)) r m =
           sf5_qudit_ket2 c1 c2 r m"
-    by (rule sf5_qudit_superdense_step1_core)
+    by (rule sf5_qudit_superdence_step1_core)
   show "\<And>c1 c2 r m. \<lbrakk>c1 < 33; c2 < 33\<rbrakk> \<Longrightarrow>
           sf5_qudit_bob_decode 33 (sf5_qudit_alice_encode 33 c1 c2 (sf5_qudit_bell00 33)) r m =
           sf5_qudit_ket2 c1 c2 r m"
-    by (rule sf5_qudit_superdense_step1_core)
+    by (rule sf5_qudit_superdence_step1_core)
   show "\<And>k. k < 33 \<Longrightarrow>
           - 5 \<le> sf5_grin33_ell k \<and> sf5_grin33_ell k \<le> 5
           \<and> - 1 \<le> sf5_grin33_s3 k \<and> sf5_grin33_s3 k \<le> 1
@@ -721,7 +721,7 @@ where
 definition sf5_ket_vec :: "nat \<Rightarrow> (nat \<Rightarrow> complex)" where
   "sf5_ket_vec idx i = (if i = idx then 1 else 0)"
 
-theorem sf5_unified_qudit_superdense_step1_and_step2:
+theorem sf5_unified_qudit_superdence_step1_and_step2:
   fixes d S c1 c2 :: nat
     and ab_f sp_f :: "nat \<Rightarrow> nat"
     and cp_f :: "nat \<Rightarrow> nat \<Rightarrow> nat"
@@ -776,7 +776,7 @@ proof -
       show ?thesis
         unfolding sf5_lifted_qudit_protocol_def
                   sf5_qudit_protocol_scale_linear
-                  sf5_qudit_superdense_step1_core[OF hc1 hc2]
+                  sf5_qudit_superdence_step1_core[OF hc1 hc2]
                   sf5_qudit_ket2_def
         using True h_ket_iff by simp
     qed
@@ -889,7 +889,7 @@ lemma sf5_lifted_qudit_protocol_linear3:
               + b * sf5_lifted_qudit_protocol d S ab_f sp_f cp_f c1 c2 Psi2 i
               + g * sf5_lifted_qudit_protocol d S ab_f sp_f cp_f c1 c2 Psi3 i)"
   by (intro ext)
-     (simp add: sf5_unified_qudit_superdense_step1_and_step2(1)[OF h_comp hc1 hc2] algebra_simps)
+     (simp add: sf5_unified_qudit_superdence_step1_and_step2(1)[OF h_comp hc1 hc2] algebra_simps)
 
 (* --- Parametrische C-Order-Bijektion fuer 4Q, Qudit-4Reg (11 & 33), 5Q & 10-Reg Fock --- *)
 
@@ -1123,7 +1123,7 @@ proof -
     unfolding sf5_gen_cp_idx_def by simp
   show "sf5_carbon_protocol_4reg 2 1 0 (sf5_ket_vec 10) = sf5_ket_vec 11"
     unfolding sf5_carbon_protocol_4reg_def h10 h11
-    by (rule sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp2 h1_lt2 h2_pos]) simp
+    by (rule sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp2 h1_lt2 h2_pos]) simp
 
   have h2: "(2 :: nat) = sf5_gen_cp_idx 2 0 1"
     and h8: "(8 :: nat) = sf5_gen_cp_idx 2 0 2"
@@ -1133,13 +1133,13 @@ proof -
     unfolding sf5_gen_cp_idx_def by simp_all
   have h_k2: "sf5_carbon_protocol_4reg 2 1 0 (sf5_ket_vec 2) = sf5_ket_vec 3"
     unfolding sf5_carbon_protocol_4reg_def h2 h3
-    by (rule sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp2 h1_lt2 h2_pos]) simp
+    by (rule sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp2 h1_lt2 h2_pos]) simp
   have h_k8: "sf5_carbon_protocol_4reg 2 1 0 (sf5_ket_vec 8) = sf5_ket_vec 9"
     unfolding sf5_carbon_protocol_4reg_def h8 h9
-    by (rule sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp2 h1_lt2 h2_pos]) simp
+    by (rule sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp2 h1_lt2 h2_pos]) simp
   have h_k14: "sf5_carbon_protocol_4reg 2 1 0 (sf5_ket_vec 14) = (\<lambda>i. 0)"
     unfolding sf5_carbon_protocol_4reg_def h14
-    by (rule sf5_unified_qudit_superdense_step1_and_step2(4)[OF h_comp2 h1_lt2 h2_pos]) simp_all
+    by (rule sf5_unified_qudit_superdence_step1_and_step2(4)[OF h_comp2 h1_lt2 h2_pos]) simp_all
   have h_lin_4q:
     "sf5_carbon_protocol_4reg 2 1 0
        (\<lambda>k. alpha * sf5_ket_vec 2 k + beta * sf5_ket_vec 8 k + gamma * sf5_ket_vec 14 k) =
@@ -1164,7 +1164,7 @@ proof -
           (sf5_gen_ab_idx 4) (sf5_gen_sp_idx 4) (sf5_gen_cp_idx 4) 0 1 (sf5_ket_vec 18) =
         sf5_ket_vec 26"
     unfolding h18 h26
-    using sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp5 h2_pos h1_lt2, of 5]
+    using sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp5 h2_pos h1_lt2, of 5]
     by simp
 
   have hds_pos: "0 < ds"
@@ -1192,19 +1192,19 @@ proof -
     unfolding sf5_carbon_protocol_4reg_def
               h_cp_ds[OF hm0 hm2 h2_pos h2_pos, simplified]
               h_cp_ds[OF hm0 hm2 hb2 hb1]
-    by (rule sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp_ds hb1 hb2 h_sp_bd[OF hm0 hm2]])
+    by (rule sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp_ds hb1 hb2 h_sp_bd[OF hm0 hm2]])
   have hk_b:
     "sf5_carbon_protocol_4reg ds b1 b2 (sf5_ket_vec (sf5_ket4_qudit_idx ds m0' 0 m2' 0)) =
      sf5_ket_vec (sf5_ket4_qudit_idx ds m0' b2 m2' b1)"
     unfolding sf5_carbon_protocol_4reg_def
               h_cp_ds[OF hm0' hm2' h2_pos h2_pos, simplified]
               h_cp_ds[OF hm0' hm2' hb2 hb1]
-    by (rule sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp_ds hb1 hb2 h_sp_bd[OF hm0' hm2']])
+    by (rule sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp_ds hb1 hb2 h_sp_bd[OF hm0' hm2']])
   have hk_g:
     "sf5_carbon_protocol_4reg ds b1 b2 (sf5_ket_vec (sf5_ket4_qudit_idx ds m0'' 1 m2'' 0)) = (\<lambda>i. 0)"
     unfolding sf5_carbon_protocol_4reg_def
               h_cp_ds[OF hm0'' hm2'' h1_lt2 h2_pos, simplified]
-    by (rule sf5_unified_qudit_superdense_step1_and_step2(4)[OF h_comp_ds hb1 hb2 _ _ h_sp_bd[OF hm0'' hm2'']])
+    by (rule sf5_unified_qudit_superdence_step1_and_step2(4)[OF h_comp_ds hb1 hb2 _ _ h_sp_bd[OF hm0'' hm2'']])
        simp_all
   have h_lin_ds:
     "sf5_carbon_protocol_4reg ds b1 b2
@@ -1347,7 +1347,7 @@ proof -
           (sf5_ket_vec (sf5_ket10_flat_idx D 1 0 3 0 1 1 1 0 4 0)) =
         sf5_ket_vec (sf5_ket10_flat_idx D 1 b2 3 0 1 1 1 0 4 b1)"
     unfolding h_in_eq h_out_eq
-    by (rule sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp10 hb1 hb2 hs_lt])
+    by (rule sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp10 hb1 hb2 hs_lt])
 
   show "sf5_ten_reg_dim 5 = 16000 \<and> sf5_ten_reg_dim 7 = 43904
         \<and> sf5_ten_reg_dim 11 = 170368 \<and> sf5_ten_reg_dim 33 = 4599936"
@@ -2299,7 +2299,7 @@ where
                                 (sf5_beth_ane_nV_um reg) \<rparr>"
 
 definition TOOL_ID :: string where
-  "TOOL_ID = ''vertex_superdense_fock_holstermann_ml_0T''"
+  "TOOL_ID = ''vertex_superdence_fock_holstermann_ml_0T''"
 
 definition INPUT_VARS :: sf5_fock_ml_register where
   "INPUT_VARS = reg_sf5_sputter_0p95nm_fock"
@@ -2308,7 +2308,7 @@ definition OUTPUT_CERT :: vertex_sf5_fock_ml_ausgabe where
   "OUTPUT_CERT = eval_vertex_sf5_fock_ml INPUT_VARS"
 
 theorem execute_task:
-  shows "TOOL_ID = ''vertex_superdense_fock_holstermann_ml_0T''"
+  shows "TOOL_ID = ''vertex_superdence_fock_holstermann_ml_0T''"
     and "sf5_d_co_nm INPUT_VARS = 19 / 20 \<and> sf5_d_ir_nm INPUT_VARS = 4"
     and "out_sf5_dim_fock5 OUTPUT_CERT = 16000
          \<and> out_sf5_dim_fock7 OUTPUT_CERT = 43904
@@ -2339,7 +2339,7 @@ theorem execute_task:
     and "\<And>x. sf5_wootters_thm1_12_4rail x = sf5_wootters_pwa_target x
               \<and> sf5_wootters_thm1_11_cascade x = sf5_wootters_pwa_target x"
 proof -
-  show "TOOL_ID = ''vertex_superdense_fock_holstermann_ml_0T''"
+  show "TOOL_ID = ''vertex_superdence_fock_holstermann_ml_0T''"
     unfolding TOOL_ID_def ..
   show "sf5_d_co_nm INPUT_VARS = 19 / 20 \<and> sf5_d_ir_nm INPUT_VARS = 4"
     unfolding INPUT_VARS_def reg_sf5_sputter_0p95nm_fock_def by simp
@@ -2376,7 +2376,7 @@ proof -
   show "\<And>d c1 c2 r m. \<lbrakk>c1 < d; c2 < d\<rbrakk> \<Longrightarrow>
           sf5_qudit_bob_decode d (sf5_qudit_alice_encode d c1 c2 (sf5_qudit_bell00 d)) r m =
           sf5_qudit_ket2 c1 c2 r m"
-    by (rule sf5_qudit_superdense_step1_core)
+    by (rule sf5_qudit_superdence_step1_core)
   show "\<And>D b1 b2. \<lbrakk>5 \<le> D; b1 < 2; b2 < 2\<rbrakk> \<Longrightarrow>
           sf5_lifted_qudit_protocol 2 (sf5_spec_dim D)
             (sf5_sd10_ab_idx D) (sf5_sd10_spec_idx D) (sf5_sd10_compose_idx D) b1 b2
