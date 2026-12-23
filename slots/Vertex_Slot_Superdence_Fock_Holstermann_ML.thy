@@ -7,17 +7,17 @@ begin
 
 (* =========================================================================
    SCHICHT-3-VERTEX (ERWEITERUNG SCHRITT 5):
-   PARAMETRISCHER d-QUDIT-SUPERDENCE-KERN (d = 2, 11, 33), CARBONSYMNQUBITS,
+   PARAMETRISCHER d-QUDIT-SUPERDENSE-KERN (d = 2, 11, 33), CARBONSYMNQUBITS,
    10-REGISTER-FOCK-RAUM & TEIL-6-PURE-STATE-GESETZE, HOLSTERMANN-ReLU-ML
    (SWAP_AB-AEQUIVARIANZ & THM. 1.11/1.12 SPLINE) & 1-HZ-BETH-LASERJUSTAGE
-   Formale Isabelle/HOL-Bruecke zu superdence_fock_holstermann_ml.py und
+   Formale Isabelle/HOL-Bruecke zu superdense_fock_holstermann_ml.py und
    Superdence_Coding.thy (inkl. Bonus & Teil 6), ohne separate Werte_Uebergabe.
    Reines 7-Bit-ASCII fuer Session Toolbar_Tests (ohne +-Kombinatoren, ohne sorry).
    ========================================================================= *)
 
 (* =========================================================================
    1. SCHRITT 1 VEREINT FUER ALLGEMEINES d > 0 (INKL. d = 2, 11, 33):
-      FUNDAMENTALER WEYL-HEISENBERG-QUDIT-SUPERDENCE-KERN OHNE REGISTERBALLAST
+      FUNDAMENTALER WEYL-HEISENBERG-QUDIT-SUPERDENSE-KERN OHNE REGISTERBALLAST
    ========================================================================= *)
 
 definition sf5_omega :: "nat \<Rightarrow> complex" where
@@ -202,7 +202,7 @@ proof -
   proof -
     assume heq: "r = c1"
     have "c1 + d - r = d"
-      using heq by linarith
+      using heq by simp
     then show "(c1 + d - r) mod d = 0"
       by simp
   qed
@@ -231,7 +231,7 @@ proof -
       have hv_pos: "0 < ?v"
         using hr by linarith
       have hv_lt: "?v < d"
-        using hc_lt by linarith
+        using hc_lt hr by linarith
       have h_mod: "?v mod d = ?v"
         using hv_lt by simp
       show ?thesis
@@ -324,7 +324,7 @@ next
     using False by linarith
   let ?v = "j + d - m"
   have hv_lt: "?v < d"
-    using hgt by linarith
+    using hgt hm by linarith
   have h1: "?v mod d = ?v"
     using hv_lt by simp
   have h2: "j + d - ?v = m"
@@ -356,9 +356,49 @@ next
     by simp
 qed
 
+definition sf5_inv_sqrtd :: "nat \<Rightarrow> complex" where
+  "sf5_inv_sqrtd d = complex_of_real (1 / sqrt (real d))"
+
+lemma sf5_inv_sqrtd_sq_mul_d:
+  fixes d :: nat
+  assumes hd: "0 < d"
+  shows "sf5_inv_sqrtd d * (sf5_inv_sqrtd d * (of_nat d :: complex)) = 1"
+proof -
+  have hd_pos: "(0 :: real) < real d"
+    using hd by simp
+  have hd_nn: "(0 :: real) \<le> real d"
+    using hd_pos by linarith
+  have h_sq: "sqrt (real d) * sqrt (real d) = real d"
+    using hd_nn by simp
+  have hs_nz: "sqrt (real d) \<noteq> 0"
+    using hd_pos by simp
+  have h_s1: "(1 / sqrt (real d)) * sqrt (real d) = 1"
+    using hs_nz by (simp add: field_simps)
+  have "(1 / sqrt (real d)) * ((1 / sqrt (real d)) * (sqrt (real d) * sqrt (real d))) =
+        (1 / sqrt (real d)) * (((1 / sqrt (real d)) * sqrt (real d)) * sqrt (real d))"
+    by (simp only: mult.assoc)
+  also have "... = 1"
+    unfolding h_s1 by (simp add: h_s1)
+  finally have h_aux:
+    "(1 / sqrt (real d)) * ((1 / sqrt (real d)) * (sqrt (real d) * sqrt (real d))) = 1" .
+  have h_real_one: "(1 / sqrt (real d)) * ((1 / sqrt (real d)) * real d) = 1"
+    using h_aux unfolding h_sq .
+  have h_of_nat: "(of_nat d :: complex) = complex_of_real (real d)"
+    by simp
+  have hm1: "complex_of_real (1 / sqrt (real d)) * complex_of_real (real d) =
+             complex_of_real ((1 / sqrt (real d)) * real d)"
+    by (rule of_real_mult[symmetric])
+  have hm2: "complex_of_real (1 / sqrt (real d)) *
+             complex_of_real ((1 / sqrt (real d)) * real d) =
+             complex_of_real ((1 / sqrt (real d)) * ((1 / sqrt (real d)) * real d))"
+    by (rule of_real_mult[symmetric])
+  show ?thesis
+    unfolding sf5_inv_sqrtd_def h_of_nat hm1 hm2 h_real_one by simp
+qed
+
 definition sf5_qudit_bell00 :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> complex" where
   "sf5_qudit_bell00 d j k =
-     (if j < d \<and> k < d \<and> j = k then complex_of_real (1 / sqrt (real d)) else 0)"
+     (if j < d \<and> k < d \<and> j = k then sf5_inv_sqrtd d else 0)"
 
 definition sf5_qudit_X_pow ::
   "nat \<Rightarrow> nat \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> complex) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> complex)"
@@ -389,7 +429,7 @@ definition sf5_qudit_qft_dag_fst ::
 where
   "sf5_qudit_qft_dag_fst d psi r m =
      (if r < d \<and> m < d
-      then complex_of_real (1 / sqrt (real d))
+      then sf5_inv_sqrtd d
            * (\<Sum>j<d. (sf5_omega d) ^ ((d - r) * j) * psi j m)
       else 0)"
 
@@ -407,7 +447,7 @@ lemma sf5_qudit_csum_after_alice:
     and hc2: "c2 < d"
   shows "sf5_qudit_csum_inv d (sf5_qudit_alice_encode d c1 c2 (sf5_qudit_bell00 d)) j m =
          (if j < d \<and> m < d \<and> m = c2
-          then (sf5_omega d) ^ (c1 * j) * complex_of_real (1 / sqrt (real d))
+          then (sf5_omega d) ^ (c1 * j) * sf5_inv_sqrtd d
           else 0)"
 proof (cases "j < d \<and> m < d")
   case True
@@ -431,11 +471,21 @@ proof (cases "j < d \<and> m < d")
     using hj hm hk_lt hc2_mod ha_lt h_iff by simp
 next
   case False
+  have h_lhs0:
+    "sf5_qudit_csum_inv d (sf5_qudit_alice_encode d c1 c2 (sf5_qudit_bell00 d)) j m = 0"
+    unfolding sf5_qudit_csum_inv_def by (rule if_not_P[OF False])
+  have h_not3: "\<not> (j < d \<and> m < d \<and> m = c2)"
+    using False by blast
+  have h_rhs0:
+    "(if j < d \<and> m < d \<and> m = c2
+      then (sf5_omega d) ^ (c1 * j) * sf5_inv_sqrtd d
+      else 0) = 0"
+    by (rule if_not_P[OF h_not3])
   show ?thesis
-    unfolding sf5_qudit_csum_inv_def using False by simp
+    unfolding h_lhs0 h_rhs0 ..
 qed
 
-theorem sf5_qudit_superdence_step1_core:
+theorem sf5_qudit_superdense_step1_core:
   fixes d c1 c2 r m :: nat
   assumes hc1: "c1 < d"
     and hc2: "c2 < d"
@@ -444,15 +494,25 @@ theorem sf5_qudit_superdence_step1_core:
          sf5_qudit_ket2 c1 c2 r m"
 proof (cases "r < d \<and> m < d")
   case False
+  have h_lhs0:
+    "sf5_qudit_bob_decode d
+       (sf5_qudit_alice_encode d c1 c2 (sf5_qudit_bell00 d)) r m = 0"
+    unfolding sf5_qudit_bob_decode_def sf5_qudit_qft_dag_fst_def
+    by (rule if_not_P[OF False])
+  have h_not_eq: "\<not> (r = c1 \<and> m = c2)"
+    using False hc1 hc2 by blast
+  have h_rhs0: "sf5_qudit_ket2 c1 c2 r m = 0"
+    unfolding sf5_qudit_ket2_def by (rule if_not_P[OF h_not_eq])
   show ?thesis
-    unfolding sf5_qudit_bob_decode_def sf5_qudit_qft_dag_fst_def sf5_qudit_ket2_def
-    using False hc1 hc2 by simp
+    unfolding h_lhs0 h_rhs0 ..
 next
   case True
   have hr: "r < d"
     using True by simp
   have hm: "m < d"
     using True by simp
+  have h_rm: "r < d \<and> m < d"
+    using hr hm by simp
   show ?thesis
   proof (cases "m = c2")
     case False
@@ -477,12 +537,22 @@ next
             sf5_qudit_csum_inv d (sf5_qudit_alice_encode d c1 c2 (sf5_qudit_bell00 d)) j m = 0"
         by (rule h_term0[OF hj])
     qed
+    have h_lhs0:
+      "sf5_qudit_bob_decode d
+         (sf5_qudit_alice_encode d c1 c2 (sf5_qudit_bell00 d)) r m = 0"
+      unfolding sf5_qudit_bob_decode_def sf5_qudit_qft_dag_fst_def if_P[OF h_rm] h_sum0
+      by simp
+    have h_not_eq: "\<not> (r = c1 \<and> m = c2)"
+      using False by simp
+    have h_rhs0: "sf5_qudit_ket2 c1 c2 r m = 0"
+      unfolding sf5_qudit_ket2_def by (rule if_not_P[OF h_not_eq])
     show ?thesis
-      unfolding sf5_qudit_bob_decode_def sf5_qudit_qft_dag_fst_def sf5_qudit_ket2_def
-      using hr hm h_sum0 False by simp
+      unfolding h_lhs0 h_rhs0 ..
   next
     case True
-    let ?inv = "complex_of_real (1 / sqrt (real d))"
+    have hm_eq: "m = c2"
+      using True .
+    let ?inv = "sf5_inv_sqrtd d"
     have h_add_dr: "(d - r) + c1 = c1 + d - r"
       using hr by linarith
     have h_term:
@@ -492,6 +562,8 @@ next
          ?inv * (sf5_omega d) ^ ((c1 + d - r) * j)"
     proof -
       fix j :: nat assume hj: "j < d"
+      have h_jmc: "j < d \<and> m < d \<and> m = c2"
+        using hj hm hm_eq by simp
       have h_exp_j: "(d - r) * j + c1 * j = (c1 + d - r) * j"
       proof -
         have "(d - r) * j + c1 * j = ((d - r) + c1) * j"
@@ -503,8 +575,8 @@ next
       have "(sf5_omega d) ^ ((d - r) * j) *
             sf5_qudit_csum_inv d (sf5_qudit_alice_encode d c1 c2 (sf5_qudit_bell00 d)) j m =
             ?inv * ((sf5_omega d) ^ ((d - r) * j) * (sf5_omega d) ^ (c1 * j))"
-        unfolding sf5_qudit_csum_after_alice[OF hc1 hc2, of j m]
-        using hj hm True by (simp add: algebra_simps)
+        unfolding sf5_qudit_csum_after_alice[OF hc1 hc2, of j m] if_P[OF h_jmc]
+        by (simp add: algebra_simps)
       also have "... = ?inv * (sf5_omega d) ^ ((d - r) * j + c1 * j)"
         unfolding power_add[symmetric] ..
       also have "... = ?inv * (sf5_omega d) ^ ((c1 + d - r) * j)"
@@ -534,30 +606,42 @@ next
         by (rule sum_distrib_left[symmetric])
       finally show ?thesis .
     qed
-    have hd_pos: "(0 :: real) < real d"
+    have hd: "0 < d"
       using hc1 by linarith
-    have hd_nn: "(0 :: real) \<le> real d"
-      using hd_pos by linarith
-    have h_sq: "sqrt (real d) * sqrt (real d) = real d"
-      using hd_nn by simp
-    have hs_nz: "sqrt (real d) \<noteq> 0"
-      using hd_pos by simp
-    have h_real_one: "(1 / sqrt (real d)) * ((1 / sqrt (real d)) * real d) = 1"
-      using hd_pos h_sq hs_nz by (simp add: field_simps)
-    have h_of_nat: "(of_nat d :: complex) = complex_of_real (real d)"
-      by simp
     have h_cplx_one: "?inv * (?inv * (of_nat d :: complex)) = 1"
-    proof -
-      have "?inv * (?inv * (of_nat d :: complex)) =
-            complex_of_real ((1 / sqrt (real d)) * ((1 / sqrt (real d)) * real d))"
-        unfolding h_of_nat by (simp flip: of_real_mult)
-      also have "... = 1"
-        unfolding h_real_one by simp
-      finally show ?thesis .
-    qed
+      by (rule sf5_inv_sqrtd_sq_mul_d[OF hd])
+    have h_lhs_eval:
+      "sf5_qudit_bob_decode d
+         (sf5_qudit_alice_encode d c1 c2 (sf5_qudit_bell00 d)) r m =
+       ?inv * (?inv * (if r = c1 then of_nat d else 0))"
+      unfolding sf5_qudit_bob_decode_def sf5_qudit_qft_dag_fst_def
+                if_P[OF h_rm] h_sum sf5_omega_ortho_sum[OF hc1 hr] ..
     show ?thesis
-      unfolding sf5_qudit_bob_decode_def sf5_qudit_qft_dag_fst_def sf5_qudit_ket2_def
-      using hr hm True h_sum sf5_omega_ortho_sum[OF hc1 hr] h_cplx_one by simp
+    proof (cases "r = c1")
+      case True
+      have h_rc: "r = c1 \<and> m = c2"
+        using True hm_eq by simp
+      have h_l1:
+        "sf5_qudit_bob_decode d
+           (sf5_qudit_alice_encode d c1 c2 (sf5_qudit_bell00 d)) r m = 1"
+        unfolding h_lhs_eval if_P[OF True] by (rule h_cplx_one)
+      have h_r1: "sf5_qudit_ket2 c1 c2 r m = 1"
+        unfolding sf5_qudit_ket2_def by (rule if_P[OF h_rc])
+      show ?thesis
+        unfolding h_l1 h_r1 ..
+    next
+      case False
+      have h_nrc: "\<not> (r = c1 \<and> m = c2)"
+        using False by simp
+      have h_l0:
+        "sf5_qudit_bob_decode d
+           (sf5_qudit_alice_encode d c1 c2 (sf5_qudit_bell00 d)) r m = 0"
+        unfolding h_lhs_eval if_not_P[OF False] by simp
+      have h_r0: "sf5_qudit_ket2 c1 c2 r m = 0"
+        unfolding sf5_qudit_ket2_def by (rule if_not_P[OF h_nrc])
+      show ?thesis
+        unfolding h_l0 h_r0 ..
+    qed
   qed
 qed
 
@@ -594,11 +678,11 @@ proof -
   show "\<And>c1 c2 r m. \<lbrakk>c1 < 11; c2 < 11\<rbrakk> \<Longrightarrow>
           sf5_qudit_bob_decode 11 (sf5_qudit_alice_encode 11 c1 c2 (sf5_qudit_bell00 11)) r m =
           sf5_qudit_ket2 c1 c2 r m"
-    by (rule sf5_qudit_superdence_step1_core)
+    by (rule sf5_qudit_superdense_step1_core)
   show "\<And>c1 c2 r m. \<lbrakk>c1 < 33; c2 < 33\<rbrakk> \<Longrightarrow>
           sf5_qudit_bob_decode 33 (sf5_qudit_alice_encode 33 c1 c2 (sf5_qudit_bell00 33)) r m =
           sf5_qudit_ket2 c1 c2 r m"
-    by (rule sf5_qudit_superdence_step1_core)
+    by (rule sf5_qudit_superdense_step1_core)
   show "\<And>k. k < 33 \<Longrightarrow>
           - 5 \<le> sf5_grin33_ell k \<and> sf5_grin33_ell k \<le> 5
           \<and> - 1 \<le> sf5_grin33_s3 k \<and> sf5_grin33_s3 k \<le> 1
@@ -628,8 +712,12 @@ proof -
       unfolding sf5_grin33_s3_def using hr_int0 by linarith
     have hb2b: "sf5_grin33_s3 k \<le> 1"
       unfolding sf5_grin33_s3_def using hr_int3 by linarith
+    have h_e5: "sf5_grin33_ell k + 5 = int (k div 3)"
+      unfolding sf5_grin33_ell_def by linarith
+    have h_s1: "sf5_grin33_s3 k + 1 = int (k mod 3)"
+      unfolding sf5_grin33_s3_def by linarith
     have hb3: "sf5_grin33_idx (sf5_grin33_ell k) (sf5_grin33_s3 k) = k"
-      unfolding sf5_grin33_idx_def sf5_grin33_ell_def sf5_grin33_s3_def by simp
+      unfolding sf5_grin33_idx_def h_e5 h_s1 by simp
     show "- 5 \<le> sf5_grin33_ell k \<and> sf5_grin33_ell k \<le> 5
           \<and> - 1 \<le> sf5_grin33_s3 k \<and> sf5_grin33_s3 k \<le> 1
           \<and> sf5_grin33_idx (sf5_grin33_ell k) (sf5_grin33_s3 k) = k"
@@ -642,9 +730,11 @@ proof -
     fix q_chi s2th :: real and ell1 ell2 :: int
     assume hq: "q_chi \<noteq> 0" and hs: "s2th \<noteq> 0"
       and heq: "strip_chiral_drive q_chi s2th ell1 0 = strip_chiral_drive q_chi s2th ell2 0"
+    have hd0: "\<And>e. strip_chiral_drive q_chi s2th e 0 = (q_chi * s2th) * ((1 / 2) * real_of_int e)"
+      unfolding strip_chiral_drive_def qudit_jz_total_def by simp
     have h_prod: "(q_chi * s2th) * ((1 / 2) * real_of_int ell1) =
                   (q_chi * s2th) * ((1 / 2) * real_of_int ell2)"
-      using heq unfolding strip_chiral_drive_def qudit_jz_total_def by (simp add: algebra_simps)
+      using heq unfolding hd0 .
     have h_qs_nz: "q_chi * s2th \<noteq> 0"
       using hq hs by simp
     have h_half: "(1 / 2 :: real) * real_of_int ell1 = (1 / 2) * real_of_int ell2"
@@ -672,7 +762,14 @@ lemma sf5_div_mod_linear:
   assumes hm: "m < M"
   shows "(M * q + m) div M = q"
     and "(M * q + m) mod M = m"
-  using hm by simp_all
+proof -
+  have hM_nz: "M \<noteq> 0"
+    using hm by linarith
+  show "(M * q + m) div M = q"
+    using hm hM_nz by simp
+  show "(M * q + m) mod M = m"
+    using hm by simp
+qed
 
 lemma sf5_pair_idx_bound:
   fixes d c1 c2 :: nat
@@ -753,7 +850,7 @@ where
 definition sf5_ket_vec :: "nat \<Rightarrow> (nat \<Rightarrow> complex)" where
   "sf5_ket_vec idx i = (if i = idx then 1 else 0)"
 
-theorem sf5_unified_qudit_superdence_step1_and_step2:
+theorem sf5_unified_qudit_superdense_step1_and_step2:
   fixes d S c1 c2 :: nat
     and ab_f sp_f :: "nat \<Rightarrow> nat"
     and cp_f :: "nat \<Rightarrow> nat \<Rightarrow> nat"
@@ -795,11 +892,14 @@ proof -
       case True
       have h_ket_iff: "(ab_f i div d = c1 \<and> ab_f i mod d = c2) \<longleftrightarrow> (ab_f i = d * c1 + c2)"
       proof
-        assume "ab_f i div d = c1 \<and> ab_f i mod d = c2"
-        then have "d * (ab_f i div d) + (ab_f i mod d) = d * c1 + c2"
+        assume h_dm: "ab_f i div d = c1 \<and> ab_f i mod d = c2"
+        have hc1_eq: "ab_f i div d = c1" using h_dm by simp
+        have hc2_eq: "ab_f i mod d = c2" using h_dm by simp
+        have "ab_f i = d * (ab_f i div d) + (ab_f i mod d)"
           by simp
-        then show "ab_f i = d * c1 + c2"
-          by simp
+        also have "... = d * c1 + c2"
+          unfolding hc1_eq hc2_eq ..
+        finally show "ab_f i = d * c1 + c2" .
       next
         assume heq: "ab_f i = d * c1 + c2"
         show "ab_f i div d = c1 \<and> ab_f i mod d = c2"
@@ -808,7 +908,7 @@ proof -
       show ?thesis
         unfolding sf5_lifted_qudit_protocol_def
                   sf5_qudit_protocol_scale_linear
-                  sf5_qudit_superdence_step1_core[OF hc1 hc2]
+                  sf5_qudit_superdense_step1_core[OF hc1 hc2]
                   sf5_qudit_ket2_def
         using True h_ket_iff by simp
     qed
@@ -842,10 +942,15 @@ proof -
             sf5_ket_vec (cp_f (d * c1 + c2) s0) i"
       proof (cases "i < d * d * S \<and> ab_f i = d * c1 + c2")
         case False
-        have "i \<noteq> cp_f (d * c1 + c2) s0"
-          using False h_out_bd h_out_ab by auto
-        then show ?thesis
-          unfolding h_pt sf5_ket_vec_def using False by simp
+        have h_neq: "i \<noteq> cp_f (d * c1 + c2) s0"
+          using False h_out_bd h_out_ab by blast
+        have h_lhs0:
+          "sf5_lifted_qudit_protocol d S ab_f sp_f cp_f c1 c2 (sf5_ket_vec (cp_f 0 s0)) i = 0"
+          unfolding h_pt by (rule if_not_P[OF False])
+        have h_rhs0: "sf5_ket_vec (cp_f (d * c1 + c2) s0) i = 0"
+          unfolding sf5_ket_vec_def by (rule if_not_P[OF h_neq])
+        show ?thesis
+          unfolding h_lhs0 h_rhs0 ..
       next
         case True
         have hi_lt: "i < d * d * S" and hi_ab: "ab_f i = d * c1 + c2"
@@ -870,8 +975,12 @@ proof -
           then show "cp_f 0 (sp_f i) = cp_f 0 s0"
             using h_out_sp by simp
         qed
+        have h_lhs1:
+          "sf5_lifted_qudit_protocol d S ab_f sp_f cp_f c1 c2 (sf5_ket_vec (cp_f 0 s0)) i =
+           sf5_ket_vec (cp_f 0 s0) (cp_f 0 (sp_f i))"
+          unfolding h_pt by (rule if_P[OF True])
         show ?thesis
-          unfolding h_pt sf5_ket_vec_def using True h_cp0_iff by simp
+          unfolding h_lhs1 sf5_ket_vec_def h_cp0_iff ..
       qed
     qed
   qed
@@ -921,7 +1030,7 @@ lemma sf5_lifted_qudit_protocol_linear3:
               + b * sf5_lifted_qudit_protocol d S ab_f sp_f cp_f c1 c2 Psi2 i
               + g * sf5_lifted_qudit_protocol d S ab_f sp_f cp_f c1 c2 Psi3 i)"
   by (intro ext)
-     (simp add: sf5_unified_qudit_superdence_step1_and_step2(1)[OF h_comp hc1 hc2] algebra_simps)
+     (simp add: sf5_unified_qudit_superdense_step1_and_step2(1)[OF h_comp hc1 hc2] algebra_simps)
 
 (* --- Parametrische C-Order-Bijektion fuer 4Q, Qudit-4Reg (11 & 33), 5Q & 10-Reg Fock --- *)
 
@@ -941,6 +1050,20 @@ lemma sf5_gen_cp_ring_id:
          2 * (Amid * (2 * q0 + b) + m) + a"
   by (simp add: algebra_simps)
 
+lemma sf5_div_4mult_eq:
+  fixes i M :: nat
+  shows "i div (4 * M) = ((i div 2) div M) div 2"
+proof -
+  have h4: "4 * M = (2 * M) * 2" by simp
+  have "i div (4 * M) = i div ((2 * M) * 2)"
+    unfolding h4 ..
+  also have "... = (i div (2 * M)) div 2"
+    by (rule div_mult2_eq)
+  also have "... = ((i div 2) div M) div 2"
+    unfolding div_mult2_eq ..
+  finally show ?thesis .
+qed
+
 theorem sf5_gen_corder_compatible:
   fixes A0 Amid :: nat
   assumes hA0: "0 < A0"
@@ -948,8 +1071,6 @@ theorem sf5_gen_corder_compatible:
   shows "sf5_qudit_reg_compatible 2 (A0 * Amid)
            (sf5_gen_ab_idx Amid) (sf5_gen_sp_idx Amid) (sf5_gen_cp_idx Amid)"
 proof -
-  have h4A_pos: "0 < 4 * Amid"
-    using hAmid by linarith
   have h_fwd:
     "\<And>i. i < 2 * 2 * (A0 * Amid) \<Longrightarrow>
        sf5_gen_ab_idx Amid i < 2 * 2
@@ -968,13 +1089,9 @@ proof -
     have hm_lt: "?m < Amid" using hAmid by simp
     have hb_lt: "?b < 2" by simp
     have h_u2_eq: "i div (2 * Amid) = ?u2"
-      by (simp add: div_mult2_eq)
+      by (rule div_mult2_eq)
     have h_q0_eq: "i div (4 * Amid) = ?q0"
-    proof -
-      have "4 * Amid = (2 * Amid) * 2" by simp
-      then show ?thesis
-        using h_u2_eq by (simp add: div_mult2_eq)
-    qed
+      by (rule sf5_div_4mult_eq)
     have h_ab_lt: "sf5_gen_ab_idx Amid i < 2 * 2"
       unfolding sf5_gen_ab_idx_def h_u2_eq using ha_lt hb_lt by linarith
 
@@ -1012,8 +1129,9 @@ proof -
     have hu2_rec: "2 * ?q0 + ?b = ?u2" by simp
     have hu1_rec: "Amid * ?u2 + ?m = ?u1" by simp
     have hi_rec: "2 * ?u1 + ?a = i" by simp
-    have hi_grp: "?i = 2 * (Amid * (2 * ?q0 + ?b) + ?m) + ?a"
-      unfolding sf5_gen_cp_idx_def by (rule sf5_gen_cp_ring_id)
+    have "(4 * Amid) * ?q0 + (2 * Amid) * ?b + 2 * ?m + ?a =
+          2 * (Amid * (2 * ?q0 + ?b) + ?m) + ?a"
+      by (rule sf5_gen_cp_ring_id)
     also have "... = i"
       unfolding hu2_rec hu1_rec hi_rec ..
     finally have h_cp_i: "(4 * Amid) * ?q0 + (2 * Amid) * ?b + 2 * ?m + ?a = i" .
@@ -1075,7 +1193,7 @@ proof -
       unfolding sf5_gen_cp_idx_def using ha_lt hb_lt hm_lt by (simp add: algebra_simps)
 
     have hi_grp: "?i = 2 * (Amid * (2 * ?q0 + ?b) + ?m) + ?a"
-      unfolding sf5_gen_cp_idx_def by (simp add: algebra_simps)
+      unfolding sf5_gen_cp_idx_def by (rule sf5_gen_cp_ring_id)
     have h_imod2: "?i mod 2 = ?a"
       unfolding hi_grp by (rule sf5_div_mod_linear(2)[OF ha_lt])
     have h_idiv2: "?i div 2 = Amid * (2 * ?q0 + ?b) + ?m"
@@ -1083,24 +1201,12 @@ proof -
     have h_m_rec: "(?i div 2) mod Amid = ?m"
       unfolding h_idiv2 by (rule sf5_div_mod_linear(2)[OF hm_lt])
     have h_u2_rec: "?i div (2 * Amid) = 2 * ?q0 + ?b"
-    proof -
-      have "?i div (2 * Amid) = (?i div 2) div Amid"
-        by (simp add: div_mult2_eq)
-      also have "... = 2 * ?q0 + ?b"
-        unfolding h_idiv2 by (rule sf5_div_mod_linear(1)[OF hm_lt])
-      finally show ?thesis .
-    qed
+      unfolding div_mult2_eq h_idiv2 by (rule sf5_div_mod_linear(1)[OF hm_lt])
     have h_b_rec: "(?i div (2 * Amid)) mod 2 = ?b"
       unfolding h_u2_rec by (rule sf5_div_mod_linear(2)[OF hb_lt])
     have h_q0_rec: "?i div (4 * Amid) = ?q0"
-    proof -
-      have "4 * Amid = (2 * Amid) * 2" by simp
-      then have "?i div (4 * Amid) = (?i div (2 * Amid)) div 2"
-        by (simp add: div_mult2_eq)
-      also have "... = ?q0"
-        unfolding h_u2_rec by (rule sf5_div_mod_linear(1)[OF hb_lt])
-      finally show ?thesis .
-    qed
+      unfolding sf5_div_4mult_eq h_idiv2 sf5_div_mod_linear(1)[OF hm_lt]
+      by (rule sf5_div_mod_linear(1)[OF hb_lt])
 
     have h_ab_rec: "sf5_gen_ab_idx Amid ?i = r"
       unfolding sf5_gen_ab_idx_def h_imod2 h_b_rec by simp
@@ -1150,7 +1256,10 @@ theorem sf5_carbon_symnqubits_and_qudit_spectators:
          (\<lambda>i. alpha * sf5_ket_vec (sf5_ket4_qudit_idx ds m0 b2 m2 b1) i
               + beta * sf5_ket_vec (sf5_ket4_qudit_idx ds m0' b2 m2' b1) i)"
 proof -
-  have h2_pos: "(0 :: nat) < 2" and h1_lt2: "(1 :: nat) < 2" by simp_all
+  have h2_pos: "(0 :: nat) < 2" and h1_lt2: "(1 :: nat) < 2"
+    and h0_lt1: "(0 :: nat) < 1" and h1_lt4: "(1 :: nat) < 2 * 2"
+    and h3_lt4: "(3 :: nat) < 2 * 2" and h2_lt4: "(2 :: nat) < 2 * 2"
+    by simp_all
   have h_comp2:
     "sf5_qudit_reg_compatible 2 (2 * 2) (sf5_gen_ab_idx 2) (sf5_gen_sp_idx 2) (sf5_gen_cp_idx 2)"
     by (rule sf5_gen_corder_compatible[OF h2_pos h2_pos])
@@ -1160,7 +1269,7 @@ proof -
     unfolding sf5_gen_cp_idx_def by simp
   show "sf5_carbon_protocol_4reg 2 1 0 (sf5_ket_vec 10) = sf5_ket_vec 11"
     unfolding sf5_carbon_protocol_4reg_def h10 h11
-    by (rule sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp2 h1_lt2 h2_pos]) simp
+    by (rule sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp2 h1_lt2 h2_pos h3_lt4])
 
   have h2: "(2 :: nat) = sf5_gen_cp_idx 2 0 1"
     and h8: "(8 :: nat) = sf5_gen_cp_idx 2 0 2"
@@ -1170,13 +1279,13 @@ proof -
     unfolding sf5_gen_cp_idx_def by simp_all
   have h_k2: "sf5_carbon_protocol_4reg 2 1 0 (sf5_ket_vec 2) = sf5_ket_vec 3"
     unfolding sf5_carbon_protocol_4reg_def h2 h3
-    by (rule sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp2 h1_lt2 h2_pos]) simp
+    by (rule sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp2 h1_lt2 h2_pos h1_lt4])
   have h_k8: "sf5_carbon_protocol_4reg 2 1 0 (sf5_ket_vec 8) = sf5_ket_vec 9"
     unfolding sf5_carbon_protocol_4reg_def h8 h9
-    by (rule sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp2 h1_lt2 h2_pos]) simp
+    by (rule sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp2 h1_lt2 h2_pos h2_lt4])
   have h_k14: "sf5_carbon_protocol_4reg 2 1 0 (sf5_ket_vec 14) = (\<lambda>i. 0)"
     unfolding sf5_carbon_protocol_4reg_def h14
-    by (rule sf5_unified_qudit_superdence_step1_and_step2(4)[OF h_comp2 h1_lt2 h2_pos]) simp_all
+    by (rule sf5_unified_qudit_superdense_step1_and_step2(4)[OF h_comp2 h1_lt2 h2_pos h0_lt1 h1_lt4 h3_lt4])
   have h_lin_4q:
     "sf5_carbon_protocol_4reg 2 1 0
        (\<lambda>k. alpha * sf5_ket_vec 2 k + beta * sf5_ket_vec 8 k + gamma * sf5_ket_vec 14 k) =
@@ -1190,10 +1299,11 @@ proof -
         (\<lambda>i. alpha * sf5_ket_vec 3 i + beta * sf5_ket_vec 9 i)"
     unfolding h_lin_4q h_k2 h_k8 h_k14 by simp
 
-  have h4_pos: "(0 :: nat) < 4" by simp
+  have h4_pos: "(0 :: nat) < 4" and h5_lt8: "(5 :: nat) < 8" and h_2x4: "(2 :: nat) * 4 = 8"
+    by simp_all
   have h_comp5:
-    "sf5_qudit_reg_compatible 2 (2 * 4) (sf5_gen_ab_idx 4) (sf5_gen_sp_idx 4) (sf5_gen_cp_idx 4)"
-    by (rule sf5_gen_corder_compatible[OF h2_pos h4_pos])
+    "sf5_qudit_reg_compatible 2 8 (sf5_gen_ab_idx 4) (sf5_gen_sp_idx 4) (sf5_gen_cp_idx 4)"
+    using sf5_gen_corder_compatible[OF h2_pos h4_pos] unfolding h_2x4 .
   have h18: "(18 :: nat) = sf5_gen_cp_idx 4 0 5"
     and h26: "(26 :: nat) = sf5_gen_cp_idx 4 (2 * 0 + 1) 5"
     unfolding sf5_gen_cp_idx_def by simp_all
@@ -1201,8 +1311,7 @@ proof -
           (sf5_gen_ab_idx 4) (sf5_gen_sp_idx 4) (sf5_gen_cp_idx 4) 0 1 (sf5_ket_vec 18) =
         sf5_ket_vec 26"
     unfolding h18 h26
-    using sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp5 h2_pos h1_lt2, of 5]
-    by simp
+    by (rule sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp5 h2_pos h1_lt2 h5_lt8])
 
   have hds_pos: "0 < ds"
     using hm0 by linarith
@@ -1223,26 +1332,47 @@ proof -
                 sf5_div_mod_linear(1)[OF hv] sf5_div_mod_linear(2)[OF hv]
                 sf5_div_mod_linear(1)[OF hq1] sf5_div_mod_linear(2)[OF hq1] ..
   qed
+  have h_cp_00:
+    "\<And>u v. \<lbrakk>u < ds; v < ds\<rbrakk> \<Longrightarrow>
+       sf5_ket4_qudit_idx ds u 0 v 0 = sf5_gen_cp_idx ds 0 (ds * u + v)"
+  proof -
+    fix u v :: nat assume hu: "u < ds" and hv: "v < ds"
+    have "sf5_ket4_qudit_idx ds u 0 v 0 = sf5_gen_cp_idx ds (2 * 0 + 0) (ds * u + v)"
+      by (rule h_cp_ds[OF hu hv h2_pos h2_pos])
+    also have "... = sf5_gen_cp_idx ds 0 (ds * u + v)"
+      by simp
+    finally show "sf5_ket4_qudit_idx ds u 0 v 0 = sf5_gen_cp_idx ds 0 (ds * u + v)" .
+  qed
+  have h_cp_10:
+    "\<And>u v. \<lbrakk>u < ds; v < ds\<rbrakk> \<Longrightarrow>
+       sf5_ket4_qudit_idx ds u 1 v 0 = sf5_gen_cp_idx ds 1 (ds * u + v)"
+  proof -
+    fix u v :: nat assume hu: "u < ds" and hv: "v < ds"
+    have "sf5_ket4_qudit_idx ds u 1 v 0 = sf5_gen_cp_idx ds (2 * 0 + 1) (ds * u + v)"
+      by (rule h_cp_ds[OF hu hv h1_lt2 h2_pos])
+    also have "... = sf5_gen_cp_idx ds 1 (ds * u + v)"
+      by simp
+    finally show "sf5_ket4_qudit_idx ds u 1 v 0 = sf5_gen_cp_idx ds 1 (ds * u + v)" .
+  qed
   have hk_a:
     "sf5_carbon_protocol_4reg ds b1 b2 (sf5_ket_vec (sf5_ket4_qudit_idx ds m0 0 m2 0)) =
      sf5_ket_vec (sf5_ket4_qudit_idx ds m0 b2 m2 b1)"
     unfolding sf5_carbon_protocol_4reg_def
-              h_cp_ds[OF hm0 hm2 h2_pos h2_pos, simplified]
+              h_cp_00[OF hm0 hm2]
               h_cp_ds[OF hm0 hm2 hb2 hb1]
-    by (rule sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp_ds hb1 hb2 h_sp_bd[OF hm0 hm2]])
+    by (rule sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp_ds hb1 hb2 h_sp_bd[OF hm0 hm2]])
   have hk_b:
     "sf5_carbon_protocol_4reg ds b1 b2 (sf5_ket_vec (sf5_ket4_qudit_idx ds m0' 0 m2' 0)) =
      sf5_ket_vec (sf5_ket4_qudit_idx ds m0' b2 m2' b1)"
     unfolding sf5_carbon_protocol_4reg_def
-              h_cp_ds[OF hm0' hm2' h2_pos h2_pos, simplified]
+              h_cp_00[OF hm0' hm2']
               h_cp_ds[OF hm0' hm2' hb2 hb1]
-    by (rule sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp_ds hb1 hb2 h_sp_bd[OF hm0' hm2']])
+    by (rule sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp_ds hb1 hb2 h_sp_bd[OF hm0' hm2']])
   have hk_g:
     "sf5_carbon_protocol_4reg ds b1 b2 (sf5_ket_vec (sf5_ket4_qudit_idx ds m0'' 1 m2'' 0)) = (\<lambda>i. 0)"
     unfolding sf5_carbon_protocol_4reg_def
-              h_cp_ds[OF hm0'' hm2'' h1_lt2 h2_pos, simplified]
-    by (rule sf5_unified_qudit_superdence_step1_and_step2(4)[OF h_comp_ds hb1 hb2 _ _ h_sp_bd[OF hm0'' hm2'']])
-       simp_all
+              h_cp_10[OF hm0'' hm2'']
+    by (rule sf5_unified_qudit_superdense_step1_and_step2(4)[OF h_comp_ds hb1 hb2 h0_lt1 h1_lt4 h_sp_bd[OF hm0'' hm2'']])
   have h_lin_ds:
     "sf5_carbon_protocol_4reg ds b1 b2
        (\<lambda>k. alpha * sf5_ket_vec (sf5_ket4_qudit_idx ds m0 0 m2 0) k
@@ -1367,24 +1497,27 @@ proof -
     by (rule sf5_mid7_idx_bound[OF h3D h2_pos h1_lt2 h1D h1_lt2 h2_pos h4D])
   have hs_lt: "?s < sf5_spec_dim D"
     unfolding h_sp_eq using h_mid_lt by linarith
+  have hs_div_M: "?s div ?M = 1"
+    by (rule sf5_div_mod_linear(1)[OF h_mid_lt])
+  have hs_mod_M: "?s mod ?M = ?mid"
+    by (rule sf5_div_mod_linear(2)[OF h_mid_lt])
   have h_in_eq: "sf5_ket10_flat_idx D 1 0 3 0 1 1 1 0 4 0 = sf5_sd10_compose_idx D 0 ?s"
-    unfolding sf5_ket10_flat_idx_def sf5_sd10_compose_idx_def sf5_gen_cp_idx_def sf5_mid7_dim_def
-              sf5_div_mod_linear(1)[OF h_mid_lt[unfolded sf5_mid7_dim_def]]
-              sf5_div_mod_linear(2)[OF h_mid_lt[unfolded sf5_mid7_dim_def]]
+    unfolding sf5_ket10_flat_idx_def sf5_sd10_compose_idx_def sf5_gen_cp_idx_def
+              hs_div_M hs_mod_M sf5_mid7_dim_def
     by (simp add: algebra_simps)
   have h_out_eq:
     "sf5_ket10_flat_idx D 1 b2 3 0 1 1 1 0 4 b1 = sf5_sd10_compose_idx D (2 * b1 + b2) ?s"
-    unfolding sf5_ket10_flat_idx_def sf5_sd10_compose_idx_def sf5_gen_cp_idx_def sf5_mid7_dim_def
-              sf5_div_mod_linear(1)[OF h_mid_lt[unfolded sf5_mid7_dim_def]]
-              sf5_div_mod_linear(2)[OF h_mid_lt[unfolded sf5_mid7_dim_def]]
+    unfolding sf5_ket10_flat_idx_def sf5_sd10_compose_idx_def sf5_gen_cp_idx_def
+              hs_div_M hs_mod_M
               sf5_div_mod_linear(1)[OF hb2] sf5_div_mod_linear(2)[OF hb2]
+              sf5_mid7_dim_def
     by (simp add: algebra_simps)
   show "sf5_lifted_qudit_protocol 2 (sf5_spec_dim D)
           (sf5_sd10_ab_idx D) (sf5_sd10_spec_idx D) (sf5_sd10_compose_idx D) b1 b2
           (sf5_ket_vec (sf5_ket10_flat_idx D 1 0 3 0 1 1 1 0 4 0)) =
         sf5_ket_vec (sf5_ket10_flat_idx D 1 b2 3 0 1 1 1 0 4 b1)"
     unfolding h_in_eq h_out_eq
-    by (rule sf5_unified_qudit_superdence_step1_and_step2(3)[OF h_comp10 hb1 hb2 hs_lt])
+    by (rule sf5_unified_qudit_superdense_step1_and_step2(3)[OF h_comp10 hb1 hb2 hs_lt])
 
   show "sf5_ten_reg_dim 5 = 16000 \<and> sf5_ten_reg_dim 7 = 43904
         \<and> sf5_ten_reg_dim 11 = 170368 \<and> sf5_ten_reg_dim 33 = 4599936"
@@ -1445,6 +1578,40 @@ where
       then Psi (16 * (i div 16) + 2 * ((i div 2) mod 2))
       else 0)"
 
+lemma sf5_double_decomp:
+  fixes a M q r :: nat
+  assumes "a = M * q + r"
+  shows "2 * a = (2 * M) * q + 2 * r"
+  using assms by (simp add: algebra_simps)
+
+lemma sf5_even_floor_div_mod:
+  fixes i M :: nat
+  assumes hM: "0 < M"
+  shows "(2 * (i div 2)) div (2 * M) = i div (2 * M)"
+    and "(2 * (i div 2)) div (4 * M) = i div (4 * M)"
+    and "(2 * (i div 2)) mod (2 * M) = 2 * ((i div 2) mod M)"
+proof -
+  have "((2 * (i div 2)) div 2) = i div 2"
+    by simp
+  then show "(2 * (i div 2)) div (2 * M) = i div (2 * M)"
+    unfolding div_mult2_eq by simp
+  show "(2 * (i div 2)) div (4 * M) = i div (4 * M)"
+    unfolding sf5_div_4mult_eq by simp
+  let ?a = "i div 2"
+  let ?q = "?a div M"
+  let ?r = "?a mod M"
+  have ha_eq: "?a = M * ?q + ?r"
+    by simp
+  have hr_lt: "?r < M"
+    using hM by simp
+  have h2r_lt: "2 * ?r < 2 * M"
+    using hr_lt by linarith
+  have h2a_eq: "2 * ?a = (2 * M) * ?q + 2 * ?r"
+    by (rule sf5_double_decomp[OF ha_eq])
+  show "(2 * ?a) mod (2 * M) = 2 * (?a mod M)"
+    unfolding h2a_eq by (rule sf5_div_mod_linear(2)[OF h2r_lt])
+qed
+
 theorem sf5_part6_pure_state_split_swap_and_5q_nested_reorder:
   fixes D b1 b2 q2 :: nat
     and Psi :: "nat \<Rightarrow> complex"
@@ -1456,9 +1623,9 @@ theorem sf5_part6_pure_state_split_swap_and_5q_nested_reorder:
     and "sf5_pure_pair_ab D b1 b2 Psi = sf5_pure_swap_ba D b2 b1 Psi"
     and "sf5_nested_5q_lhs b1 q2 b2 Psi = sf5_nested_5q_rhs b2 b1 q2 Psi"
 proof -
-  let ?M = "16 * D * D * D"
+  let ?M = "sf5_mid7_dim D"
   have hM_pos: "0 < ?M"
-    using hD by simp
+    using hD unfolding sf5_mid7_dim_def by simp
 
   show "sf5_pure_pair_ab D b1 b2 Psi = sf5_pure_split_ab D b1 b2 Psi"
   proof (intro ext)
@@ -1476,55 +1643,53 @@ proof -
       have hi0_lt: "?i0 < sf5_ten_reg_dim D"
         using hi0_le True by linarith
       have hi0_div32: "?i0 div (2 * ?M) = i div (2 * ?M)"
-      proof -
-        have "?i0 div (2 * ?M) = (?i0 div 2) div ?M"
-          by (simp add: div_mult2_eq)
-        also have "... = (i div 2) div ?M"
-          by simp
-        also have "... = i div (2 * ?M)"
-          by (simp add: div_mult2_eq)
-        finally show ?thesis .
-      qed
+        by (rule sf5_even_floor_div_mod(1)[OF hM_pos])
       have hi0_div64: "?i0 div (4 * ?M) = i div (4 * ?M)"
-      proof -
-        have "4 * ?M = (2 * ?M) * 2" by simp
-        then have "?i0 div (4 * ?M) = (?i0 div (2 * ?M)) div 2"
-          by (simp add: div_mult2_eq)
-        also have "... = (i div (2 * ?M)) div 2"
-          unfolding hi0_div32 ..
-        also have "... = i div (4 * ?M)"
-        proof -
-          have "4 * ?M = (2 * ?M) * 2" by simp
-          then show ?thesis by (simp add: div_mult2_eq)
-        qed
-        finally show ?thesis .
-      qed
+        by (rule sf5_even_floor_div_mod(2)[OF hM_pos])
       have hi0_mod32: "?i0 mod (2 * ?M) = 2 * ((i div 2) mod ?M)"
-        by (simp add: mult_mod_right)
+        by (rule sf5_even_floor_div_mod(3)[OF hM_pos])
       have hm_lt: "(i div 2) mod ?M < ?M"
         using hM_pos by simp
       have h_cp0:
         "sf5_sd10_compose_idx D 0 (sf5_sd10_spec_idx D i) =
          (4 * ?M) * (i div (4 * ?M)) + 2 * ((i div 2) mod ?M)"
         unfolding sf5_sd10_compose_idx_def sf5_sd10_spec_idx_def
-                  sf5_gen_cp_idx_def sf5_gen_sp_idx_def sf5_mid7_dim_def
+                  sf5_gen_cp_idx_def sf5_gen_sp_idx_def
                   sf5_div_mod_linear(1)[OF hm_lt] sf5_div_mod_linear(2)[OF hm_lt]
-        by (simp add: algebra_simps)
-      have h32_eq: "32 * D * D * D = 2 * ?M" by (simp add: algebra_simps)
-      have h64_eq: "64 * D * D * D = 4 * ?M" by (simp add: algebra_simps)
+        by simp
+      have h32_eq: "32 * D * D * D = 2 * ?M"
+        unfolding sf5_mid7_dim_def by (simp add: algebra_simps)
+      have h64_eq: "64 * D * D * D = 4 * ?M"
+        unfolding sf5_mid7_dim_def by (simp add: algebra_simps)
       show ?thesis
         unfolding sf5_pure_pair_ab_def sf5_pure_split_ab_def
                   sf5_pure_alice_single_def sf5_pure_bob_single_def
-                  h_cp0 h32_eq h64_eq
-        using True hi0_lt hi0_div32 hi0_div64 hi0_mod32 by simp
+                  h_cp0 h32_eq h64_eq hi0_div32 hi0_div64 hi0_mod32
+        using True hi0_lt by simp
     qed
   qed
 
   show "sf5_pure_pair_ab D b1 b2 Psi = sf5_pure_swap_ba D b2 b1 Psi"
-    by (intro ext) (auto simp: sf5_pure_pair_ab_def sf5_pure_swap_ba_def)
+  proof (intro ext)
+    fix i :: nat
+    have hc_eq:
+      "(i < sf5_ten_reg_dim D \<and> i mod 2 = b1 \<and> (i div (32 * D * D * D)) mod 2 = b2) \<longleftrightarrow>
+       (i < sf5_ten_reg_dim D \<and> (i div (32 * D * D * D)) mod 2 = b2 \<and> i mod 2 = b1)"
+      by blast
+    show "sf5_pure_pair_ab D b1 b2 Psi i = sf5_pure_swap_ba D b2 b1 Psi i"
+      unfolding sf5_pure_pair_ab_def sf5_pure_swap_ba_def hc_eq ..
+  qed
 
   show "sf5_nested_5q_lhs b1 q2 b2 Psi = sf5_nested_5q_rhs b2 b1 q2 Psi"
-    by (intro ext) (auto simp: sf5_nested_5q_lhs_def sf5_nested_5q_rhs_def)
+  proof (intro ext)
+    fix i :: nat
+    have hc_eq:
+      "(i < 32 \<and> (i mod 2 = b1 \<and> ((i div 4) mod 2 = q2 \<and> (i div 8) mod 2 = b2))) \<longleftrightarrow>
+       (i < 32 \<and> (((i div 8) mod 2 = b2 \<and> i mod 2 = b1) \<and> (i div 4) mod 2 = q2))"
+      by blast
+    show "sf5_nested_5q_lhs b1 q2 b2 Psi i = sf5_nested_5q_rhs b2 b1 q2 Psi i"
+      unfolding sf5_nested_5q_lhs_def sf5_nested_5q_rhs_def hc_eq ..
+  qed
 qed
 
 (* --- Fock-/Qudit-Gram-Partialspur: Symmetrie & SOS-Positivitaet --- *)
@@ -1606,6 +1771,21 @@ proof -
     qed
     finally show ?thesis .
   qed
+  show "0 \<le> (\<Sum>r<4. \<Sum>c<4. x r * sf5_fock_gram_ptrace S F r c * x c)"
+    unfolding h_quad_eq by (rule sum_nonneg) simp
+
+  have h_tr_eq:
+    "(\<Sum>r<4. sf5_fock_gram_ptrace S F r r) =
+     (\<Sum>s<S. (F 0 s) ^ 2 + (F 1 s) ^ 2 + (F 2 s) ^ 2 + (F 3 s) ^ 2)"
+  proof -
+    have "(\<Sum>r<4. sf5_fock_gram_ptrace S F r r) =
+          (\<Sum>s<S. F 0 s * F 0 s) + (\<Sum>s<S. F 1 s * F 1 s)
+          + (\<Sum>s<S. F 2 s * F 2 s) + (\<Sum>s<S. F 3 s * F 3 s)"
+      unfolding sf5_sum_lessThan_4 sf5_fock_gram_ptrace_def by simp
+    also have "... = (\<Sum>s<S. (F 0 s) ^ 2 + (F 1 s) ^ 2 + (F 2 s) ^ 2 + (F 3 s) ^ 2)"
+      by (simp flip: sum.distrib add: power2_eq_square)
+    finally show ?thesis .
+  qed
   show "0 \<le> (\<Sum>r<4. sf5_fock_gram_ptrace S F r r)"
     unfolding h_tr_eq by (rule sum_nonneg) simp
 qed
@@ -1654,7 +1834,48 @@ lemma sf5_z2_swap_perm_invol:
   fixes c :: nat
   shows "sf5_z2_swap_perm (sf5_z2_swap_perm c) = c"
     and "c < 6 \<Longrightarrow> sf5_z2_swap_perm c < 6"
-  unfolding sf5_z2_swap_perm_def by simp_all
+proof -
+  have h_all: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3 \<or> c = 4 \<or> c = 5 \<or> 6 \<le> c"
+    by linarith
+  show "sf5_z2_swap_perm (sf5_z2_swap_perm c) = c"
+    using h_all
+  proof (elim disjE)
+    assume "c = 0" then show ?thesis by (simp add: sf5_z2_swap_perm_def)
+  next
+    assume "c = 1" then show ?thesis by (simp add: sf5_z2_swap_perm_def)
+  next
+    assume "c = 2" then show ?thesis by (simp add: sf5_z2_swap_perm_def)
+  next
+    assume "c = 3" then show ?thesis by (simp add: sf5_z2_swap_perm_def)
+  next
+    assume "c = 4" then show ?thesis by (simp add: sf5_z2_swap_perm_def)
+  next
+    assume "c = 5" then show ?thesis by (simp add: sf5_z2_swap_perm_def)
+  next
+    assume "6 \<le> c" then show ?thesis by (simp add: sf5_z2_swap_perm_def)
+  qed
+  show "c < 6 \<Longrightarrow> sf5_z2_swap_perm c < 6"
+  proof -
+    assume hc: "c < 6"
+    have hc6: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3 \<or> c = 4 \<or> c = 5"
+      using hc by linarith
+    show "sf5_z2_swap_perm c < 6"
+      using hc6
+    proof (elim disjE)
+      assume "c = 0" then show ?thesis by (simp add: sf5_z2_swap_perm_def)
+    next
+      assume "c = 1" then show ?thesis by (simp add: sf5_z2_swap_perm_def)
+    next
+      assume "c = 2" then show ?thesis by (simp add: sf5_z2_swap_perm_def)
+    next
+      assume "c = 3" then show ?thesis by (simp add: sf5_z2_swap_perm_def)
+    next
+      assume "c = 4" then show ?thesis by (simp add: sf5_z2_swap_perm_def)
+    next
+      assume "c = 5" then show ?thesis by (simp add: sf5_z2_swap_perm_def)
+    qed
+  qed
+qed
 
 definition sf5_spindiode_feat8 :: "(nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> real)" where
   "sf5_spindiode_feat8 r j =
@@ -1667,6 +1888,12 @@ definition sf5_spindiode_feat8 :: "(nat \<Rightarrow> real) \<Rightarrow> (nat \
       else if j = 6 then r 0 * r 1
       else if j = 7 then (r 2) ^ 2
       else 0)"
+
+lemma sf5_spindiode_feat8_45:
+  fixes r :: "nat \<Rightarrow> real"
+  shows "sf5_spindiode_feat8 r 4 = (r 0 + r 1) ^ 2"
+    and "sf5_spindiode_feat8 r 5 = (r 0 - r 1) ^ 2"
+  by (simp_all add: sf5_spindiode_feat8_def)
 
 definition sf5_spindiode_rot_energy :: "(nat \<Rightarrow> real) \<Rightarrow> real" where
   "sf5_spindiode_rot_energy r =
@@ -1687,6 +1914,15 @@ definition sf5_ideal_rails6 :: "nat \<Rightarrow> nat \<Rightarrow> real" where
       else if c = 4 then (if k = 0 then 0 else if k = 1 then - 1 else if k = 2 then - 1 else if k = 3 then 1 else 0)
       else if c = 5 then (if k = 0 then 1 / 2 else if k = 1 then - (1 / 2) else if k = 2 then 0 else if k = 3 then 1 else 0)
       else 0)"
+
+lemma sf5_ideal_rails6_01:
+  shows "sf5_ideal_rails6 0 0 = 0" and "sf5_ideal_rails6 0 1 = 1"
+    and "sf5_ideal_rails6 1 0 = - 1" and "sf5_ideal_rails6 1 1 = 0"
+    and "sf5_ideal_rails6 2 0 = - (1 / 2)" and "sf5_ideal_rails6 2 1 = 1 / 2"
+    and "sf5_ideal_rails6 3 0 = 1" and "sf5_ideal_rails6 3 1 = 0"
+    and "sf5_ideal_rails6 4 0 = 0" and "sf5_ideal_rails6 4 1 = - 1"
+    and "sf5_ideal_rails6 5 0 = 1 / 2" and "sf5_ideal_rails6 5 1 = - (1 / 2)"
+  by (simp_all add: sf5_ideal_rails6_def)
 
 definition sf5_relu_branch_out ::
   "nat \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> real)
@@ -1728,13 +1964,12 @@ theorem sf5_spindiode_skew_invariance_and_exact_swap_equivariance:
     and "sf5_equivariant_relu_logits H W1 b1 W2 b2 (sf5_reflect_rails r) c =
          sf5_equivariant_relu_logits H W1 b1 W2 b2 r (sf5_z2_swap_perm c)"
 proof -
-  show h_en: "sf5_spindiode_rot_energy r = (r 0) ^ 2 + (r 1) ^ 2"
-    unfolding sf5_spindiode_rot_energy_def sf5_spindiode_feat8_def
+  have h_en_any: "\<And>u. sf5_spindiode_rot_energy u = (u 0) ^ 2 + (u 1) ^ 2"
+    unfolding sf5_spindiode_rot_energy_def sf5_spindiode_feat8_45
     by (simp add: power2_eq_square algebra_simps)
 
-  have h_en_any: "\<And>u. sf5_spindiode_rot_energy u = (u 0) ^ 2 + (u 1) ^ 2"
-    unfolding sf5_spindiode_rot_energy_def sf5_spindiode_feat8_def
-    by (simp add: power2_eq_square algebra_simps)
+  show "sf5_spindiode_rot_energy r = (r 0) ^ 2 + (r 1) ^ 2"
+    by (rule h_en_any)
 
   have h_rot_gen:
     "\<And>u. ct ^ 2 + st ^ 2 = 1 \<Longrightarrow>
@@ -1765,15 +2000,14 @@ proof -
   proof -
     assume hu: "ct ^ 2 + st ^ 2 = 1"
     show ?thesis
-      unfolding h_rot_gen[OF hu] sf5_ideal_rails6_def
+      unfolding h_rot_gen[OF hu] sf5_ideal_rails6_01
       by (simp add: power2_eq_square)
   qed
 
   show "(sf5_skew_rot_rails (4 / 5) (3 / 5) (sf5_ideal_rails6 0) 0
          + sf5_skew_rot_rails (4 / 5) (3 / 5) (sf5_ideal_rails6 0) 1) < 1 / 2
         \<and> sf5_spindiode_rot_energy (sf5_skew_rot_rails (4 / 5) (3 / 5) (sf5_ideal_rails6 0)) = 1"
-    unfolding sf5_spindiode_rot_energy_def sf5_spindiode_feat8_def
-              sf5_skew_rot_rails_def sf5_ideal_rails6_def
+    unfolding h_en_any sf5_skew_rot_rails_def sf5_ideal_rails6_01
     by (simp add: power2_eq_square)
 
   show "c < 6 \<Longrightarrow> sf5_reflect_rails (sf5_ideal_rails6 c) = sf5_ideal_rails6 (sf5_z2_swap_perm c)"
@@ -1782,12 +2016,30 @@ proof -
     show "sf5_reflect_rails (sf5_ideal_rails6 c) = sf5_ideal_rails6 (sf5_z2_swap_perm c)"
     proof (intro ext)
       fix k :: nat
-      have "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3 \<or> c = 4 \<or> c = 5"
+      have hc6: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3 \<or> c = 4 \<or> c = 5"
         using hc by linarith
-      then show "sf5_reflect_rails (sf5_ideal_rails6 c) k =
-                 sf5_ideal_rails6 (sf5_z2_swap_perm c) k"
-        unfolding sf5_reflect_rails_def sf5_ideal_rails6_def sf5_z2_swap_perm_def
-        by auto
+      show "sf5_reflect_rails (sf5_ideal_rails6 c) k =
+            sf5_ideal_rails6 (sf5_z2_swap_perm c) k"
+        using hc6
+      proof (elim disjE)
+        assume "c = 0" then show ?thesis
+          by (simp add: sf5_reflect_rails_def sf5_z2_swap_perm_def sf5_ideal_rails6_def)
+      next
+        assume "c = 1" then show ?thesis
+          by (simp add: sf5_reflect_rails_def sf5_z2_swap_perm_def sf5_ideal_rails6_def)
+      next
+        assume "c = 2" then show ?thesis
+          by (simp add: sf5_reflect_rails_def sf5_z2_swap_perm_def sf5_ideal_rails6_def)
+      next
+        assume "c = 3" then show ?thesis
+          by (simp add: sf5_reflect_rails_def sf5_z2_swap_perm_def sf5_ideal_rails6_def)
+      next
+        assume "c = 4" then show ?thesis
+          by (simp add: sf5_reflect_rails_def sf5_z2_swap_perm_def sf5_ideal_rails6_def)
+      next
+        assume "c = 5" then show ?thesis
+          by (simp add: sf5_reflect_rails_def sf5_z2_swap_perm_def sf5_ideal_rails6_def)
+      qed
     qed
   qed
 
@@ -2343,7 +2595,7 @@ where
                                 (sf5_beth_ane_nV_um reg) \<rparr>"
 
 definition TOOL_ID :: string where
-  "TOOL_ID = ''vertex_superdence_fock_holstermann_ml_0T''"
+  "TOOL_ID = ''vertex_superdense_fock_holstermann_ml_0T''"
 
 definition INPUT_VARS :: sf5_fock_ml_register where
   "INPUT_VARS = reg_sf5_sputter_0p95nm_fock"
@@ -2351,8 +2603,29 @@ definition INPUT_VARS :: sf5_fock_ml_register where
 definition OUTPUT_CERT :: vertex_sf5_fock_ml_ausgabe where
   "OUTPUT_CERT = eval_vertex_sf5_fock_ml INPUT_VARS"
 
+lemma sf5_cert_selectors:
+  shows "out_sf5_dim_fock5 OUTPUT_CERT = sf5_ten_reg_dim 5"
+    and "out_sf5_dim_fock7 OUTPUT_CERT = sf5_ten_reg_dim 7"
+    and "out_sf5_dim_qudit11 OUTPUT_CERT = 11 * 11"
+    and "out_sf5_dim_qudit33 OUTPUT_CERT = 33 * 33"
+    and "out_sf5_bell_rot_inv OUTPUT_CERT =
+         sf5_spindiode_rot_energy (sf5_skew_rot_rails (4 / 5) (3 / 5) (sf5_ideal_rails6 0))"
+    and "out_sf5_mix_rot_inv OUTPUT_CERT =
+         sf5_spindiode_rot_energy (sf5_skew_rot_rails (4 / 5) (3 / 5) (sf5_ideal_rails6 2))"
+    and "out_sf5_skew_rigid_wso OUTPUT_CERT =
+         sf5_skew_rot_rails (4 / 5) (3 / 5) (sf5_ideal_rails6 0) 0
+         + sf5_skew_rot_rails (4 / 5) (3 / 5) (sf5_ideal_rails6 0) 1"
+    and "out_sf5_uncal_sep_fp OUTPUT_CERT = sf5_wootters_uncal (17 / 40)"
+    and "out_sf5_ml_spline_sep OUTPUT_CERT = sf5_wootters_thm1_11_cascade (17 / 40)"
+    and "out_sf5_1hz_noise_sq OUTPUT_CERT = sf5_dualpol_1hz_noise_sq (733 / 1000) (11 / 10)"
+    and "out_sf5_1hz_dx_lim_sq OUTPUT_CERT =
+         sf5_dx_1hz_resolution_limit_sq (733 / 1000) (11 / 10) (67615 / 10000)"
+  unfolding OUTPUT_CERT_def eval_vertex_sf5_fock_ml_def
+            INPUT_VARS_def reg_sf5_sputter_0p95nm_fock_def
+  by simp_all
+
 theorem execute_task:
-  shows "TOOL_ID = ''vertex_superdence_fock_holstermann_ml_0T''"
+  shows "TOOL_ID = ''vertex_superdense_fock_holstermann_ml_0T''"
     and "sf5_d_co_nm INPUT_VARS = 19 / 20 \<and> sf5_d_ir_nm INPUT_VARS = 4"
     and "out_sf5_dim_fock5 OUTPUT_CERT = 16000
          \<and> out_sf5_dim_fock7 OUTPUT_CERT = 43904
@@ -2383,7 +2656,7 @@ theorem execute_task:
     and "\<And>x. sf5_wootters_thm1_12_4rail x = sf5_wootters_pwa_target x
               \<and> sf5_wootters_thm1_11_cascade x = sf5_wootters_pwa_target x"
 proof -
-  show "TOOL_ID = ''vertex_superdence_fock_holstermann_ml_0T''"
+  show "TOOL_ID = ''vertex_superdense_fock_holstermann_ml_0T''"
     unfolding TOOL_ID_def ..
   show "sf5_d_co_nm INPUT_VARS = 19 / 20 \<and> sf5_d_ir_nm INPUT_VARS = 4"
     unfolding INPUT_VARS_def reg_sf5_sputter_0p95nm_fock_def by simp
@@ -2391,16 +2664,13 @@ proof -
         \<and> out_sf5_dim_fock7 OUTPUT_CERT = 43904
         \<and> out_sf5_dim_qudit11 OUTPUT_CERT = 121
         \<and> out_sf5_dim_qudit33 OUTPUT_CERT = 1089"
-    unfolding OUTPUT_CERT_def eval_vertex_sf5_fock_ml_def
-              INPUT_VARS_def reg_sf5_sputter_0p95nm_fock_def sf5_ten_reg_dim_def
-    by simp
+    unfolding sf5_cert_selectors(1,2,3,4) sf5_ten_reg_dim_def by simp
   show "out_sf5_bell_rot_inv OUTPUT_CERT = 1
         \<and> out_sf5_mix_rot_inv OUTPUT_CERT = 1 / 2
         \<and> out_sf5_skew_rigid_wso OUTPUT_CERT < 1 / 2"
-    unfolding OUTPUT_CERT_def eval_vertex_sf5_fock_ml_def
-              INPUT_VARS_def reg_sf5_sputter_0p95nm_fock_def
-              sf5_spindiode_rot_energy_def sf5_spindiode_feat8_def
-              sf5_skew_rot_rails_def sf5_ideal_rails6_def
+    unfolding sf5_cert_selectors(5,6,7)
+              sf5_spindiode_rot_energy_def sf5_spindiode_feat8_45
+              sf5_skew_rot_rails_def sf5_ideal_rails6_01
     by (simp add: power2_eq_square)
   have h_sp_17_40: "sf5_wootters_thm1_11_cascade (17 / 40) = 0"
     by (rule sf5_learned_wootters_spline_thm1_11_and_1_12_equivalence(4)) simp
@@ -2408,19 +2678,17 @@ proof -
     unfolding sf5_wootters_uncal_def sf5_relu_def max_def by simp
   show "0 < out_sf5_uncal_sep_fp OUTPUT_CERT
         \<and> out_sf5_ml_spline_sep OUTPUT_CERT = 0"
-    unfolding OUTPUT_CERT_def eval_vertex_sf5_fock_ml_def
-              INPUT_VARS_def reg_sf5_sputter_0p95nm_fock_def
+    unfolding sf5_cert_selectors(8,9)
     using h_unc_17_40 h_sp_17_40 by simp
   show "out_sf5_1hz_noise_sq OUTPUT_CERT < 1
         \<and> out_sf5_1hz_dx_lim_sq OUTPUT_CERT < (14 / 100) ^ 2"
-    unfolding OUTPUT_CERT_def eval_vertex_sf5_fock_ml_def
-              INPUT_VARS_def reg_sf5_sputter_0p95nm_fock_def
+    unfolding sf5_cert_selectors(10,11)
               sf5_dx_1hz_resolution_limit_sq_def sf5_dualpol_1hz_noise_sq_def
     by (simp add: power2_eq_square)
   show "\<And>d c1 c2 r m. \<lbrakk>c1 < d; c2 < d\<rbrakk> \<Longrightarrow>
           sf5_qudit_bob_decode d (sf5_qudit_alice_encode d c1 c2 (sf5_qudit_bell00 d)) r m =
           sf5_qudit_ket2 c1 c2 r m"
-    by (rule sf5_qudit_superdence_step1_core)
+    by (rule sf5_qudit_superdense_step1_core)
   show "\<And>D b1 b2. \<lbrakk>5 \<le> D; b1 < 2; b2 < 2\<rbrakk> \<Longrightarrow>
           sf5_lifted_qudit_protocol 2 (sf5_spec_dim D)
             (sf5_sd10_ab_idx D) (sf5_sd10_spec_idx D) (sf5_sd10_compose_idx D) b1 b2
