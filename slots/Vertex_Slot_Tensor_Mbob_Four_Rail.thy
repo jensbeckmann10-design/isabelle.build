@@ -556,7 +556,7 @@ next
     unfolding tm4_sum8_def sum4_idx_def by (simp only: add.assoc add.commute add.left_commute)
 qed
 
-lemma tm4_superdense_ket_witnesses_n2_to_n5:
+lemma tm4_superdence_ket_witnesses_n2_to_n5:
   shows "tm4_sd01_compose_idx 2 0 = 2"
     and "tm4_sd02_compose_idx 2 1 = 6"
     and "tm4_sd31_compose_idx 0 3 = 10 \<and> tm4_sd31_compose_idx 2 3 = 11"
@@ -2156,7 +2156,7 @@ proof -
         \<and> out_tm4_ket_n5_out OUTPUT_CERT = 26"
     unfolding tm4_cert_selectors(11) tm4_cert_selectors(12) tm4_cert_selectors(13)
               tm4_cert_selectors(14) tm4_cert_selectors(15)
-    using tm4_superdense_ket_witnesses_n2_to_n5 by simp
+    using tm4_superdence_ket_witnesses_n2_to_n5 by simp
 
   show "mbob_pullback (mat4_add rail_op_S1 rail_op_S2) = bell_W_so
         \<and> mbob_pullback (mat4_sub rail_op_S1 rail_op_S2) = pauli_zz_4
