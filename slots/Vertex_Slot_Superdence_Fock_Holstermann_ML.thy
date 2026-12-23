@@ -989,25 +989,36 @@ proof -
         have h_cp0_iff: "(cp_f 0 (sp_f i) = cp_f 0 s0) \<longleftrightarrow> (i = cp_f (d * c1 + c2) s0)"
         proof
           assume h0: "cp_f 0 (sp_f i) = cp_f 0 s0"
-          have "sp_f (cp_f 0 (sp_f i)) = sp_f i"
+          have h_sp_i: "sp_f (cp_f 0 (sp_f i)) = sp_f i"
             using h_comp hdd_pos hsp_lt unfolding sf5_qudit_reg_compatible_def by blast
-          moreover have "sp_f (cp_f 0 s0) = s0"
+          have h_sp_s0: "sp_f (cp_f 0 s0) = s0"
             using h_comp hdd_pos hs0 unfolding sf5_qudit_reg_compatible_def by blast
-          ultimately have h_s_eq: "sp_f i = s0"
-            using h0 by simp
+          have "sp_f i = sp_f (cp_f 0 (sp_f i))"
+            by (rule h_sp_i[symmetric])
+          also have "... = sp_f (cp_f 0 s0)"
+            unfolding h0 ..
+          also have "... = s0"
+            by (rule h_sp_s0)
+          finally have h_s_eq: "sp_f i = s0" .
           show "i = cp_f (d * c1 + c2) s0"
             using hi_cp[symmetric] unfolding hi_ab h_s_eq .
         next
-          assume "i = cp_f (d * c1 + c2) s0"
-          then show "cp_f 0 (sp_f i) = cp_f 0 s0"
-            using h_out_sp by simp
+          assume hi_eq: "i = cp_f (d * c1 + c2) s0"
+          show "cp_f 0 (sp_f i) = cp_f 0 s0"
+            unfolding hi_eq h_out_sp ..
         qed
         have h_lhs1:
           "sf5_lifted_qudit_protocol d S ab_f sp_f cp_f c1 c2 (sf5_ket_vec (cp_f 0 s0)) i =
            sf5_ket_vec (cp_f 0 s0) (cp_f 0 (sp_f i))"
           unfolding h_pt by (rule if_P[OF True])
-        show ?thesis
-          unfolding h_lhs1 sf5_ket_vec_def h_cp0_iff ..
+        have "sf5_lifted_qudit_protocol d S ab_f sp_f cp_f c1 c2 (sf5_ket_vec (cp_f 0 s0)) i =
+              (if cp_f 0 (sp_f i) = cp_f 0 s0 then 1 else 0)"
+          unfolding h_lhs1 sf5_ket_vec_def ..
+        also have "... = (if i = cp_f (d * c1 + c2) s0 then 1 else 0)"
+          unfolding h_cp0_iff ..
+        also have "... = sf5_ket_vec (cp_f (d * c1 + c2) s0) i"
+          unfolding sf5_ket_vec_def ..
+        finally show ?thesis .
       qed
     qed
   qed
@@ -1033,10 +1044,22 @@ proof -
           using h_comp hdd_pos hsp_lt unfolding sf5_qudit_reg_compatible_def by blast
         have hab_r0: "ab_f (cp_f r0 s0) = r0"
           using h_comp hr0_lt hs0 unfolding sf5_qudit_reg_compatible_def by blast
-        have "cp_f 0 (sp_f i) \<noteq> cp_f r0 s0"
-          using hab_0 hab_r0 hr0_pos by auto
-        then show ?thesis
-          unfolding h_pt sf5_ket_vec_def by simp
+        have h_neq_cp: "cp_f 0 (sp_f i) \<noteq> cp_f r0 s0"
+        proof
+          assume h_eq_cp: "cp_f 0 (sp_f i) = cp_f r0 s0"
+          have "0 = ab_f (cp_f 0 (sp_f i))"
+            by (rule hab_0[symmetric])
+          also have "... = ab_f (cp_f r0 s0)"
+            unfolding h_eq_cp ..
+          also have "... = r0"
+            by (rule hab_r0)
+          finally show False
+            using hr0_pos by linarith
+        qed
+        have h_ket0: "sf5_ket_vec (cp_f r0 s0) (cp_f 0 (sp_f i)) = 0"
+          unfolding sf5_ket_vec_def by (rule if_not_P[OF h_neq_cp])
+        show ?thesis
+          unfolding h_pt h_ket0 by simp
       qed
     qed
   qed
@@ -2234,25 +2257,41 @@ proof -
     using hx by simp
 qed
 
+lemma sf5_sub_nonneg_le:
+  fixes c d :: real
+  assumes "0 \<le> d"
+  shows "c - d \<le> c"
+  using assms by linarith
+
+lemma sf5_le_imp_sub_bounds:
+  fixes a b :: real
+  assumes "a \<le> b"
+  shows "0 \<le> b - a"
+    and "a - b \<le> 0"
+proof -
+  show "0 \<le> b - a" using assms by linarith
+  show "a - b \<le> 0" using assms by linarith
+qed
+
 lemma sf5_shift_to_affine:
   fixes w xk x :: real
   shows "w * (x - xk) = w * x + (- (w * xk))"
-  by (simp add: diff_conv_add_uminus algebra_simps)
+  by (simp add: algebra_simps)
 
 lemma sf5_c_plus_shift_to_affine:
   fixes c w xk x :: real
   shows "c + w * (x - xk) = w * x + (c - w * xk)"
-  by (simp add: diff_conv_add_uminus algebra_simps)
+  by (simp add: algebra_simps)
 
 lemma sf5_c_minus_x_to_affine:
   fixes c w xk x :: real
   shows "c - w * (xk - x) = w * x + (c - w * xk)"
-  by (simp add: diff_conv_add_uminus algebra_simps)
+  by (simp add: algebra_simps)
 
 lemma sf5_c_minus_aff_to_affine:
   fixes c w xk m b x :: real
   shows "c - w * (xk - (m * x + b)) = (w * m) * x + (c - w * (xk - b))"
-  by (simp add: diff_conv_add_uminus algebra_simps)
+  by (simp add: algebra_simps)
 
 lemma sf5_affine_add:
   fixes m1 b1 m2 b2 x :: real
@@ -2279,6 +2318,10 @@ proof -
               sf5_relu_neg[OF hn3] sf5_relu_neg[OF hn4]
     by simp
 
+  have hk_1953_609: "(1953 / 4000 :: real) \<le> 609 / 1000" by simp
+  have hk_609_1517: "(609 / 1000 :: real) \<le> 1517 / 2000" by simp
+  have hk_609_1793: "(609 / 1000 :: real) \<le> 1793 / 2000" by simp
+
   have hu0: "sf5_wootters_thm1_11_layer0 x = x"
     unfolding sf5_wootters_thm1_11_layer0_def sf5_relu_pos[OF hp0] by linarith
   have hp1_l: "0 \<le> 1953 / 4000 - x"
@@ -2291,11 +2334,13 @@ proof -
   have h_sub1_nn: "0 \<le> (21 / 295) * (1953 / 4000 - x)"
     by (rule mult_nonneg_nonneg[OF h_c21_nn hp1_l])
   have hu1_le: "?u1 \<le> 1953 / 4000"
-    using h_sub1_nn by linarith
+    by (rule sf5_sub_nonneg_le[OF h_sub1_nn])
+  have hu1_le_609: "?u1 \<le> 609 / 1000"
+    by (rule order_trans[OF hu1_le hk_1953_609])
   have hp2_l: "0 \<le> 609 / 1000 - ?u1"
-    using hu1_le by linarith
+    by (rule sf5_le_imp_sub_bounds(1)[OF hu1_le_609])
   have hn2_r: "?u1 - 609 / 1000 \<le> 0"
-    using hu1_le by linarith
+    by (rule sf5_le_imp_sub_bounds(2)[OF hu1_le_609])
 
   let ?u2 = "609 / 1000 - (295 / 342) * (609 / 1000 - ?u1)"
   have hu2: "sf5_wootters_thm1_11_layer2 ?u1 = ?u2"
@@ -2305,29 +2350,51 @@ proof -
   have h_sub2_nn: "0 \<le> (295 / 342) * (609 / 1000 - ?u1)"
     by (rule mult_nonneg_nonneg[OF h_c295_nn hp2_l])
   have hu2_le: "?u2 \<le> 609 / 1000"
-    using h_sub2_nn by linarith
+    by (rule sf5_sub_nonneg_le[OF h_sub2_nn])
+  have hu2_le_1517: "?u2 \<le> 1517 / 2000"
+    by (rule order_trans[OF hu2_le hk_609_1517])
+  have hu2_le_1793: "?u2 \<le> 1793 / 2000"
+    by (rule order_trans[OF hu2_le hk_609_1793])
   have hp3_l: "0 \<le> 1517 / 2000 - ?u2"
-    using hu2_le by linarith
+    by (rule sf5_le_imp_sub_bounds(1)[OF hu2_le_1517])
   have hn3_m: "?u2 - 1517 / 2000 \<le> 0"
-    using hu2_le by linarith
+    by (rule sf5_le_imp_sub_bounds(2)[OF hu2_le_1517])
   have hn3_r: "?u2 - 1793 / 2000 \<le> 0"
-    using hu2_le by linarith
+    by (rule sf5_le_imp_sub_bounds(2)[OF hu2_le_1793])
 
   have hu1_aff: "?u1 = (21 / 295) * x + (1953 / 4000 - (21 / 295) * (1953 / 4000))"
     by (rule sf5_c_minus_x_to_affine)
-  have hu2_aff:
+  have "?u2 = 609 / 1000 - (295 / 342) *
+              (609 / 1000 - ((21 / 295) * x + (1953 / 4000 - (21 / 295) * (1953 / 4000))))"
+    by (rule arg_cong[where f = "\<lambda>z. 609 / 1000 - (295 / 342) * (609 / 1000 - z)", OF hu1_aff])
+  also have "... = ((295 / 342) * (21 / 295)) * x
+                   + (609 / 1000 - (295 / 342) * (609 / 1000 - (1953 / 4000 - (21 / 295) * (1953 / 4000))))"
+    by (rule sf5_c_minus_aff_to_affine)
+  finally have hu2_aff:
     "?u2 = ((295 / 342) * (21 / 295)) * x
-           + (609 / 1000 - (295 / 342) * (609 / 1000 - (1953 / 4000 - (21 / 295) * (1953 / 4000))))"
-    unfolding hu1_aff by (rule sf5_c_minus_aff_to_affine)
+           + (609 / 1000 - (295 / 342) * (609 / 1000 - (1953 / 4000 - (21 / 295) * (1953 / 4000))))" .
+
   have hu3_raw: "sf5_wootters_thm1_11_layer3 ?u2 = 176157 / 400000 - (171 / 100) * (1517 / 2000 - ?u2)"
     unfolding sf5_wootters_thm1_11_layer3_def
               sf5_relu_pos[OF hp3_l] sf5_relu_neg[OF hn3_m] sf5_relu_neg[OF hn3_r]
     by simp
   have h_tgt_aff: "sf5_wootters_pwa_target x = (21 / 200) * x + (- ((21 / 200) * (17 / 40)))"
     unfolding h_tgt by (rule sf5_shift_to_affine)
-  have hu3: "sf5_wootters_thm1_11_layer3 ?u2 = sf5_wootters_pwa_target x"
-    unfolding hu3_raw hu2_aff sf5_c_minus_aff_to_affine h_tgt_aff
-    by simp
+
+  have "sf5_wootters_thm1_11_layer3 ?u2 = 176157 / 400000 - (171 / 100) * (1517 / 2000 - ?u2)"
+    by (rule hu3_raw)
+  also have "... = 176157 / 400000 - (171 / 100) *
+                   (1517 / 2000 - (((295 / 342) * (21 / 295)) * x
+                    + (609 / 1000 - (295 / 342) * (609 / 1000 - (1953 / 4000 - (21 / 295) * (1953 / 4000))))))"
+    by (rule arg_cong[where f = "\<lambda>z. 176157 / 400000 - (171 / 100) * (1517 / 2000 - z)", OF hu2_aff])
+  also have "... = ((171 / 100) * ((295 / 342) * (21 / 295))) * x
+                   + (176157 / 400000 - (171 / 100) *
+                      (1517 / 2000 - (609 / 1000 - (295 / 342) * (609 / 1000 - (1953 / 4000 - (21 / 295) * (1953 / 4000))))))"
+    by (rule sf5_c_minus_aff_to_affine)
+  also have "... = sf5_wootters_pwa_target x"
+    unfolding h_tgt_aff by simp
+  finally have hu3: "sf5_wootters_thm1_11_layer3 ?u2 = sf5_wootters_pwa_target x" .
+
   show "sf5_wootters_thm1_11_cascade x = sf5_wootters_pwa_target x"
     unfolding sf5_wootters_thm1_11_cascade_def hu0 hu1 hu2 hu3 ..
 qed
@@ -2365,6 +2432,9 @@ proof -
   show "sf5_wootters_thm1_12_4rail x = sf5_wootters_pwa_target x"
     unfolding h_sum_aff h_tgt_aff by simp
 
+  have hk_609_1517: "(609 / 1000 :: real) \<le> 1517 / 2000" by simp
+  have hk_609_1793: "(609 / 1000 :: real) \<le> 1793 / 2000" by simp
+
   have hu0: "sf5_wootters_thm1_11_layer0 x = x"
     unfolding sf5_wootters_thm1_11_layer0_def sf5_relu_pos[OF hp0] by linarith
   have hu1: "sf5_wootters_thm1_11_layer1 x = x"
@@ -2378,13 +2448,17 @@ proof -
   have h_sub2_nn: "0 \<le> (295 / 342) * (609 / 1000 - x)"
     by (rule mult_nonneg_nonneg[OF h_c295_nn hp2_l])
   have hu2_le: "?u2 \<le> 609 / 1000"
-    using h_sub2_nn by linarith
+    by (rule sf5_sub_nonneg_le[OF h_sub2_nn])
+  have hu2_le_1517: "?u2 \<le> 1517 / 2000"
+    by (rule order_trans[OF hu2_le hk_609_1517])
+  have hu2_le_1793: "?u2 \<le> 1793 / 2000"
+    by (rule order_trans[OF hu2_le hk_609_1793])
   have hp3_l: "0 \<le> 1517 / 2000 - ?u2"
-    using hu2_le by linarith
+    by (rule sf5_le_imp_sub_bounds(1)[OF hu2_le_1517])
   have hn3_m: "?u2 - 1517 / 2000 \<le> 0"
-    using hu2_le by linarith
+    by (rule sf5_le_imp_sub_bounds(2)[OF hu2_le_1517])
   have hn3_r: "?u2 - 1793 / 2000 \<le> 0"
-    using hu2_le by linarith
+    by (rule sf5_le_imp_sub_bounds(2)[OF hu2_le_1793])
 
   have hu2_aff: "?u2 = (295 / 342) * x + (609 / 1000 - (295 / 342) * (609 / 1000))"
     by (rule sf5_c_minus_x_to_affine)
@@ -2392,9 +2466,19 @@ proof -
     unfolding sf5_wootters_thm1_11_layer3_def
               sf5_relu_pos[OF hp3_l] sf5_relu_neg[OF hn3_m] sf5_relu_neg[OF hn3_r]
     by simp
-  have hu3: "sf5_wootters_thm1_11_layer3 ?u2 = sf5_wootters_pwa_target x"
-    unfolding hu3_raw hu2_aff sf5_c_minus_aff_to_affine h_tgt_aff
-    by simp
+
+  have "sf5_wootters_thm1_11_layer3 ?u2 = 176157 / 400000 - (171 / 100) * (1517 / 2000 - ?u2)"
+    by (rule hu3_raw)
+  also have "... = 176157 / 400000 - (171 / 100) *
+                   (1517 / 2000 - ((295 / 342) * x + (609 / 1000 - (295 / 342) * (609 / 1000))))"
+    by (rule arg_cong[where f = "\<lambda>z. 176157 / 400000 - (171 / 100) * (1517 / 2000 - z)", OF hu2_aff])
+  also have "... = ((171 / 100) * (295 / 342)) * x
+                   + (176157 / 400000 - (171 / 100) * (1517 / 2000 - (609 / 1000 - (295 / 342) * (609 / 1000))))"
+    by (rule sf5_c_minus_aff_to_affine)
+  also have "... = sf5_wootters_pwa_target x"
+    unfolding h_tgt_aff by simp
+  finally have hu3: "sf5_wootters_thm1_11_layer3 ?u2 = sf5_wootters_pwa_target x" .
+
   show "sf5_wootters_thm1_11_cascade x = sf5_wootters_pwa_target x"
     unfolding sf5_wootters_thm1_11_cascade_def hu0 hu1 hu2 hu3 ..
 qed
