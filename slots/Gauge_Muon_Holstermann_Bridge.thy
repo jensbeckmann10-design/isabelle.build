@@ -101,6 +101,14 @@ proof -
     unfolding gm6_sum8_idx_def by simp
 qed
 
+lemma gm6_norm8_sq_eval:
+  fixes u :: "nat \<Rightarrow> real"
+  shows "gm6_norm8_sq u =
+         (u 0) ^ 2 + (u 1) ^ 2 + (u 2) ^ 2 + (u 3) ^ 2
+         + (u 4) ^ 2 + (u 5) ^ 2 + (u 6) ^ 2 + (u 7) ^ 2"
+  unfolding gm6_norm8_sq_def gm6_dot8_eval
+  by (simp add: power2_eq_square)
+
 lemma gm6_dot8_linear_and_comm:
   fixes u v w :: "nat \<Rightarrow> real" and a :: real
   shows "gm6_dot8 u v = gm6_dot8 v u"
@@ -127,10 +135,8 @@ proof -
     unfolding gm6_dot8_eval gm6_v_null_lemma63_def by (simp add: algebra_simps)
   show "gm6_dot8 u gm6_v_null_lemma63 = u 4 - u 5 - 4 * u 6"
     unfolding gm6_dot8_eval gm6_v_null_lemma63_def by (simp add: algebra_simps)
-  have h_n: "gm6_norm8_sq gm6_v_null_lemma63 = gm6_dot8 gm6_v_null_lemma63 gm6_v_null_lemma63"
-    unfolding gm6_norm8_sq_def ..
   show h18: "gm6_norm8_sq gm6_v_null_lemma63 = 18"
-    unfolding h_n gm6_dot8_eval gm6_v_null_lemma63_def by simp
+    unfolding gm6_norm8_sq_eval gm6_v_null_lemma63_def by simp
   show "0 < gm6_norm8_sq gm6_v_null_lemma63"
     unfolding h18 by simp
 qed
@@ -144,6 +150,41 @@ definition gm6_spindiode_mul4_h :: "real \<Rightarrow> real \<Rightarrow> real \
   "gm6_spindiode_mul4_h c4 h x y =
      gm6_spindiode_sigma_h c4 h (four_quad_u_plus x y)
      - gm6_spindiode_sigma_h c4 h (four_quad_u_minus x y)"
+
+lemma gm6_spindiode_mul4_h_zero:
+  fixes h x y :: real
+  shows "gm6_spindiode_mul4_h 0 h x y = x * y"
+proof -
+  have h1_pos: "(0 :: real) < 1" and h1_nz: "(1 :: real) \<noteq> 0"
+    by simp_all
+  have h_quad_id:
+    "(four_quad_u_plus x y) ^ 2 - (four_quad_u_minus x y) ^ 2 = x * y"
+    by (rule four_quadrant_4rail_multiplier_exact_and_trimmed(1)[OF h1_pos h1_nz h1_nz])
+  show "gm6_spindiode_mul4_h 0 h x y = x * y"
+    unfolding gm6_spindiode_mul4_h_def gm6_spindiode_sigma_h_def
+    using h_quad_id by simp
+qed
+
+lemma gm6_four_quad_powers:
+  fixes x y :: real
+  shows "(four_quad_u_plus x y) ^ 2 = (1 / 4) * ((x + y) ^ 2)"
+    and "(four_quad_u_minus x y) ^ 2 = (1 / 4) * ((x - y) ^ 2)"
+    and "(four_quad_u_plus x y) ^ 4 = (1 / 16) * ((x + y) ^ 4)"
+    and "(four_quad_u_minus x y) ^ 4 = (1 / 16) * ((x - y) ^ 4)"
+proof -
+  have h_q2: "((1 / 2 :: real) ^ 2) = 1 / 4"
+    by (simp add: power2_eq_square)
+  have h_q4: "((1 / 2 :: real) ^ 4) = 1 / 16"
+    by (simp add: gm6_pow4_expand)
+  show "(four_quad_u_plus x y) ^ 2 = (1 / 4) * ((x + y) ^ 2)"
+    unfolding four_quad_u_plus_def power_mult_distrib h_q2 ..
+  show "(four_quad_u_minus x y) ^ 2 = (1 / 4) * ((x - y) ^ 2)"
+    unfolding four_quad_u_minus_def power_mult_distrib h_q2 ..
+  show "(four_quad_u_plus x y) ^ 4 = (1 / 16) * ((x + y) ^ 4)"
+    unfolding four_quad_u_plus_def power_mult_distrib h_q4 ..
+  show "(four_quad_u_minus x y) ^ 4 = (1 / 16) * ((x - y) ^ 4)"
+    unfolding four_quad_u_minus_def power_mult_distrib h_q4 ..
+qed
 
 definition gm6_spindiode_feat8_ideal :: "(nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> real)" where
   "gm6_spindiode_feat8_ideal r j =
@@ -215,78 +256,47 @@ proof -
        (simp add: gm6_feat8_anharm_exact_mul_def gm6_spindiode_feat8_ideal_def
                   gm6_spindiode_sigma_h_def)
 
-  have h1_pos: "(0 :: real) < 1" and h1_nz: "(1 :: real) \<noteq> 0"
-    by simp_all
-  have h_quad_id:
-    "(four_quad_u_plus (r 0) (r 1)) ^ 2 - (four_quad_u_minus (r 0) (r 1)) ^ 2 = r 0 * r 1"
-    by (rule four_quadrant_4rail_multiplier_exact_and_trimmed(1)[OF h1_pos h1_nz h1_nz])
-  have h_mul0: "gm6_spindiode_mul4_h 0 h (r 0) (r 1) = r 0 * r 1"
-    unfolding gm6_spindiode_mul4_h_def gm6_spindiode_sigma_h_def
-    using h_quad_id by simp
   show "gm6_feat8_anharm_diode_mul 0 h r = gm6_spindiode_feat8_ideal r"
     by (intro ext)
        (simp add: gm6_feat8_anharm_diode_mul_def gm6_spindiode_feat8_ideal_def
-                  gm6_spindiode_sigma_h_def h_mul0)
+                  gm6_spindiode_sigma_h_def gm6_spindiode_mul4_h_zero)
 
-  have hi4: "gm6_spindiode_feat8_ideal r 4 = (r 0 + r 1) ^ 2"
-    and hi5: "gm6_spindiode_feat8_ideal r 5 = (r 0 - r 1) ^ 2"
-    and hi6: "gm6_spindiode_feat8_ideal r 6 = r 0 * r 1"
-    by (simp_all add: gm6_spindiode_feat8_ideal_def)
+  have h_lhs3:
+    "gm6_dot8 gm6_v_null_lemma63 (gm6_spindiode_feat8_ideal r) =
+     ((r 0 + r 1) ^ 2) - ((r 0 - r 1) ^ 2) - 4 * (r 0 * r 1)"
+    unfolding gm6_v_null_eval_and_norm18(1) gm6_spindiode_feat8_ideal_def
+    by simp
   show "gm6_dot8 gm6_v_null_lemma63 (gm6_spindiode_feat8_ideal r) = 0"
-    unfolding gm6_v_null_eval_and_norm18(1) hi4 hi5 hi6
+    unfolding h_lhs3
     by (rule gm6_anharm_ring_identities_no_div(1))
 
-  have he4: "gm6_feat8_anharm_exact_mul c4 h r 4 =
-             ((r 0 + r 1) ^ 2) + c4 * (h ^ 2) * ((r 0 + r 1) ^ 4)"
-    and he5: "gm6_feat8_anharm_exact_mul c4 h r 5 =
-             ((r 0 - r 1) ^ 2) + c4 * (h ^ 2) * ((r 0 - r 1) ^ 4)"
-    and he6: "gm6_feat8_anharm_exact_mul c4 h r 6 = r 0 * r 1"
-    by (simp_all add: gm6_feat8_anharm_exact_mul_def gm6_spindiode_sigma_h_def)
+  have h_lhs4:
+    "gm6_dot8 gm6_v_null_lemma63 (gm6_feat8_anharm_exact_mul c4 h r) =
+     (((r 0 + r 1) ^ 2) + c4 * (h ^ 2) * ((r 0 + r 1) ^ 4))
+     - (((r 0 - r 1) ^ 2) + c4 * (h ^ 2) * ((r 0 - r 1) ^ 4))
+     - 4 * (r 0 * r 1)"
+    unfolding gm6_v_null_eval_and_norm18(1) gm6_feat8_anharm_exact_mul_def
+              gm6_spindiode_sigma_h_def
+    by simp
   show "gm6_dot8 gm6_v_null_lemma63 (gm6_feat8_anharm_exact_mul c4 h r) =
         8 * c4 * (h ^ 2) * (r 0) * (r 1) * (((r 0) ^ 2) + ((r 1) ^ 2))"
-    unfolding gm6_v_null_eval_and_norm18(1) he4 he5 he6
+    unfolding h_lhs4
     by (rule gm6_anharm_ring_identities_no_div(2))
 
-  let ?ap = "r 0 + r 1"
-  let ?am = "r 0 - r 1"
-  have h_q2: "((1 / 2 :: real) ^ 2) = 1 / 4"
-    by (simp add: power2_eq_square)
-  have h_q4: "((1 / 2 :: real) ^ 4) = 1 / 16"
-    by (simp add: gm6_pow4_expand)
-  have hp_sq: "((1 / 2 :: real) * ?ap) ^ 2 = ((1 / 2) ^ 2) * (?ap ^ 2)"
-    by (rule power_mult_distrib)
-  have hm_sq: "((1 / 2 :: real) * ?am) ^ 2 = ((1 / 2) ^ 2) * (?am ^ 2)"
-    by (rule power_mult_distrib)
-  have hp_p4: "((1 / 2 :: real) * ?ap) ^ 4 = ((1 / 2) ^ 4) * (?ap ^ 4)"
-    by (rule power_mult_distrib)
-  have hm_p4: "((1 / 2 :: real) * ?am) ^ 4 = ((1 / 2) ^ 4) * (?am ^ 4)"
-    by (rule power_mult_distrib)
-  have h_up2: "(four_quad_u_plus (r 0) (r 1)) ^ 2 = (1 / 4) * (?ap ^ 2)"
-    unfolding four_quad_u_plus_def hp_sq h_q2 ..
-  have h_um2: "(four_quad_u_minus (r 0) (r 1)) ^ 2 = (1 / 4) * (?am ^ 2)"
-    unfolding four_quad_u_minus_def hm_sq h_q2 ..
-  have h_up4: "(four_quad_u_plus (r 0) (r 1)) ^ 4 = (1 / 16) * (?ap ^ 4)"
-    unfolding four_quad_u_plus_def hp_p4 h_q4 ..
-  have h_um4: "(four_quad_u_minus (r 0) (r 1)) ^ 4 = (1 / 16) * (?am ^ 4)"
-    unfolding four_quad_u_minus_def hm_p4 h_q4 ..
-
-  have hd4: "gm6_feat8_anharm_diode_mul c4 h r 4 =
-             (?ap ^ 2) + c4 * (h ^ 2) * (?ap ^ 4)"
-    and hd5: "gm6_feat8_anharm_diode_mul c4 h r 5 =
-             (?am ^ 2) + c4 * (h ^ 2) * (?am ^ 4)"
-    by (simp_all add: gm6_feat8_anharm_diode_mul_def gm6_spindiode_sigma_h_def)
-  have hd6: "gm6_feat8_anharm_diode_mul c4 h r 6 =
-             ((1 / 4) * (?ap ^ 2) + c4 * (h ^ 2) * ((1 / 16) * (?ap ^ 4)))
-             - ((1 / 4) * (?am ^ 2) + c4 * (h ^ 2) * ((1 / 16) * (?am ^ 4)))"
-    unfolding gm6_feat8_anharm_diode_mul_def gm6_spindiode_mul4_h_def
-              gm6_spindiode_sigma_h_def h_up2 h_um2 h_up4 h_um4
+  have h_lhs5:
+    "gm6_dot8 gm6_v_null_lemma63 (gm6_feat8_anharm_diode_mul c4 h r) =
+     (((r 0 + r 1) ^ 2) + c4 * (h ^ 2) * ((r 0 + r 1) ^ 4))
+     - (((r 0 - r 1) ^ 2) + c4 * (h ^ 2) * ((r 0 - r 1) ^ 4))
+     - 4 * (((1 / 4) * ((r 0 + r 1) ^ 2) + c4 * (h ^ 2) * ((1 / 16) * ((r 0 + r 1) ^ 4)))
+            - ((1 / 4) * ((r 0 - r 1) ^ 2) + c4 * (h ^ 2) * ((1 / 16) * ((r 0 - r 1) ^ 4))))"
+    unfolding gm6_v_null_eval_and_norm18(1) gm6_feat8_anharm_diode_mul_def
+              gm6_spindiode_mul4_h_def gm6_spindiode_sigma_h_def gm6_four_quad_powers
     by simp
-
   have h_raw_d:
     "gm6_dot8 gm6_v_null_lemma63 (gm6_feat8_anharm_diode_mul c4 h r) =
      (1 - 4 * (1 / 4)) * (4 * (r 0) * (r 1))
      + ((8 * (1 - 4 * (1 / 16))) * c4 * (h ^ 2) * (r 0) * (r 1) * (((r 0) ^ 2) + ((r 1) ^ 2)))"
-    unfolding gm6_v_null_eval_and_norm18(1) hd4 hd5 hd6
+    unfolding h_lhs5
     by (rule gm6_anharm_ring_identities_no_div(3))
   show "gm6_dot8 gm6_v_null_lemma63 (gm6_feat8_anharm_diode_mul c4 h r) =
         6 * c4 * (h ^ 2) * (r 0) * (r 1) * (((r 0) ^ 2) + ((r 1) ^ 2))"
@@ -339,17 +349,10 @@ proof -
         gm6_dot8 u (\<lambda>j. v j - (q18 * dv) * gm6_v_null_lemma63 j)"
     unfolding du_def dv_def gm6_dot8_eval gm6_v_null_lemma63_def
     by (simp add: algebra_simps)
-  have h_n_lhs:
-    "gm6_norm8_sq (\<lambda>j. u j - (q18 * du) * gm6_v_null_lemma63 j) =
-     gm6_dot8 (\<lambda>j. u j - (q18 * du) * gm6_v_null_lemma63 j)
-              (\<lambda>j. u j - (q18 * du) * gm6_v_null_lemma63 j)"
-    unfolding gm6_norm8_sq_def ..
-  have h_n_rhs: "gm6_norm8_sq u = gm6_dot8 u u"
-    unfolding gm6_norm8_sq_def ..
   show "gm6_norm8_sq (\<lambda>j. u j - (q18 * du) * gm6_v_null_lemma63 j)
         + (q18 * (2 - 18 * q18)) * (du ^ 2) =
         gm6_norm8_sq u"
-    unfolding h_n_lhs h_n_rhs du_def gm6_dot8_eval gm6_v_null_lemma63_def
+    unfolding du_def gm6_norm8_sq_eval gm6_dot8_eval gm6_v_null_lemma63_def
     by (simp add: power2_eq_square algebra_simps)
   show "\<And>j. (u j + gm6_v_null_lemma63 j * al)
              - (q18 * (du + al * 18)) * gm6_v_null_lemma63 j =
