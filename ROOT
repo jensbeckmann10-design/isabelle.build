@@ -124,3 +124,4 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     (* --- 13. Subslot Front Back Daempfung (slots/grin_faser/) --- *)
     Werte_Uebergabe_Grin_Faser
     Vertex_Slot_Grin_Faser
+    Qudit_Ladder_Five_Shell_Demux
