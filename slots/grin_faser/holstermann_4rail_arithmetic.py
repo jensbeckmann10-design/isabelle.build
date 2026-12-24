@@ -93,7 +93,7 @@ BELL_CODE_TO_STATE = {
     (1, 0, 0): "Hel_Gemisch",
 }
 
-SUPERDENSE_BITS_BY_BELL = {
+SUPERDENCE_BITS_BY_BELL = {
     "Phi_plus_Hel":   (0, 0),
     "Psi_plus_Beth":  (0, 1),
     "Phi_minus_Hel":  (1, 0),
@@ -623,7 +623,7 @@ class FourRailArithmeticUnit:
 
         code_3bit = (1 if a1_hel >= 0.5 else 0, 1 if a2_wp >= 0.5 else 0, 1 if a3_wm >= 0.5 else 0)
         decoded_state = BELL_CODE_TO_STATE.get(code_3bit, "UNBEKANNT")
-        superdense_bits = SUPERDENSE_BITS_BY_BELL.get(decoded_state, None)
+        superdence_bits = SUPERDENCE_BITS_BY_BELL.get(decoded_state, None)
 
         concurrence_cal = clip01(a2_wp + a3_wm)
         denom_raw = abs(r_raw[0] - r_raw[1])
@@ -646,7 +646,7 @@ class FourRailArithmeticUnit:
             "threshold_gates_1clock": [round(a1_hel, 6), round(a2_wp, 6), round(a3_wm, 6)],
             "code_3bit": list(code_3bit),
             "decoded_state": decoded_state,
-            "superdense_bits": list(superdense_bits) if superdense_bits is not None else None,
+            "superdence_bits": list(superdence_bits) if superdence_bits is not None else None,
             "concurrence_1clock": round(concurrence_cal, 6),
             "concurrence_single_shot_ratio": round(single_shot_ratio, 6),
             "purity_1clock_diode": round(purity_subspace, 6),
@@ -954,7 +954,7 @@ def fuehre_schritt3_holstermann_4rail_pruefung_aus(cfg: dict | None = None) -> d
         tap = alu.ein_takt_4schienen_schwellen_abgriff(r_vec)
         assert tap["clock_cycles"] == 1
         assert tuple(tap["code_3bit"]) == exp_code and tap["decoded_state"] == st_name
-        assert tap["superdense_bits"] == exp_sd
+        assert tap["superdence_bits"] == exp_sd
         assert abs(tap["concurrence_1clock"] - exp_c) < 1e-12
         tap_check_max_pur_err = max(tap_check_max_pur_err, abs(tap["purity_1clock_diode"] - exp_p))
     assert tap_check_max_pur_err < 1e-6
