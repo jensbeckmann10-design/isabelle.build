@@ -1,0 +1,1552 @@
+theory Qudit_Ladder_Five_Shell_Demux
+  imports
+    Chiral_Magneto_Suite.Toolbar_API_Core
+    Werte_Uebergabe_Grin_Faser
+    Holstermann_Four_Rail_Arithmetic_Bridge
+begin
+
+(* =========================================================================
+   QUANTENREGISTER- & OPTIK-ENDPUNKT (SCHRITT 6 -- EIGENSTAENDIGER VERTEX):
+   Datei: Qudit_Ladder_Five_Shell_Demux.thy
+
+   Formale Isabelle/HOL-Bruecke zu Abschnitt 3 (Panel D) aus
+   gauge_muon_holstermann_4rail_lab.py (v2), frei von ML-Imports:
+     - Baustein 1 (AKTIV & VOLL BEWIESEN):
+         1. Explizite schrittweise Reduktions-Kaskade N=5 -> N=4 -> N=3 -> N=2
+            (32x32 -> 16x16 -> 8x8 -> 4x4) ueber qld6_step_ptrace_5_to_4,
+            qld6_step_ptrace_4_to_3 und qld6_step_ptrace_3_to_2:
+            Exakte Uebereinstimmung mit der Direktspur sowie Invarianz aller
+            gelifteten 4x4-Observablen (insb. W_SO) auf allen vier Stufen.
+         2. Dimensionskonsistenter, redundanzfreier 10-Register-Qudit-Raum
+            (2 x 2 x 5 x 2 x 2 x 11 x 2 x 2 x 3 x 2 -> 21.120 = 4 x 5.280
+            = 32 x 660 ohne 11x33-OAM-Doppelzaehlung), C-Order-Registerbijektion
+            sowie zweistufige Bad+Leiter-Reduktion (21.120 -> 32 -> 16 -> 8 -> 4).
+         3. Disjunkte 33-GRIN-Spin-Bahn-Partition (20 aktive Bell-Zustaende
+            auf 5 OAM-Schalen m in {1..5} + 10 lineare s3=0-Moden + 3 Gauss-
+            Kernzustaende ell=0 = 33) inkl. bijektiver 5x4-Schalen-Indizierung.
+     - Baustein 2 (HEADER VORBEREITET):
+         GRIN-Unterraum-Entartung (Delta_beta^2) fuer alle 5 gefuehrten OAM-
+         Schalen m in {1..5}, Silica-1550-Aperturschranke |m| <= 5 < 6 sowie
+         Beth-Null-Alleinstellung (J_z(m, -1) = 0 <-> m = 1).
+     - Baustein 3 (HEADER VORBEREITET):
+         Aktiver 5x(4x4)-OAM-Schalen-Demultiplexer mit m_z = -1-Vorzeichenrouting
+         W_mz_align = diag(+1, -1, +1, +1) auf Streifen 1 und driftfreier
+         S_4-Normierung fuer alle 20 Superdense-Qudit-Bell-Kanaele.
+     - Schicht-3-Endpunkt (AKTIV):
+         TOOL_ID / INPUT_VARS / OUTPUT_CERT / theorem execute_task.
+
+   Reines 7-Bit-ASCII fuer Session Toolbar_Tests (ohne +-Kombinatoren, ohne sorry).
+   ========================================================================= *)
+
+
+(* =========================================================================
+   BAUSTEIN 1A: C-ORDER-STUFEN-LOCALE & REGISTER-INTERPRETER FUER N = 2..5
+   ========================================================================= *)
+
+lemma qld6_sum4_cong_lt:
+  fixes f g :: "nat \<Rightarrow> real"
+  assumes "\<And>r. r < 4 \<Longrightarrow> f r = g r"
+  shows "sum4_idx f = sum4_idx g"
+  unfolding sum4_idx_def using assms by simp
+
+locale qld6_corder_stage =
+  fixes D    :: nat
+    and S    :: nat
+    and sumD :: "(nat \<Rightarrow> real) \<Rightarrow> real"
+    and sumS :: "(nat \<Rightarrow> real) \<Rightarrow> real"
+    and ab_f :: "nat \<Rightarrow> nat"
+    and sp_f :: "nat \<Rightarrow> nat"
+    and cp_f :: "nat \<Rightarrow> nat \<Rightarrow> nat"
+  assumes h_to_pair:
+      "\<And>i. i < D \<Longrightarrow> ab_f i < 4 \<and> sp_f i < S \<and> cp_f (ab_f i) (sp_f i) = i"
+    and h_from_pair:
+      "\<And>r s. \<lbrakk>r < 4; s < S\<rbrakk> \<Longrightarrow> cp_f r s < D \<and> ab_f (cp_f r s) = r \<and> sp_f (cp_f r s) = s"
+    and h_sumD_zero:
+      "\<And>f. (\<And>k. f k = 0) \<Longrightarrow> sumD f = 0"
+    and h_sumD_rearr:
+      "\<And>f. sumD f = sum4_idx (\<lambda>r. sumS (\<lambda>s. f (cp_f r s)))"
+    and h_sumS_cong:
+      "\<And>f g. (\<And>s. s < S \<Longrightarrow> f s = g s) \<Longrightarrow> sumS f = sumS g"
+    and h_sumS_delta_l:
+      "\<And>s0 val. s0 < S \<Longrightarrow> sumS (\<lambda>s. if s0 = s then val else 0) = val"
+    and h_sumS_delta_r:
+      "\<And>s0 val. s0 < S \<Longrightarrow> sumS (\<lambda>s. if s = s0 then val else 0) = val"
+    and h_sumS_dist_l:
+      "\<And>c f. sumS (\<lambda>s. c * f s) = c * sumS f"
+    and h_sumS_dist_r:
+      "\<And>f x. sumS f * x = sumS (\<lambda>s. f s * x)"
+    and h_sumS_sum4_swap:
+      "\<And>H. sumS (\<lambda>s. sum4_idx (\<lambda>c. H c s)) = sum4_idx (\<lambda>c. sumS (\<lambda>s. H c s))"
+begin
+
+definition qld6_spec_trace :: "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> real" where
+  "qld6_spec_trace Sp = sumS (\<lambda>s. Sp s s)"
+
+definition qld6_matD_mul ::
+  "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real)"
+where
+  "qld6_matD_mul A B i j = sumD (\<lambda>k. A i k * B k j)"
+
+definition qld6_matD_trace :: "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> real" where
+  "qld6_matD_trace A = sumD (\<lambda>i. A i i)"
+
+definition qld6_matD_expect ::
+  "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> real"
+where
+  "qld6_matD_expect RD OpD = qld6_matD_trace (qld6_matD_mul RD OpD)"
+
+definition qld6_lift_AB :: "mat4_real \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real)" where
+  "qld6_lift_AB M i j = (if i < D \<and> j < D \<and> sp_f i = sp_f j then M (ab_f i) (ab_f j) else 0)"
+
+definition qld6_prod_state ::
+  "mat4_real \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real)"
+where
+  "qld6_prod_state Rho4 Sp i j =
+     (if i < D \<and> j < D then Rho4 (ab_f i) (ab_f j) * Sp (sp_f i) (sp_f j) else 0)"
+
+definition qld6_ptrace_AB :: "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> mat4_real" where
+  "qld6_ptrace_AB RD r c = (if r < 4 \<and> c < 4 then sumS (\<lambda>s. RD (cp_f r s) (cp_f c s)) else 0)"
+
+lemma qld6_sum4_sumS_fubini:
+  fixes G :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> real" and Op :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  shows "sum4_idx (\<lambda>r. sumS (\<lambda>s. sum4_idx (\<lambda>c. G r c s * Op c r)))
+         = sum4_idx (\<lambda>r. sum4_idx (\<lambda>c. sumS (\<lambda>s. G r c s) * Op c r))"
+  by (simp add: h_sumS_dist_r h_sumS_sum4_swap)
+
+lemma qld6_row_dot_lift_AB:
+  fixes RD :: "nat \<Rightarrow> nat \<Rightarrow> real" and Op4 :: mat4_real and r s :: nat
+  assumes hr: "r < 4" and hs: "s < S"
+  shows "sumD (\<lambda>j. RD (cp_f r s) j * qld6_lift_AB Op4 j (cp_f r s))
+         = sum4_idx (\<lambda>c. RD (cp_f r s) (cp_f c s) * Op4 c r)"
+proof -
+  have hi: "cp_f r s < D \<and> ab_f (cp_f r s) = r \<and> sp_f (cp_f r s) = s"
+    by (rule h_from_pair[OF hr hs])
+  have h_prod: "\<And>c sc. \<lbrakk>c < 4; sc < S\<rbrakk> \<Longrightarrow>
+    RD (cp_f r s) (cp_f c sc) * qld6_lift_AB Op4 (cp_f c sc) (cp_f r s)
+    = (if sc = s then RD (cp_f r s) (cp_f c s) * Op4 c r else 0)"
+  proof -
+    fix c sc :: nat
+    assume hc: "c < 4" and hsc: "sc < S"
+    have hj: "cp_f c sc < D \<and> ab_f (cp_f c sc) = c \<and> sp_f (cp_f c sc) = sc"
+      by (rule h_from_pair[OF hc hsc])
+    show "RD (cp_f r s) (cp_f c sc) * qld6_lift_AB Op4 (cp_f c sc) (cp_f r s)
+          = (if sc = s then RD (cp_f r s) (cp_f c s) * Op4 c r else 0)"
+    proof (cases "sc = s")
+      case True
+      then show ?thesis unfolding qld6_lift_AB_def using hi hj by simp
+    next
+      case False
+      then show ?thesis unfolding qld6_lift_AB_def using hi hj by simp
+    qed
+  qed
+  have "sumD (\<lambda>j. RD (cp_f r s) j * qld6_lift_AB Op4 j (cp_f r s))
+        = sum4_idx (\<lambda>c. sumS (\<lambda>sc. RD (cp_f r s) (cp_f c sc)
+                                     * qld6_lift_AB Op4 (cp_f c sc) (cp_f r s)))"
+    by (rule h_sumD_rearr)
+  also have "... = sum4_idx (\<lambda>c. sumS (\<lambda>sc.
+                     if sc = s then RD (cp_f r s) (cp_f c s) * Op4 c r else 0))"
+    by (intro qld6_sum4_cong_lt h_sumS_cong h_prod)
+  also have "... = sum4_idx (\<lambda>c. RD (cp_f r s) (cp_f c s) * Op4 c r)"
+    unfolding h_sumS_delta_r[OF hs] ..
+  finally show ?thesis .
+qed
+
+theorem qld6_expect_and_ptrace_reduction:
+  fixes RD :: "nat \<Rightarrow> nat \<Rightarrow> real" and Rho4 M :: mat4_real and Sp :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  shows "qld6_matD_expect RD (qld6_lift_AB M) = mat4_expect (qld6_ptrace_AB RD) M"
+    and "\<lbrakk>qld6_spec_trace Sp = 1; \<And>r c. \<not> (r < 4 \<and> c < 4) \<Longrightarrow> Rho4 r c = 0\<rbrakk>
+         \<Longrightarrow> qld6_ptrace_AB (qld6_prod_state Rho4 Sp) = Rho4"
+proof -
+  show "qld6_matD_expect RD (qld6_lift_AB M) = mat4_expect (qld6_ptrace_AB RD) M"
+  proof -
+    have "qld6_matD_expect RD (qld6_lift_AB M)
+          = sum4_idx (\<lambda>r. sumS (\<lambda>s. sumD (\<lambda>j. RD (cp_f r s) j * qld6_lift_AB M j (cp_f r s))))"
+      unfolding qld6_matD_expect_def qld6_matD_trace_def qld6_matD_mul_def by (rule h_sumD_rearr)
+    also have "... = sum4_idx (\<lambda>r. sumS (\<lambda>s. sum4_idx (\<lambda>c. RD (cp_f r s) (cp_f c s) * M c r)))"
+      by (intro qld6_sum4_cong_lt h_sumS_cong qld6_row_dot_lift_AB)
+    also have "... = sum4_idx (\<lambda>r. sum4_idx (\<lambda>c. sumS (\<lambda>s. RD (cp_f r s) (cp_f c s)) * M c r))"
+      by (rule qld6_sum4_sumS_fubini)
+    also have "... = mat4_expect (qld6_ptrace_AB RD) M"
+      unfolding mat4_expect_def mat4_trace_def mat4_mul_def qld6_ptrace_AB_def sum4_idx_def by simp
+    finally show ?thesis .
+  qed
+
+  show "\<lbrakk>qld6_spec_trace Sp = 1; \<And>r c. \<not> (r < 4 \<and> c < 4) \<Longrightarrow> Rho4 r c = 0\<rbrakk>
+        \<Longrightarrow> qld6_ptrace_AB (qld6_prod_state Rho4 Sp) = Rho4"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    assume h_tr1: "qld6_spec_trace Sp = 1"
+      and h_out: "\<And>ra ca. \<not> (ra < 4 \<and> ca < 4) \<Longrightarrow> Rho4 ra ca = 0"
+    show "qld6_ptrace_AB (qld6_prod_state Rho4 Sp) r c = Rho4 r c"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r < 4" and hc: "c < 4" using True by simp_all
+      have h_cell: "\<And>s. s < S \<Longrightarrow> qld6_prod_state Rho4 Sp (cp_f r s) (cp_f c s) = Rho4 r c * Sp s s"
+      proof -
+        fix s :: nat assume hs: "s < S"
+        have hrs: "cp_f r s < D \<and> ab_f (cp_f r s) = r \<and> sp_f (cp_f r s) = s"
+          by (rule h_from_pair[OF hr hs])
+        have hcs: "cp_f c s < D \<and> ab_f (cp_f c s) = c \<and> sp_f (cp_f c s) = s"
+          by (rule h_from_pair[OF hc hs])
+        show "qld6_prod_state Rho4 Sp (cp_f r s) (cp_f c s) = Rho4 r c * Sp s s"
+          unfolding qld6_prod_state_def using hrs hcs by simp
+      qed
+      have h_ptr_t: "qld6_ptrace_AB (qld6_prod_state Rho4 Sp) r c
+                     = sumS (\<lambda>s. qld6_prod_state Rho4 Sp (cp_f r s) (cp_f c s))"
+        unfolding qld6_ptrace_AB_def by (rule if_P[OF True])
+      have h_sum_t: "sumS (\<lambda>s. qld6_prod_state Rho4 Sp (cp_f r s) (cp_f c s))
+                     = sumS (\<lambda>s. Rho4 r c * Sp s s)"
+        by (rule h_sumS_cong[OF h_cell])
+      have h_fac: "sumS (\<lambda>s. Rho4 r c * Sp s s) = Rho4 r c * qld6_spec_trace Sp"
+        unfolding qld6_spec_trace_def by (rule h_sumS_dist_l)
+      show ?thesis unfolding h_ptr_t h_sum_t h_fac h_tr1 by simp
+    next
+      case False
+      have h_lhs: "qld6_ptrace_AB (qld6_prod_state Rho4 Sp) r c = 0"
+        unfolding qld6_ptrace_AB_def by (rule if_not_P[OF False])
+      have h_z: "Rho4 r c = 0" by (rule h_out[OF False])
+      show ?thesis unfolding h_lhs h_z ..
+    qed
+  qed
+qed
+
+end
+
+lemma qld6_f_suc23:
+  fixes f :: "nat \<Rightarrow> real"
+  shows "f (Suc (Suc 0)) = f 2" and "f (Suc (Suc (Suc 0))) = f 3"
+proof -
+  have e2: "Suc (Suc 0) = (2 :: nat)" and e3: "Suc (Suc (Suc 0)) = (3 :: nat)" by simp_all
+  show "f (Suc (Suc 0)) = f 2" and "f (Suc (Suc (Suc 0))) = f 3" unfolding e2 e3 by simp_all
+qed
+
+definition qld6_sum1 :: "(nat \<Rightarrow> real) \<Rightarrow> real" where "qld6_sum1 f = f 0"
+definition qld6_sum2 :: "(nat \<Rightarrow> real) \<Rightarrow> real" where "qld6_sum2 f = f 0 + f 1"
+definition qld6_sum8 :: "(nat \<Rightarrow> real) \<Rightarrow> real" where
+  "qld6_sum8 f = f 0 + f 1 + f 2 + f 3 + f 4 + f 5 + f 6 + f 7"
+definition qld6_sum16 :: "(nat \<Rightarrow> real) \<Rightarrow> real" where
+  "qld6_sum16 f = f 0 + f 1 + f 2 + f 3 + f 4 + f 5 + f 6 + f 7
+                + f 8 + f 9 + f 10 + f 11 + f 12 + f 13 + f 14 + f 15"
+definition qld6_sum32 :: "(nat \<Rightarrow> real) \<Rightarrow> real" where
+  "qld6_sum32 f = f 0 + f 1 + f 2 + f 3 + f 4 + f 5 + f 6 + f 7
+                + f 8 + f 9 + f 10 + f 11 + f 12 + f 13 + f 14 + f 15
+                + f 16 + f 17 + f 18 + f 19 + f 20 + f 21 + f 22 + f 23
+                + f 24 + f 25 + f 26 + f 27 + f 28 + f 29 + f 30 + f 31"
+
+definition qld6_sd01_ab_idx :: "nat \<Rightarrow> nat" where "qld6_sd01_ab_idx i = i"
+definition qld6_sd01_spec_idx :: "nat \<Rightarrow> nat" where "qld6_sd01_spec_idx i = 0"
+definition qld6_sd01_compose_idx :: "nat \<Rightarrow> nat \<Rightarrow> nat" where "qld6_sd01_compose_idx r s = r"
+
+definition qld6_sd02_ab_idx :: "nat \<Rightarrow> nat" where
+  "qld6_sd02_ab_idx i = 2 * ((i div 4) mod 2) + (i mod 2)"
+definition qld6_sd02_spec_idx :: "nat \<Rightarrow> nat" where
+  "qld6_sd02_spec_idx i = (i div 2) mod 2"
+definition qld6_sd02_compose_idx :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "qld6_sd02_compose_idx r s = 4 * (r div 2) + 2 * (s mod 2) + (r mod 2)"
+
+definition qld6_sd31_ab_idx :: "nat \<Rightarrow> nat" where
+  "qld6_sd31_ab_idx i = 2 * (i mod 2) + ((i div 4) mod 2)"
+definition qld6_sd31_spec_idx :: "nat \<Rightarrow> nat" where
+  "qld6_sd31_spec_idx i = 2 * ((i div 8) mod 2) + ((i div 2) mod 2)"
+definition qld6_sd31_compose_idx :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "qld6_sd31_compose_idx r s = 8 * (s div 2) + 4 * (r mod 2) + 2 * (s mod 2) + (r div 2)"
+
+definition qld6_sd41_ab_idx :: "nat \<Rightarrow> nat" where
+  "qld6_sd41_ab_idx i = 2 * (i mod 2) + ((i div 8) mod 2)"
+definition qld6_sd41_spec_idx :: "nat \<Rightarrow> nat" where
+  "qld6_sd41_spec_idx i = 4 * (i div 16) + 2 * ((i div 4) mod 2) + ((i div 2) mod 2)"
+definition qld6_sd41_compose_idx :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "qld6_sd41_compose_idx r s =
+     16 * (s div 4) + 8 * (r mod 2) + 4 * ((s div 2) mod 2) + 2 * (s mod 2) + (r div 2)"
+
+interpretation qld6_sd2_01: qld6_corder_stage
+  where D = "4" and S = "1" and sumD = "sum4_idx" and sumS = "qld6_sum1"
+    and ab_f = "qld6_sd01_ab_idx" and sp_f = "qld6_sd01_spec_idx" and cp_f = "qld6_sd01_compose_idx"
+proof (unfold_locales)
+  fix i :: nat assume hi: "i < 4"
+  show "qld6_sd01_ab_idx i < 4 \<and> qld6_sd01_spec_idx i < 1
+        \<and> qld6_sd01_compose_idx (qld6_sd01_ab_idx i) (qld6_sd01_spec_idx i) = i"
+    using hi unfolding qld6_sd01_ab_idx_def qld6_sd01_spec_idx_def qld6_sd01_compose_idx_def by simp
+next
+  fix r s :: nat assume hr: "r < 4" and hs: "s < 1"
+  have hs0: "s = 0" using hs by linarith
+  show "qld6_sd01_compose_idx r s < 4 \<and> qld6_sd01_ab_idx (qld6_sd01_compose_idx r s) = r
+        \<and> qld6_sd01_spec_idx (qld6_sd01_compose_idx r s) = s"
+    using hr hs0 unfolding qld6_sd01_ab_idx_def qld6_sd01_spec_idx_def qld6_sd01_compose_idx_def by simp
+next
+  fix f :: "nat \<Rightarrow> real" assume "\<And>k. f k = 0"
+  then show "sum4_idx f = 0" unfolding sum4_idx_def by simp
+next
+  fix f :: "nat \<Rightarrow> real"
+  show "sum4_idx f = sum4_idx (\<lambda>r. qld6_sum1 (\<lambda>s. f (qld6_sd01_compose_idx r s)))"
+    unfolding sum4_idx_def qld6_sum1_def qld6_sd01_compose_idx_def by simp
+next
+  fix f g :: "nat \<Rightarrow> real" assume "\<And>s. s < 1 \<Longrightarrow> f s = g s"
+  then show "qld6_sum1 f = qld6_sum1 g" unfolding qld6_sum1_def by simp
+next
+  fix s0 :: nat and val :: real assume "s0 < 1" then have hc: "s0 = 0" by linarith
+  show "qld6_sum1 (\<lambda>s. if s0 = s then val else 0) = val" unfolding qld6_sum1_def hc by simp
+next
+  fix s0 :: nat and val :: real assume "s0 < 1" then have hc: "s0 = 0" by linarith
+  show "qld6_sum1 (\<lambda>s. if s = s0 then val else 0) = val" unfolding qld6_sum1_def hc by simp
+next
+  fix c :: real and f :: "nat \<Rightarrow> real"
+  show "qld6_sum1 (\<lambda>s. c * f s) = c * qld6_sum1 f" unfolding qld6_sum1_def ..
+next
+  fix f :: "nat \<Rightarrow> real" and x :: real
+  show "qld6_sum1 f * x = qld6_sum1 (\<lambda>s. f s * x)" unfolding qld6_sum1_def ..
+next
+  fix H :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  show "qld6_sum1 (\<lambda>s. sum4_idx (\<lambda>c. H c s)) = sum4_idx (\<lambda>c. qld6_sum1 (\<lambda>s. H c s))"
+    unfolding qld6_sum1_def ..
+qed
+
+interpretation qld6_sd3_02: qld6_corder_stage
+  where D = "8" and S = "2" and sumD = "qld6_sum8" and sumS = "qld6_sum2"
+    and ab_f = "qld6_sd02_ab_idx" and sp_f = "qld6_sd02_spec_idx" and cp_f = "qld6_sd02_compose_idx"
+proof (unfold_locales)
+  fix i :: nat assume hi: "i < 8"
+  have hc: "i = 0 \<or> i = 1 \<or> i = 2 \<or> i = 3 \<or> i = 4 \<or> i = 5 \<or> i = 6 \<or> i = 7" using hi by linarith
+  show "qld6_sd02_ab_idx i < 4 \<and> qld6_sd02_spec_idx i < 2
+        \<and> qld6_sd02_compose_idx (qld6_sd02_ab_idx i) (qld6_sd02_spec_idx i) = i"
+    using hc by (elim disjE) (simp_all add: qld6_sd02_ab_idx_def qld6_sd02_spec_idx_def qld6_sd02_compose_idx_def)
+next
+  fix r s :: nat assume hr: "r < 4" and hs: "s < 2"
+  have hrc: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using hr by linarith
+  have hsc: "s = 0 \<or> s = 1" using hs by linarith
+  show "qld6_sd02_compose_idx r s < 8 \<and> qld6_sd02_ab_idx (qld6_sd02_compose_idx r s) = r
+        \<and> qld6_sd02_spec_idx (qld6_sd02_compose_idx r s) = s"
+    using hrc hsc by (elim disjE) (simp_all add: qld6_sd02_ab_idx_def qld6_sd02_spec_idx_def qld6_sd02_compose_idx_def)
+next
+  fix f :: "nat \<Rightarrow> real" assume "\<And>k. f k = 0"
+  then show "qld6_sum8 f = 0" unfolding qld6_sum8_def by simp
+next
+  fix f :: "nat \<Rightarrow> real"
+  show "qld6_sum8 f = sum4_idx (\<lambda>r. qld6_sum2 (\<lambda>s. f (qld6_sd02_compose_idx r s)))"
+    unfolding qld6_sum8_def sum4_idx_def qld6_sum2_def qld6_sd02_compose_idx_def
+    by (simp add: qld6_f_suc23 ac_simps)
+next
+  fix f g :: "nat \<Rightarrow> real" assume "\<And>s. s < 2 \<Longrightarrow> f s = g s"
+  then show "qld6_sum2 f = qld6_sum2 g" unfolding qld6_sum2_def by simp
+next
+  fix s0 :: nat and val :: real assume "s0 < 2" then have hc: "s0 = 0 \<or> s0 = 1" by linarith
+  show "qld6_sum2 (\<lambda>s. if s0 = s then val else 0) = val"
+    using hc by (elim disjE) (simp_all add: qld6_sum2_def)
+next
+  fix s0 :: nat and val :: real assume "s0 < 2" then have hc: "s0 = 0 \<or> s0 = 1" by linarith
+  show "qld6_sum2 (\<lambda>s. if s = s0 then val else 0) = val"
+    using hc by (elim disjE) (simp_all add: qld6_sum2_def)
+next
+  fix c :: real and f :: "nat \<Rightarrow> real"
+  show "qld6_sum2 (\<lambda>s. c * f s) = c * qld6_sum2 f"
+    unfolding qld6_sum2_def by (simp only: distrib_left)
+next
+  fix f :: "nat \<Rightarrow> real" and x :: real
+  show "qld6_sum2 f * x = qld6_sum2 (\<lambda>s. f s * x)"
+    unfolding qld6_sum2_def by (simp only: distrib_right)
+next
+  fix H :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  show "qld6_sum2 (\<lambda>s. sum4_idx (\<lambda>c. H c s)) = sum4_idx (\<lambda>c. qld6_sum2 (\<lambda>s. H c s))"
+    unfolding qld6_sum2_def sum4_idx_def by (simp only: add.assoc add.commute add.left_commute)
+qed
+
+interpretation qld6_sd4_31: qld6_corder_stage
+  where D = "16" and S = "4" and sumD = "qld6_sum16" and sumS = "sum4_idx"
+    and ab_f = "qld6_sd31_ab_idx" and sp_f = "qld6_sd31_spec_idx" and cp_f = "qld6_sd31_compose_idx"
+proof (unfold_locales)
+  fix i :: nat assume hi: "i < 16"
+  have h8: "i < 8 \<or> 8 \<le> i" by linarith
+  show "qld6_sd31_ab_idx i < 4 \<and> qld6_sd31_spec_idx i < 4
+        \<and> qld6_sd31_compose_idx (qld6_sd31_ab_idx i) (qld6_sd31_spec_idx i) = i"
+  proof (rule disjE[OF h8])
+    assume "i < 8"
+    then have "i = 0 \<or> i = 1 \<or> i = 2 \<or> i = 3 \<or> i = 4 \<or> i = 5 \<or> i = 6 \<or> i = 7" by linarith
+    then show ?thesis
+      by (elim disjE) (simp_all add: qld6_sd31_ab_idx_def qld6_sd31_spec_idx_def qld6_sd31_compose_idx_def)
+  next
+    assume "8 \<le> i"
+    then have "i = 8 \<or> i = 9 \<or> i = 10 \<or> i = 11 \<or> i = 12 \<or> i = 13 \<or> i = 14 \<or> i = 15"
+      using hi by linarith
+    then show ?thesis
+      by (elim disjE) (simp_all add: qld6_sd31_ab_idx_def qld6_sd31_spec_idx_def qld6_sd31_compose_idx_def)
+  qed
+next
+  fix r s :: nat assume hr: "r < 4" and hs: "s < 4"
+  have hrc: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using hr by linarith
+  have hsc: "s = 0 \<or> s = 1 \<or> s = 2 \<or> s = 3" using hs by linarith
+  show "qld6_sd31_compose_idx r s < 16 \<and> qld6_sd31_ab_idx (qld6_sd31_compose_idx r s) = r
+        \<and> qld6_sd31_spec_idx (qld6_sd31_compose_idx r s) = s"
+    using hrc hsc
+    by (elim disjE) (simp_all add: qld6_sd31_ab_idx_def qld6_sd31_spec_idx_def qld6_sd31_compose_idx_def)
+next
+  fix f :: "nat \<Rightarrow> real" assume "\<And>k. f k = 0"
+  then show "qld6_sum16 f = 0" unfolding qld6_sum16_def by simp
+next
+  fix f :: "nat \<Rightarrow> real"
+  show "qld6_sum16 f = sum4_idx (\<lambda>r. sum4_idx (\<lambda>s. f (qld6_sd31_compose_idx r s)))"
+    unfolding qld6_sum16_def sum4_idx_def qld6_sd31_compose_idx_def
+    by (simp add: qld6_f_suc23 ac_simps)
+next
+  fix f g :: "nat \<Rightarrow> real" assume "\<And>s. s < 4 \<Longrightarrow> f s = g s"
+  then show "sum4_idx f = sum4_idx g" unfolding sum4_idx_def by simp
+next
+  fix s0 :: nat and val :: real assume "s0 < 4"
+  then have hc: "s0 = 0 \<or> s0 = 1 \<or> s0 = 2 \<or> s0 = 3" by linarith
+  show "sum4_idx (\<lambda>s. if s0 = s then val else 0) = val"
+    using hc by (elim disjE) (simp_all add: sum4_idx_def)
+next
+  fix s0 :: nat and val :: real assume "s0 < 4"
+  then have hc: "s0 = 0 \<or> s0 = 1 \<or> s0 = 2 \<or> s0 = 3" by linarith
+  show "sum4_idx (\<lambda>s. if s = s0 then val else 0) = val"
+    using hc by (elim disjE) (simp_all add: sum4_idx_def)
+next
+  fix c :: real and f :: "nat \<Rightarrow> real"
+  show "sum4_idx (\<lambda>s. c * f s) = c * sum4_idx f"
+    unfolding sum4_idx_def by (simp only: distrib_left)
+next
+  fix f :: "nat \<Rightarrow> real" and x :: real
+  show "sum4_idx f * x = sum4_idx (\<lambda>s. f s * x)"
+    unfolding sum4_idx_def by (simp only: distrib_right)
+next
+  fix H :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  show "sum4_idx (\<lambda>s. sum4_idx (\<lambda>c. H c s)) = sum4_idx (\<lambda>c. sum4_idx (\<lambda>s. H c s))"
+    unfolding sum4_idx_def by (simp only: add.assoc add.commute add.left_commute)
+qed
+
+interpretation qld6_sd5_41: qld6_corder_stage
+  where D = "32" and S = "8" and sumD = "qld6_sum32" and sumS = "qld6_sum8"
+    and ab_f = "qld6_sd41_ab_idx" and sp_f = "qld6_sd41_spec_idx" and cp_f = "qld6_sd41_compose_idx"
+proof (unfold_locales)
+  fix i :: nat assume hi: "i < 32"
+  have h16: "i < 16 \<or> 16 \<le> i" by linarith
+  show "qld6_sd41_ab_idx i < 4 \<and> qld6_sd41_spec_idx i < 8
+        \<and> qld6_sd41_compose_idx (qld6_sd41_ab_idx i) (qld6_sd41_spec_idx i) = i"
+  proof (rule disjE[OF h16])
+    assume h_lt16: "i < 16"
+    have h08: "i < 8 \<or> 8 \<le> i" by linarith
+    show ?thesis
+    proof (rule disjE[OF h08])
+      assume "i < 8"
+      then have "i = 0 \<or> i = 1 \<or> i = 2 \<or> i = 3 \<or> i = 4 \<or> i = 5 \<or> i = 6 \<or> i = 7" by linarith
+      then show ?thesis
+        by (elim disjE) (simp_all add: qld6_sd41_ab_idx_def qld6_sd41_spec_idx_def qld6_sd41_compose_idx_def)
+    next
+      assume "8 \<le> i"
+      then have "i = 8 \<or> i = 9 \<or> i = 10 \<or> i = 11 \<or> i = 12 \<or> i = 13 \<or> i = 14 \<or> i = 15"
+        using h_lt16 by linarith
+      then show ?thesis
+        by (elim disjE) (simp_all add: qld6_sd41_ab_idx_def qld6_sd41_spec_idx_def qld6_sd41_compose_idx_def)
+    qed
+  next
+    assume h_ge16: "16 \<le> i"
+    have h24: "i < 24 \<or> 24 \<le> i" by linarith
+    show ?thesis
+    proof (rule disjE[OF h24])
+      assume "i < 24"
+      then have "i = 16 \<or> i = 17 \<or> i = 18 \<or> i = 19 \<or> i = 20 \<or> i = 21 \<or> i = 22 \<or> i = 23"
+        using h_ge16 by linarith
+      then show ?thesis
+        by (elim disjE) (simp_all add: qld6_sd41_ab_idx_def qld6_sd41_spec_idx_def qld6_sd41_compose_idx_def)
+    next
+      assume "24 \<le> i"
+      then have "i = 24 \<or> i = 25 \<or> i = 26 \<or> i = 27 \<or> i = 28 \<or> i = 29 \<or> i = 30 \<or> i = 31"
+        using hi by linarith
+      then show ?thesis
+        by (elim disjE) (simp_all add: qld6_sd41_ab_idx_def qld6_sd41_spec_idx_def qld6_sd41_compose_idx_def)
+    qed
+  qed
+next
+  fix r s :: nat assume hr: "r < 4" and hs: "s < 8"
+  have hrc: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using hr by linarith
+  have hsc: "s = 0 \<or> s = 1 \<or> s = 2 \<or> s = 3 \<or> s = 4 \<or> s = 5 \<or> s = 6 \<or> s = 7" using hs by linarith
+  show "qld6_sd41_compose_idx r s < 32 \<and> qld6_sd41_ab_idx (qld6_sd41_compose_idx r s) = r
+        \<and> qld6_sd41_spec_idx (qld6_sd41_compose_idx r s) = s"
+    using hrc hsc
+    by (elim disjE) (simp_all add: qld6_sd41_ab_idx_def qld6_sd41_spec_idx_def qld6_sd41_compose_idx_def)
+next
+  fix f :: "nat \<Rightarrow> real" assume "\<And>k. f k = 0"
+  then show "qld6_sum32 f = 0" unfolding qld6_sum32_def by simp
+next
+  fix f :: "nat \<Rightarrow> real"
+  show "qld6_sum32 f = sum4_idx (\<lambda>r. qld6_sum8 (\<lambda>s. f (qld6_sd41_compose_idx r s)))"
+    unfolding qld6_sum32_def sum4_idx_def qld6_sum8_def qld6_sd41_compose_idx_def
+    by (simp add: qld6_f_suc23 ac_simps)
+next
+  fix f g :: "nat \<Rightarrow> real" assume "\<And>s. s < 8 \<Longrightarrow> f s = g s"
+  then show "qld6_sum8 f = qld6_sum8 g" unfolding qld6_sum8_def by simp
+next
+  fix s0 :: nat and val :: real assume "s0 < 8"
+  then have hc: "s0 = 0 \<or> s0 = 1 \<or> s0 = 2 \<or> s0 = 3 \<or> s0 = 4 \<or> s0 = 5 \<or> s0 = 6 \<or> s0 = 7" by linarith
+  show "qld6_sum8 (\<lambda>s. if s0 = s then val else 0) = val"
+    using hc by (elim disjE) (simp_all add: qld6_sum8_def)
+next
+  fix s0 :: nat and val :: real assume "s0 < 8"
+  then have hc: "s0 = 0 \<or> s0 = 1 \<or> s0 = 2 \<or> s0 = 3 \<or> s0 = 4 \<or> s0 = 5 \<or> s0 = 6 \<or> s0 = 7" by linarith
+  show "qld6_sum8 (\<lambda>s. if s = s0 then val else 0) = val"
+    using hc by (elim disjE) (simp_all add: qld6_sum8_def)
+next
+  fix c :: real and f :: "nat \<Rightarrow> real"
+  show "qld6_sum8 (\<lambda>s. c * f s) = c * qld6_sum8 f"
+    unfolding qld6_sum8_def by (simp only: distrib_left)
+next
+  fix f :: "nat \<Rightarrow> real" and x :: real
+  show "qld6_sum8 f * x = qld6_sum8 (\<lambda>s. f s * x)"
+    unfolding qld6_sum8_def by (simp only: distrib_right)
+next
+  fix H :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  show "qld6_sum8 (\<lambda>s. sum4_idx (\<lambda>c. H c s)) = sum4_idx (\<lambda>c. qld6_sum8 (\<lambda>s. H c s))"
+    unfolding qld6_sum8_def sum4_idx_def by (simp only: add.assoc add.commute add.left_commute)
+qed
+
+
+(* =========================================================================
+   BAUSTEIN 1B: EXPLIZITE SCHRITTWEISE REDUKTIONS-KASKADE N=5 -> N=4 -> N=3 -> N=2
+   (32x32 -> 16x16 -> 8x8 -> 4x4, Python: `_reduziere_isabelle_leiter_n5_auf_n2`)
+   ========================================================================= *)
+
+definition qld6_embed_s4_b1 :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "qld6_embed_s4_b1 s4 b1 = 4 * (s4 div 2) + 2 * (b1 mod 2) + (s4 mod 2)"
+
+definition qld6_embed_s3_b2 :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "qld6_embed_s3_b2 s3 b2 = 2 * (b2 mod 2) + (s3 mod 2)"
+
+lemma qld6_sum8_rearr_5_to_4:
+  fixes f :: "nat \<Rightarrow> real"
+  shows "sum4_idx (\<lambda>s4. qld6_sum2 (\<lambda>b1. f (qld6_embed_s4_b1 s4 b1))) = qld6_sum8 f"
+proof -
+  have e00: "qld6_embed_s4_b1 0 0 = 0"
+    and e01: "qld6_embed_s4_b1 0 1 = 2"
+    and e10: "qld6_embed_s4_b1 1 0 = 1"
+    and e11: "qld6_embed_s4_b1 1 1 = 3"
+    and e20: "qld6_embed_s4_b1 2 0 = 4"
+    and e21: "qld6_embed_s4_b1 2 1 = 6"
+    and e30: "qld6_embed_s4_b1 3 0 = 5"
+    and e31: "qld6_embed_s4_b1 3 1 = 7"
+    unfolding qld6_embed_s4_b1_def by simp_all
+  show ?thesis
+    unfolding sum4_idx_def qld6_sum2_def qld6_sum8_def
+              e00 e01 e10 e11 e20 e21 e30 e31
+    by (simp only: add.assoc add.commute add.left_commute)
+qed
+
+lemma qld6_sum4_rearr_4_to_3:
+  fixes f :: "nat \<Rightarrow> real"
+  shows "qld6_sum2 (\<lambda>s3. qld6_sum2 (\<lambda>b2. f (qld6_embed_s3_b2 s3 b2))) = sum4_idx f"
+proof -
+  have e00: "qld6_embed_s3_b2 0 0 = 0"
+    and e01: "qld6_embed_s3_b2 0 1 = 2"
+    and e10: "qld6_embed_s3_b2 1 0 = 1"
+    and e11: "qld6_embed_s3_b2 1 1 = 3"
+    unfolding qld6_embed_s3_b2_def by simp_all
+  show ?thesis
+    unfolding qld6_sum2_def sum4_idx_def e00 e01 e10 e11
+    by (simp only: add.assoc add.commute add.left_commute)
+qed
+
+definition qld6_step_ptrace_5_to_4 ::
+  "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real)"
+where
+  "qld6_step_ptrace_5_to_4 RD32 i4 j4 =
+     (if i4 < 16 \<and> j4 < 16
+      then qld6_sum2 (\<lambda>b1.
+             RD32 (qld6_sd41_compose_idx (qld6_sd31_ab_idx i4)
+                     (qld6_embed_s4_b1 (qld6_sd31_spec_idx i4) b1))
+                  (qld6_sd41_compose_idx (qld6_sd31_ab_idx j4)
+                     (qld6_embed_s4_b1 (qld6_sd31_spec_idx j4) b1)))
+      else 0)"
+
+definition qld6_step_ptrace_4_to_3 ::
+  "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real)"
+where
+  "qld6_step_ptrace_4_to_3 RD16 i3 j3 =
+     (if i3 < 8 \<and> j3 < 8
+      then qld6_sum2 (\<lambda>b2.
+             RD16 (qld6_sd31_compose_idx (qld6_sd02_ab_idx i3)
+                     (qld6_embed_s3_b2 (qld6_sd02_spec_idx i3) b2))
+                  (qld6_sd31_compose_idx (qld6_sd02_ab_idx j3)
+                     (qld6_embed_s3_b2 (qld6_sd02_spec_idx j3) b2)))
+      else 0)"
+
+definition qld6_step_ptrace_3_to_2 ::
+  "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> mat4_real"
+where
+  "qld6_step_ptrace_3_to_2 RD8 r c =
+     (if r < 4 \<and> c < 4
+      then qld6_sum2 (\<lambda>s3. RD8 (qld6_sd02_compose_idx r s3) (qld6_sd02_compose_idx c s3))
+      else 0)"
+
+definition qld6_cascade_n5_to_n2 ::
+  "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> mat4_real"
+where
+  "qld6_cascade_n5_to_n2 RD32 =
+     qld6_step_ptrace_3_to_2
+       (qld6_step_ptrace_4_to_3
+         (qld6_step_ptrace_5_to_4 RD32))"
+
+lemma qld6_ptrace_step_5_to_4_commutes:
+  fixes RD32 :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  shows "qld6_sd4_31.qld6_ptrace_AB (qld6_step_ptrace_5_to_4 RD32)
+         = qld6_sd5_41.qld6_ptrace_AB RD32"
+proof (rule ext, rule ext)
+  fix r c :: nat
+  show "qld6_sd4_31.qld6_ptrace_AB (qld6_step_ptrace_5_to_4 RD32) r c
+        = qld6_sd5_41.qld6_ptrace_AB RD32 r c"
+  proof (cases "r < 4 \<and> c < 4")
+    case True
+    have hr: "r < 4" and hc: "c < 4" using True by simp_all
+    have h_cell:
+      "\<And>s4. s4 < 4 \<Longrightarrow>
+         qld6_step_ptrace_5_to_4 RD32
+           (qld6_sd31_compose_idx r s4) (qld6_sd31_compose_idx c s4)
+         = qld6_sum2 (\<lambda>b1.
+             RD32 (qld6_sd41_compose_idx r (qld6_embed_s4_b1 s4 b1))
+                  (qld6_sd41_compose_idx c (qld6_embed_s4_b1 s4 b1)))"
+    proof -
+      fix s4 :: nat assume hs4: "s4 < 4"
+      have hi: "qld6_sd31_compose_idx r s4 < 16
+                \<and> qld6_sd31_ab_idx (qld6_sd31_compose_idx r s4) = r
+                \<and> qld6_sd31_spec_idx (qld6_sd31_compose_idx r s4) = s4"
+        by (rule qld6_sd4_31.h_from_pair[OF hr hs4])
+      have hj: "qld6_sd31_compose_idx c s4 < 16
+                \<and> qld6_sd31_ab_idx (qld6_sd31_compose_idx c s4) = c
+                \<and> qld6_sd31_spec_idx (qld6_sd31_compose_idx c s4) = s4"
+        by (rule qld6_sd4_31.h_from_pair[OF hc hs4])
+      have hij_lt: "qld6_sd31_compose_idx r s4 < 16 \<and> qld6_sd31_compose_idx c s4 < 16"
+        using hi hj by simp
+      have hi_ab: "qld6_sd31_ab_idx (qld6_sd31_compose_idx r s4) = r"
+        and hi_sp: "qld6_sd31_spec_idx (qld6_sd31_compose_idx r s4) = s4"
+        using hi by simp_all
+      have hj_ab: "qld6_sd31_ab_idx (qld6_sd31_compose_idx c s4) = c"
+        and hj_sp: "qld6_sd31_spec_idx (qld6_sd31_compose_idx c s4) = s4"
+        using hj by simp_all
+      have "qld6_step_ptrace_5_to_4 RD32
+              (qld6_sd31_compose_idx r s4) (qld6_sd31_compose_idx c s4)
+            = qld6_sum2 (\<lambda>b1.
+                RD32 (qld6_sd41_compose_idx
+                        (qld6_sd31_ab_idx (qld6_sd31_compose_idx r s4))
+                        (qld6_embed_s4_b1 (qld6_sd31_spec_idx (qld6_sd31_compose_idx r s4)) b1))
+                     (qld6_sd41_compose_idx
+                        (qld6_sd31_ab_idx (qld6_sd31_compose_idx c s4))
+                        (qld6_embed_s4_b1 (qld6_sd31_spec_idx (qld6_sd31_compose_idx c s4)) b1)))"
+        unfolding qld6_step_ptrace_5_to_4_def by (rule if_P[OF hij_lt])
+      also have "... = qld6_sum2 (\<lambda>b1.
+                         RD32 (qld6_sd41_compose_idx r (qld6_embed_s4_b1 s4 b1))
+                              (qld6_sd41_compose_idx c (qld6_embed_s4_b1 s4 b1)))"
+        unfolding hi_ab hi_sp hj_ab hj_sp ..
+      finally show "qld6_step_ptrace_5_to_4 RD32
+                      (qld6_sd31_compose_idx r s4) (qld6_sd31_compose_idx c s4)
+                    = qld6_sum2 (\<lambda>b1.
+                        RD32 (qld6_sd41_compose_idx r (qld6_embed_s4_b1 s4 b1))
+                             (qld6_sd41_compose_idx c (qld6_embed_s4_b1 s4 b1)))" .
+    qed
+    have h_lhs:
+      "qld6_sd4_31.qld6_ptrace_AB (qld6_step_ptrace_5_to_4 RD32) r c
+       = sum4_idx (\<lambda>s4. qld6_step_ptrace_5_to_4 RD32
+                          (qld6_sd31_compose_idx r s4) (qld6_sd31_compose_idx c s4))"
+      unfolding qld6_sd4_31.qld6_ptrace_AB_def by (rule if_P[OF True])
+    have h_rhs:
+      "qld6_sd5_41.qld6_ptrace_AB RD32 r c
+       = qld6_sum8 (\<lambda>s5. RD32 (qld6_sd41_compose_idx r s5) (qld6_sd41_compose_idx c s5))"
+      unfolding qld6_sd5_41.qld6_ptrace_AB_def by (rule if_P[OF True])
+    have "qld6_sd4_31.qld6_ptrace_AB (qld6_step_ptrace_5_to_4 RD32) r c
+          = sum4_idx (\<lambda>s4. qld6_sum2 (\<lambda>b1.
+              RD32 (qld6_sd41_compose_idx r (qld6_embed_s4_b1 s4 b1))
+                   (qld6_sd41_compose_idx c (qld6_embed_s4_b1 s4 b1))))"
+      unfolding h_lhs by (rule qld6_sd4_31.h_sumS_cong[OF h_cell])
+    also have "... = qld6_sum8 (\<lambda>s5. RD32 (qld6_sd41_compose_idx r s5) (qld6_sd41_compose_idx c s5))"
+      by (rule qld6_sum8_rearr_5_to_4)
+    also have "... = qld6_sd5_41.qld6_ptrace_AB RD32 r c"
+      unfolding h_rhs ..
+    finally show ?thesis .
+  next
+    case False
+    have hl: "qld6_sd4_31.qld6_ptrace_AB (qld6_step_ptrace_5_to_4 RD32) r c = 0"
+      unfolding qld6_sd4_31.qld6_ptrace_AB_def by (rule if_not_P[OF False])
+    have hr0: "qld6_sd5_41.qld6_ptrace_AB RD32 r c = 0"
+      unfolding qld6_sd5_41.qld6_ptrace_AB_def by (rule if_not_P[OF False])
+    show ?thesis unfolding hl hr0 ..
+  qed
+qed
+
+lemma qld6_ptrace_step_4_to_3_commutes:
+  fixes RD16 :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  shows "qld6_sd3_02.qld6_ptrace_AB (qld6_step_ptrace_4_to_3 RD16)
+         = qld6_sd4_31.qld6_ptrace_AB RD16"
+proof (rule ext, rule ext)
+  fix r c :: nat
+  show "qld6_sd3_02.qld6_ptrace_AB (qld6_step_ptrace_4_to_3 RD16) r c
+        = qld6_sd4_31.qld6_ptrace_AB RD16 r c"
+  proof (cases "r < 4 \<and> c < 4")
+    case True
+    have hr: "r < 4" and hc: "c < 4" using True by simp_all
+    have h_cell:
+      "\<And>s3. s3 < 2 \<Longrightarrow>
+         qld6_step_ptrace_4_to_3 RD16
+           (qld6_sd02_compose_idx r s3) (qld6_sd02_compose_idx c s3)
+         = qld6_sum2 (\<lambda>b2.
+             RD16 (qld6_sd31_compose_idx r (qld6_embed_s3_b2 s3 b2))
+                  (qld6_sd31_compose_idx c (qld6_embed_s3_b2 s3 b2)))"
+    proof -
+      fix s3 :: nat assume hs3: "s3 < 2"
+      have hi: "qld6_sd02_compose_idx r s3 < 8
+                \<and> qld6_sd02_ab_idx (qld6_sd02_compose_idx r s3) = r
+                \<and> qld6_sd02_spec_idx (qld6_sd02_compose_idx r s3) = s3"
+        by (rule qld6_sd3_02.h_from_pair[OF hr hs3])
+      have hj: "qld6_sd02_compose_idx c s3 < 8
+                \<and> qld6_sd02_ab_idx (qld6_sd02_compose_idx c s3) = c
+                \<and> qld6_sd02_spec_idx (qld6_sd02_compose_idx c s3) = s3"
+        by (rule qld6_sd3_02.h_from_pair[OF hc hs3])
+      have hij_lt: "qld6_sd02_compose_idx r s3 < 8 \<and> qld6_sd02_compose_idx c s3 < 8"
+        using hi hj by simp
+      have hi_ab: "qld6_sd02_ab_idx (qld6_sd02_compose_idx r s3) = r"
+        and hi_sp: "qld6_sd02_spec_idx (qld6_sd02_compose_idx r s3) = s3"
+        using hi by simp_all
+      have hj_ab: "qld6_sd02_ab_idx (qld6_sd02_compose_idx c s3) = c"
+        and hj_sp: "qld6_sd02_spec_idx (qld6_sd02_compose_idx c s3) = s3"
+        using hj by simp_all
+      have "qld6_step_ptrace_4_to_3 RD16
+              (qld6_sd02_compose_idx r s3) (qld6_sd02_compose_idx c s3)
+            = qld6_sum2 (\<lambda>b2.
+                RD16 (qld6_sd31_compose_idx
+                        (qld6_sd02_ab_idx (qld6_sd02_compose_idx r s3))
+                        (qld6_embed_s3_b2 (qld6_sd02_spec_idx (qld6_sd02_compose_idx r s3)) b2))
+                     (qld6_sd31_compose_idx
+                        (qld6_sd02_ab_idx (qld6_sd02_compose_idx c s3))
+                        (qld6_embed_s3_b2 (qld6_sd02_spec_idx (qld6_sd02_compose_idx c s3)) b2)))"
+        unfolding qld6_step_ptrace_4_to_3_def by (rule if_P[OF hij_lt])
+      also have "... = qld6_sum2 (\<lambda>b2.
+                         RD16 (qld6_sd31_compose_idx r (qld6_embed_s3_b2 s3 b2))
+                              (qld6_sd31_compose_idx c (qld6_embed_s3_b2 s3 b2)))"
+        unfolding hi_ab hi_sp hj_ab hj_sp ..
+      finally show "qld6_step_ptrace_4_to_3 RD16
+                      (qld6_sd02_compose_idx r s3) (qld6_sd02_compose_idx c s3)
+                    = qld6_sum2 (\<lambda>b2.
+                        RD16 (qld6_sd31_compose_idx r (qld6_embed_s3_b2 s3 b2))
+                             (qld6_sd31_compose_idx c (qld6_embed_s3_b2 s3 b2)))" .
+    qed
+    have h_lhs:
+      "qld6_sd3_02.qld6_ptrace_AB (qld6_step_ptrace_4_to_3 RD16) r c
+       = qld6_sum2 (\<lambda>s3. qld6_step_ptrace_4_to_3 RD16
+                           (qld6_sd02_compose_idx r s3) (qld6_sd02_compose_idx c s3))"
+      unfolding qld6_sd3_02.qld6_ptrace_AB_def by (rule if_P[OF True])
+    have h_rhs:
+      "qld6_sd4_31.qld6_ptrace_AB RD16 r c
+       = sum4_idx (\<lambda>s4. RD16 (qld6_sd31_compose_idx r s4) (qld6_sd31_compose_idx c s4))"
+      unfolding qld6_sd4_31.qld6_ptrace_AB_def by (rule if_P[OF True])
+    have "qld6_sd3_02.qld6_ptrace_AB (qld6_step_ptrace_4_to_3 RD16) r c
+          = qld6_sum2 (\<lambda>s3. qld6_sum2 (\<lambda>b2.
+              RD16 (qld6_sd31_compose_idx r (qld6_embed_s3_b2 s3 b2))
+                   (qld6_sd31_compose_idx c (qld6_embed_s3_b2 s3 b2))))"
+      unfolding h_lhs by (rule qld6_sd3_02.h_sumS_cong[OF h_cell])
+    also have "... = sum4_idx (\<lambda>s4. RD16 (qld6_sd31_compose_idx r s4) (qld6_sd31_compose_idx c s4))"
+      by (rule qld6_sum4_rearr_4_to_3)
+    also have "... = qld6_sd4_31.qld6_ptrace_AB RD16 r c"
+      unfolding h_rhs ..
+    finally show ?thesis .
+  next
+    case False
+    have hl: "qld6_sd3_02.qld6_ptrace_AB (qld6_step_ptrace_4_to_3 RD16) r c = 0"
+      unfolding qld6_sd3_02.qld6_ptrace_AB_def by (rule if_not_P[OF False])
+    have hr0: "qld6_sd4_31.qld6_ptrace_AB RD16 r c = 0"
+      unfolding qld6_sd4_31.qld6_ptrace_AB_def by (rule if_not_P[OF False])
+    show ?thesis unfolding hl hr0 ..
+  qed
+qed
+
+lemma qld6_ptrace_step_3_to_2_eq:
+  fixes RD8 :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  shows "qld6_step_ptrace_3_to_2 RD8 = qld6_sd3_02.qld6_ptrace_AB RD8"
+  by (rule ext, rule ext)
+     (simp add: qld6_step_ptrace_3_to_2_def qld6_sd3_02.qld6_ptrace_AB_def)
+
+lemma qld6_sd2_01_ptrace_outside_zero_id:
+  fixes Rho4 :: mat4_real
+  assumes h_out: "\<And>r c. \<not> (r < 4 \<and> c < 4) \<Longrightarrow> Rho4 r c = 0"
+  shows "qld6_sd2_01.qld6_ptrace_AB Rho4 = Rho4"
+proof (rule ext, rule ext)
+  fix r c :: nat
+  show "qld6_sd2_01.qld6_ptrace_AB Rho4 r c = Rho4 r c"
+  proof (cases "r < 4 \<and> c < 4")
+    case True
+    have "qld6_sd2_01.qld6_ptrace_AB Rho4 r c
+          = qld6_sum1 (\<lambda>s. Rho4 (qld6_sd01_compose_idx r s) (qld6_sd01_compose_idx c s))"
+      unfolding qld6_sd2_01.qld6_ptrace_AB_def by (rule if_P[OF True])
+    also have "... = Rho4 r c"
+      unfolding qld6_sum1_def qld6_sd01_compose_idx_def ..
+    finally show ?thesis .
+  next
+    case False
+    have hl: "qld6_sd2_01.qld6_ptrace_AB Rho4 r c = 0"
+      unfolding qld6_sd2_01.qld6_ptrace_AB_def by (rule if_not_P[OF False])
+    have hr0: "Rho4 r c = 0"
+      by (rule h_out[OF False])
+    show ?thesis unfolding hl hr0 ..
+  qed
+qed
+
+theorem qld6_n5_to_n2_stepwise_cascade_and_expect_invariance:
+  fixes RD32 :: "nat \<Rightarrow> nat \<Rightarrow> real" and M :: mat4_real
+  defines "RD16 \<equiv> qld6_step_ptrace_5_to_4 RD32"
+    and "RD8 \<equiv> qld6_step_ptrace_4_to_3 (qld6_step_ptrace_5_to_4 RD32)"
+    and "Rho4 \<equiv> qld6_cascade_n5_to_n2 RD32"
+  shows "Rho4 = qld6_sd5_41.qld6_ptrace_AB RD32"
+    and "qld6_sd5_41.qld6_matD_expect RD32 (qld6_sd5_41.qld6_lift_AB M)
+         = mat4_expect Rho4 M"
+    and "qld6_sd4_31.qld6_matD_expect RD16 (qld6_sd4_31.qld6_lift_AB M)
+         = mat4_expect Rho4 M"
+    and "qld6_sd3_02.qld6_matD_expect RD8 (qld6_sd3_02.qld6_lift_AB M)
+         = mat4_expect Rho4 M"
+    and "qld6_sd2_01.qld6_matD_expect Rho4 (qld6_sd2_01.qld6_lift_AB M)
+         = mat4_expect Rho4 M"
+proof -
+  have "Rho4 = qld6_sd3_02.qld6_ptrace_AB (qld6_step_ptrace_4_to_3 (qld6_step_ptrace_5_to_4 RD32))"
+    unfolding Rho4_def qld6_cascade_n5_to_n2_def qld6_ptrace_step_3_to_2_eq ..
+  also have "... = qld6_sd4_31.qld6_ptrace_AB (qld6_step_ptrace_5_to_4 RD32)"
+    by (rule qld6_ptrace_step_4_to_3_commutes)
+  also have "... = qld6_sd5_41.qld6_ptrace_AB RD32"
+    by (rule qld6_ptrace_step_5_to_4_commutes)
+  finally show h_casc: "Rho4 = qld6_sd5_41.qld6_ptrace_AB RD32" .
+
+  show "qld6_sd5_41.qld6_matD_expect RD32 (qld6_sd5_41.qld6_lift_AB M) = mat4_expect Rho4 M"
+    unfolding qld6_sd5_41.qld6_expect_and_ptrace_reduction(1) h_casc ..
+
+  have h_p16: "qld6_sd4_31.qld6_ptrace_AB RD16 = Rho4"
+    unfolding RD16_def qld6_ptrace_step_5_to_4_commutes h_casc ..
+  show "qld6_sd4_31.qld6_matD_expect RD16 (qld6_sd4_31.qld6_lift_AB M) = mat4_expect Rho4 M"
+    unfolding qld6_sd4_31.qld6_expect_and_ptrace_reduction(1) h_p16 ..
+
+  have h_p8: "qld6_sd3_02.qld6_ptrace_AB RD8 = Rho4"
+    unfolding RD8_def qld6_ptrace_step_4_to_3_commutes qld6_ptrace_step_5_to_4_commutes h_casc ..
+  show "qld6_sd3_02.qld6_matD_expect RD8 (qld6_sd3_02.qld6_lift_AB M) = mat4_expect Rho4 M"
+    unfolding qld6_sd3_02.qld6_expect_and_ptrace_reduction(1) h_p8 ..
+
+  have h_out4: "\<And>r c. \<not> (r < 4 \<and> c < 4) \<Longrightarrow> Rho4 r c = 0"
+  proof -
+    fix r c :: nat assume h_nc: "\<not> (r < 4 \<and> c < 4)"
+    show "Rho4 r c = 0"
+      unfolding h_casc qld6_sd5_41.qld6_ptrace_AB_def
+      by (rule if_not_P[OF h_nc])
+  qed
+  have h_p4: "qld6_sd2_01.qld6_ptrace_AB Rho4 = Rho4"
+    by (rule qld6_sd2_01_ptrace_outside_zero_id[OF h_out4])
+  show "qld6_sd2_01.qld6_matD_expect Rho4 (qld6_sd2_01.qld6_lift_AB M) = mat4_expect Rho4 M"
+    unfolding qld6_sd2_01.qld6_expect_and_ptrace_reduction(1) h_p4 ..
+qed
+
+
+(* =========================================================================
+   BAUSTEIN 1C: REDUNDANZFREIER 10-REGISTER-QUDIT-RAUM (21.120 = 4 x 5.280
+   = 32 x 660), ZWEISTUFIGE BAD+LEITER-REDUKTION & 33-GRIN-PARTITION
+   ========================================================================= *)
+
+definition qld6_mid7_qudit_dim :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "qld6_mid7_qudit_dim d_fock d_oam d_sam = 16 * d_fock * d_oam * d_sam"
+
+definition qld6_spec_qudit_dim :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "qld6_spec_qudit_dim d_fock d_oam d_sam = 32 * d_fock * d_oam * d_sam"
+
+definition qld6_ten_reg_qudit_dim :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "qld6_ten_reg_qudit_dim d_fock d_oam d_sam = 128 * d_fock * d_oam * d_sam"
+
+definition qld6_bath_fock_oam_sam_dim :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "qld6_bath_fock_oam_sam_dim d_fock d_oam d_sam = 4 * d_fock * d_oam * d_sam"
+
+definition qld6_gen_ab_idx :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "qld6_gen_ab_idx Amid i = 2 * (i mod 2) + ((i div (2 * Amid)) mod 2)"
+
+definition qld6_gen_sp_idx :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "qld6_gen_sp_idx Amid i = Amid * (i div (4 * Amid)) + ((i div 2) mod Amid)"
+
+definition qld6_gen_cp_idx :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "qld6_gen_cp_idx Amid r s =
+     (4 * Amid) * (s div Amid) + (2 * Amid) * (r mod 2) + 2 * (s mod Amid) + (r div 2)"
+
+definition qld6_qudit_reg_bijective ::
+  "nat \<Rightarrow> (nat \<Rightarrow> nat) \<Rightarrow> (nat \<Rightarrow> nat) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> nat) \<Rightarrow> bool"
+where
+  "qld6_qudit_reg_bijective S ab_f sp_f cp_f \<longleftrightarrow>
+     (\<forall>i < 4 * S. ab_f i < 4 \<and> sp_f i < S \<and> cp_f (ab_f i) (sp_f i) = i) \<and>
+     (\<forall>r < 4. \<forall>s < S. cp_f r s < 4 * S \<and> ab_f (cp_f r s) = r \<and> sp_f (cp_f r s) = s)"
+
+lemma qld6_div_mod_linear:
+  fixes M q m :: nat
+  assumes hm: "m < M"
+  shows "(M * q + m) div M = q"
+    and "(M * q + m) mod M = m"
+proof -
+  have hM_nz: "M \<noteq> 0" using hm by linarith
+  show "(M * q + m) div M = q" using hm hM_nz by simp
+  show "(M * q + m) mod M = m" using hm by simp
+qed
+
+lemma qld6_gen_cp_ring_id:
+  fixes Amid q0 b m a :: nat
+  shows "(4 * Amid) * q0 + (2 * Amid) * b + 2 * m + a =
+         2 * (Amid * (2 * q0 + b) + m) + a"
+  by (simp add: algebra_simps)
+
+lemma qld6_div_4mult_eq:
+  fixes i M :: nat
+  shows "i div (4 * M) = ((i div 2) div M) div 2"
+proof -
+  have h4: "4 * M = (2 * M) * 2" by simp
+  have "i div (4 * M) = i div ((2 * M) * 2)"
+    unfolding h4 ..
+  also have "... = (i div (2 * M)) div 2"
+    by (rule div_mult2_eq)
+  also have "... = ((i div 2) div M) div 2"
+    unfolding div_mult2_eq ..
+  finally show ?thesis .
+qed
+
+lemma qld6_gen_corder_bijective:
+  fixes A0 Amid :: nat
+  assumes hA0: "0 < A0"
+    and hAmid: "0 < Amid"
+  shows "qld6_qudit_reg_bijective (A0 * Amid)
+           (qld6_gen_ab_idx Amid) (qld6_gen_sp_idx Amid) (qld6_gen_cp_idx Amid)"
+proof -
+  have h_fwd:
+    "\<And>i. i < 4 * (A0 * Amid) \<Longrightarrow>
+       qld6_gen_ab_idx Amid i < 4
+       \<and> qld6_gen_sp_idx Amid i < A0 * Amid
+       \<and> qld6_gen_cp_idx Amid (qld6_gen_ab_idx Amid i) (qld6_gen_sp_idx Amid i) = i"
+  proof -
+    fix i :: nat assume hi: "i < 4 * (A0 * Amid)"
+    let ?a = "i mod 2"
+    let ?u1 = "i div 2"
+    let ?m = "?u1 mod Amid"
+    let ?u2 = "?u1 div Amid"
+    let ?b = "?u2 mod 2"
+    let ?q0 = "?u2 div 2"
+    have ha_lt: "?a < 2" by simp
+    have hm_lt: "?m < Amid" using hAmid by simp
+    have hb_lt: "?b < 2" by simp
+    have h_u2_eq: "i div (2 * Amid) = ?u2" by (rule div_mult2_eq)
+    have h_q0_eq: "i div (4 * Amid) = ?q0" by (rule qld6_div_4mult_eq)
+    have h_ab_lt: "qld6_gen_ab_idx Amid i < 4"
+      unfolding qld6_gen_ab_idx_def h_u2_eq using ha_lt hb_lt by linarith
+    have hq0_lt: "?q0 < A0"
+    proof (rule ccontr)
+      assume "\<not> (?q0 < A0)"
+      then have h_ge: "A0 \<le> ?q0" by linarith
+      have h4A_nn: "(0 :: nat) \<le> 4 * Amid" by simp
+      have "A0 * (4 * Amid) \<le> ?q0 * (4 * Amid)"
+        by (rule mult_right_mono[OF h_ge h4A_nn])
+      also have "... = (i div (4 * Amid)) * (4 * Amid)"
+        unfolding h_q0_eq ..
+      also have "... \<le> i" by simp
+      finally show False using hi by linarith
+    qed
+    have hq0_le: "?q0 + 1 \<le> A0" using hq0_lt by linarith
+    have hAmid_nn: "(0 :: nat) \<le> Amid" by simp
+    have h_q0A_le: "(?q0 + 1) * Amid \<le> A0 * Amid"
+      by (rule mult_right_mono[OF hq0_le hAmid_nn])
+    have "qld6_gen_sp_idx Amid i = Amid * ?q0 + ?m"
+      unfolding qld6_gen_sp_idx_def h_q0_eq ..
+    also have "... < Amid * ?q0 + Amid" using hm_lt by linarith
+    also have "... = (?q0 + 1) * Amid" by (simp add: algebra_simps)
+    also have "... \<le> A0 * Amid" by (rule h_q0A_le)
+    finally have h_sp_lt: "qld6_gen_sp_idx Amid i < A0 * Amid" .
+
+    have hr_div: "(2 * ?a + ?b) div 2 = ?a" by (rule qld6_div_mod_linear(1)[OF hb_lt])
+    have hr_mod: "(2 * ?a + ?b) mod 2 = ?b" by (rule qld6_div_mod_linear(2)[OF hb_lt])
+    have hs_div: "(Amid * ?q0 + ?m) div Amid = ?q0" by (rule qld6_div_mod_linear(1)[OF hm_lt])
+    have hs_mod: "(Amid * ?q0 + ?m) mod Amid = ?m" by (rule qld6_div_mod_linear(2)[OF hm_lt])
+    have hu2_rec: "2 * ?q0 + ?b = ?u2" by simp
+    have hu1_rec: "Amid * ?u2 + ?m = ?u1" by simp
+    have hi_rec: "2 * ?u1 + ?a = i" by simp
+    have "(4 * Amid) * ?q0 + (2 * Amid) * ?b + 2 * ?m + ?a =
+          2 * (Amid * (2 * ?q0 + ?b) + ?m) + ?a"
+      by (rule qld6_gen_cp_ring_id)
+    also have "... = i" unfolding hu2_rec hu1_rec hi_rec ..
+    finally have h_cp_i: "(4 * Amid) * ?q0 + (2 * Amid) * ?b + 2 * ?m + ?a = i" .
+
+    have h_cp_eq: "qld6_gen_cp_idx Amid (qld6_gen_ab_idx Amid i) (qld6_gen_sp_idx Amid i) = i"
+      unfolding qld6_gen_cp_idx_def qld6_gen_ab_idx_def qld6_gen_sp_idx_def h_u2_eq h_q0_eq
+                hr_div hr_mod hs_div hs_mod
+      by (rule h_cp_i)
+    show "qld6_gen_ab_idx Amid i < 4
+          \<and> qld6_gen_sp_idx Amid i < A0 * Amid
+          \<and> qld6_gen_cp_idx Amid (qld6_gen_ab_idx Amid i) (qld6_gen_sp_idx Amid i) = i"
+      using h_ab_lt h_sp_lt h_cp_eq by simp
+  qed
+
+  have h_bwd:
+    "\<And>r s. \<lbrakk>r < 4; s < A0 * Amid\<rbrakk> \<Longrightarrow>
+       qld6_gen_cp_idx Amid r s < 4 * (A0 * Amid)
+       \<and> qld6_gen_ab_idx Amid (qld6_gen_cp_idx Amid r s) = r
+       \<and> qld6_gen_sp_idx Amid (qld6_gen_cp_idx Amid r s) = s"
+  proof -
+    fix r s :: nat assume hr: "r < 4" and hs: "s < A0 * Amid"
+    let ?a = "r div 2"
+    let ?b = "r mod 2"
+    let ?q0 = "s div Amid"
+    let ?m = "s mod Amid"
+    let ?i = "qld6_gen_cp_idx Amid r s"
+    have ha_lt: "?a < 2" using hr by linarith
+    have hb_lt: "?b < 2" by simp
+    have hm_lt: "?m < Amid" using hAmid by simp
+    have hq0_lt: "?q0 < A0"
+    proof (rule ccontr)
+      assume "\<not> (?q0 < A0)"
+      then have h_ge: "A0 \<le> ?q0" by linarith
+      have hAmid_nn: "(0 :: nat) \<le> Amid" by simp
+      have "A0 * Amid \<le> ?q0 * Amid" by (rule mult_right_mono[OF h_ge hAmid_nn])
+      also have "... \<le> s" by simp
+      finally show False using hs by linarith
+    qed
+    have hq0_le: "?q0 + 1 \<le> A0" using hq0_lt by linarith
+    have h4A_nn: "(0 :: nat) \<le> 4 * Amid" by simp
+    have ha_le1: "?a \<le> 1" using ha_lt by linarith
+    have hb_le1: "?b \<le> 1" using hb_lt by linarith
+    have h_b_term: "(2 * Amid) * ?b \<le> 2 * Amid"
+    proof -
+      have "(2 * Amid) * ?b \<le> (2 * Amid) * 1" by (rule mult_left_mono[OF hb_le1]) simp
+      then show ?thesis by simp
+    qed
+    have h_ma_term: "2 * ?m + ?a < 2 * Amid" using hm_lt ha_le1 by linarith
+    have h_q0_4A: "(?q0 + 1) * (4 * Amid) \<le> A0 * (4 * Amid)"
+      by (rule mult_right_mono[OF hq0_le h4A_nn])
+    have "?i = (4 * Amid) * ?q0 + (2 * Amid) * ?b + (2 * ?m + ?a)"
+      unfolding qld6_gen_cp_idx_def by simp
+    also have "... < (4 * Amid) * ?q0 + (2 * Amid) + (2 * Amid)"
+      using h_b_term h_ma_term by linarith
+    also have "... = (?q0 + 1) * (4 * Amid)" by (simp add: algebra_simps)
+    also have "... \<le> A0 * (4 * Amid)" by (rule h_q0_4A)
+    also have "... = 4 * (A0 * Amid)" by (simp add: algebra_simps)
+    finally have h_i_lt: "?i < 4 * (A0 * Amid)" .
+
+    have hi_grp: "?i = 2 * (Amid * (2 * ?q0 + ?b) + ?m) + ?a"
+      unfolding qld6_gen_cp_idx_def by (rule qld6_gen_cp_ring_id)
+    have h_imod2: "?i mod 2 = ?a"
+      unfolding hi_grp by (rule qld6_div_mod_linear(2)[OF ha_lt])
+    have h_idiv2: "?i div 2 = Amid * (2 * ?q0 + ?b) + ?m"
+      unfolding hi_grp by (rule qld6_div_mod_linear(1)[OF ha_lt])
+    have h_m_rec: "(?i div 2) mod Amid = ?m"
+      unfolding h_idiv2 by (rule qld6_div_mod_linear(2)[OF hm_lt])
+    have h_u2_rec: "?i div (2 * Amid) = 2 * ?q0 + ?b"
+      unfolding div_mult2_eq h_idiv2 by (rule qld6_div_mod_linear(1)[OF hm_lt])
+    have h_b_rec: "(?i div (2 * Amid)) mod 2 = ?b"
+      unfolding h_u2_rec by (rule qld6_div_mod_linear(2)[OF hb_lt])
+    have h_q0_rec: "?i div (4 * Amid) = ?q0"
+      unfolding qld6_div_4mult_eq h_idiv2 qld6_div_mod_linear(1)[OF hm_lt]
+      by (rule qld6_div_mod_linear(1)[OF hb_lt])
+    have h_ab_rec: "qld6_gen_ab_idx Amid ?i = r"
+      unfolding qld6_gen_ab_idx_def h_imod2 h_b_rec by simp
+    have h_sp_rec: "qld6_gen_sp_idx Amid ?i = s"
+      unfolding qld6_gen_sp_idx_def h_q0_rec h_m_rec by simp
+    show "?i < 4 * (A0 * Amid)
+          \<and> qld6_gen_ab_idx Amid ?i = r
+          \<and> qld6_gen_sp_idx Amid ?i = s"
+      using h_i_lt h_ab_rec h_sp_rec by simp
+  qed
+  show ?thesis unfolding qld6_qudit_reg_bijective_def using h_fwd h_bwd by blast
+qed
+
+definition qld6_bath_gram32 ::
+  "nat \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real)"
+where
+  "qld6_bath_gram32 E Psi i5 j5 =
+     (if i5 < 32 \<and> j5 < 32 then (\<Sum>e<E. Psi i5 e * Psi j5 e) else 0)"
+
+definition qld6_direct_gram4 ::
+  "nat \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> mat4_real"
+where
+  "qld6_direct_gram4 E Psi r c =
+     (if r < 4 \<and> c < 4
+      then qld6_sum8 (\<lambda>s5. (\<Sum>e<E.
+             Psi (qld6_sd41_compose_idx r s5) e * Psi (qld6_sd41_compose_idx c s5) e))
+      else 0)"
+
+theorem qld6_qudit_21120_bath_and_ladder_cascade_exact:
+  fixes E :: nat and Psi :: "nat \<Rightarrow> nat \<Rightarrow> real" and M :: mat4_real
+  shows "qld6_mid7_qudit_dim 5 11 3 = 2640
+         \<and> qld6_spec_qudit_dim 5 11 3 = 5280
+         \<and> qld6_bath_fock_oam_sam_dim 5 11 3 = 660
+         \<and> qld6_ten_reg_qudit_dim 5 11 3 = 21120
+         \<and> 4 * qld6_spec_qudit_dim 5 11 3 = 21120
+         \<and> 32 * qld6_bath_fock_oam_sam_dim 5 11 3 = 21120"
+    and "qld6_qudit_reg_bijective 5280
+           (qld6_gen_ab_idx 2640) (qld6_gen_sp_idx 2640) (qld6_gen_cp_idx 2640)"
+    and "qld6_cascade_n5_to_n2 (qld6_bath_gram32 E Psi) = qld6_direct_gram4 E Psi"
+    and "qld6_sd5_41.qld6_matD_expect (qld6_bath_gram32 E Psi) (qld6_sd5_41.qld6_lift_AB M)
+         = mat4_expect (qld6_direct_gram4 E Psi) M"
+    and "0 \<le> mat4_trace (qld6_direct_gram4 E Psi)"
+proof -
+  show "qld6_mid7_qudit_dim 5 11 3 = 2640
+        \<and> qld6_spec_qudit_dim 5 11 3 = 5280
+        \<and> qld6_bath_fock_oam_sam_dim 5 11 3 = 660
+        \<and> qld6_ten_reg_qudit_dim 5 11 3 = 21120
+        \<and> 4 * qld6_spec_qudit_dim 5 11 3 = 21120
+        \<and> 32 * qld6_bath_fock_oam_sam_dim 5 11 3 = 21120"
+    unfolding qld6_mid7_qudit_dim_def qld6_spec_qudit_dim_def
+              qld6_bath_fock_oam_sam_dim_def qld6_ten_reg_qudit_dim_def
+    by simp
+
+  have h2_pos: "(0 :: nat) < 2" and h2640_pos: "(0 :: nat) < 2640" by simp_all
+  have h_prod_5280: "(2 :: nat) * 2640 = 5280" by simp
+  show "qld6_qudit_reg_bijective 5280
+          (qld6_gen_ab_idx 2640) (qld6_gen_sp_idx 2640) (qld6_gen_cp_idx 2640)"
+    using qld6_gen_corder_bijective[OF h2_pos h2640_pos] unfolding h_prod_5280 .
+
+  show h_bath_casc:
+    "qld6_cascade_n5_to_n2 (qld6_bath_gram32 E Psi) = qld6_direct_gram4 E Psi"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    have h_c5:
+      "qld6_cascade_n5_to_n2 (qld6_bath_gram32 E Psi) r c
+       = qld6_sd5_41.qld6_ptrace_AB (qld6_bath_gram32 E Psi) r c"
+      unfolding qld6_n5_to_n2_stepwise_cascade_and_expect_invariance(1) ..
+    show "qld6_cascade_n5_to_n2 (qld6_bath_gram32 E Psi) r c = qld6_direct_gram4 E Psi r c"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r < 4" and hc: "c < 4" using True by simp_all
+      have h_cell:
+        "\<And>s5. s5 < 8 \<Longrightarrow>
+           qld6_bath_gram32 E Psi (qld6_sd41_compose_idx r s5) (qld6_sd41_compose_idx c s5)
+           = (\<Sum>e<E. Psi (qld6_sd41_compose_idx r s5) e * Psi (qld6_sd41_compose_idx c s5) e)"
+      proof -
+        fix s5 :: nat assume hs5: "s5 < 8"
+        have hi: "qld6_sd41_compose_idx r s5 < 32
+                  \<and> qld6_sd41_ab_idx (qld6_sd41_compose_idx r s5) = r
+                  \<and> qld6_sd41_spec_idx (qld6_sd41_compose_idx r s5) = s5"
+          by (rule qld6_sd5_41.h_from_pair[OF hr hs5])
+        have hj: "qld6_sd41_compose_idx c s5 < 32
+                  \<and> qld6_sd41_ab_idx (qld6_sd41_compose_idx c s5) = c
+                  \<and> qld6_sd41_spec_idx (qld6_sd41_compose_idx c s5) = s5"
+          by (rule qld6_sd5_41.h_from_pair[OF hc hs5])
+        have hij: "qld6_sd41_compose_idx r s5 < 32 \<and> qld6_sd41_compose_idx c s5 < 32"
+          using hi hj by simp
+        show "qld6_bath_gram32 E Psi (qld6_sd41_compose_idx r s5) (qld6_sd41_compose_idx c s5)
+              = (\<Sum>e<E. Psi (qld6_sd41_compose_idx r s5) e * Psi (qld6_sd41_compose_idx c s5) e)"
+          unfolding qld6_bath_gram32_def by (rule if_P[OF hij])
+      qed
+      have hl:
+        "qld6_sd5_41.qld6_ptrace_AB (qld6_bath_gram32 E Psi) r c
+         = qld6_sum8 (\<lambda>s5. qld6_bath_gram32 E Psi
+                             (qld6_sd41_compose_idx r s5) (qld6_sd41_compose_idx c s5))"
+        unfolding qld6_sd5_41.qld6_ptrace_AB_def by (rule if_P[OF True])
+      have hr_eq:
+        "qld6_direct_gram4 E Psi r c
+         = qld6_sum8 (\<lambda>s5. (\<Sum>e<E.
+             Psi (qld6_sd41_compose_idx r s5) e * Psi (qld6_sd41_compose_idx c s5) e))"
+        unfolding qld6_direct_gram4_def by (rule if_P[OF True])
+      show ?thesis
+        unfolding h_c5 hl hr_eq by (rule qld6_sd5_41.h_sumS_cong[OF h_cell])
+    next
+      case False
+      have hl0: "qld6_sd5_41.qld6_ptrace_AB (qld6_bath_gram32 E Psi) r c = 0"
+        unfolding qld6_sd5_41.qld6_ptrace_AB_def by (rule if_not_P[OF False])
+      have hr0: "qld6_direct_gram4 E Psi r c = 0"
+        unfolding qld6_direct_gram4_def by (rule if_not_P[OF False])
+      show ?thesis unfolding h_c5 hl0 hr0 ..
+    qed
+  qed
+
+  show "qld6_sd5_41.qld6_matD_expect (qld6_bath_gram32 E Psi) (qld6_sd5_41.qld6_lift_AB M)
+        = mat4_expect (qld6_direct_gram4 E Psi) M"
+    unfolding qld6_n5_to_n2_stepwise_cascade_and_expect_invariance(2) h_bath_casc ..
+
+  have h_e_nn: "\<And>r s5. 0 \<le> (\<Sum>e<E. Psi (qld6_sd41_compose_idx r s5) e * Psi (qld6_sd41_compose_idx r s5) e)"
+  proof -
+    fix r s5 :: nat
+    show "0 \<le> (\<Sum>e<E. Psi (qld6_sd41_compose_idx r s5) e * Psi (qld6_sd41_compose_idx r s5) e)"
+      by (rule sum_nonneg) simp
+  qed
+  have h_s8_nn: "\<And>r. 0 \<le> qld6_sum8 (\<lambda>s5. (\<Sum>e<E.
+                  Psi (qld6_sd41_compose_idx r s5) e * Psi (qld6_sd41_compose_idx r s5) e))"
+  proof -
+    fix r :: nat
+    have p0: "0 \<le> (\<Sum>e<E. Psi (qld6_sd41_compose_idx r 0) e * Psi (qld6_sd41_compose_idx r 0) e)"
+     and p1: "0 \<le> (\<Sum>e<E. Psi (qld6_sd41_compose_idx r 1) e * Psi (qld6_sd41_compose_idx r 1) e)"
+     and p2: "0 \<le> (\<Sum>e<E. Psi (qld6_sd41_compose_idx r 2) e * Psi (qld6_sd41_compose_idx r 2) e)"
+     and p3: "0 \<le> (\<Sum>e<E. Psi (qld6_sd41_compose_idx r 3) e * Psi (qld6_sd41_compose_idx r 3) e)"
+     and p4: "0 \<le> (\<Sum>e<E. Psi (qld6_sd41_compose_idx r 4) e * Psi (qld6_sd41_compose_idx r 4) e)"
+     and p5: "0 \<le> (\<Sum>e<E. Psi (qld6_sd41_compose_idx r 5) e * Psi (qld6_sd41_compose_idx r 5) e)"
+     and p6: "0 \<le> (\<Sum>e<E. Psi (qld6_sd41_compose_idx r 6) e * Psi (qld6_sd41_compose_idx r 6) e)"
+     and p7: "0 \<le> (\<Sum>e<E. Psi (qld6_sd41_compose_idx r 7) e * Psi (qld6_sd41_compose_idx r 7) e)"
+      using h_e_nn by simp_all
+    show "0 \<le> qld6_sum8 (\<lambda>s5. (\<Sum>e<E.
+            Psi (qld6_sd41_compose_idx r s5) e * Psi (qld6_sd41_compose_idx r s5) e))"
+      unfolding qld6_sum8_def using p0 p1 p2 p3 p4 p5 p6 p7 by linarith
+  qed
+  have d0: "0 \<le> qld6_direct_gram4 E Psi 0 0"
+   and d1: "0 \<le> qld6_direct_gram4 E Psi 1 1"
+   and d2: "0 \<le> qld6_direct_gram4 E Psi 2 2"
+   and d3: "0 \<le> qld6_direct_gram4 E Psi 3 3"
+    unfolding qld6_direct_gram4_def using h_s8_nn by simp_all
+  show "0 \<le> mat4_trace (qld6_direct_gram4 E Psi)"
+    unfolding mat4_trace_def sum4_idx_def using d0 d1 d2 d3 by linarith
+qed
+
+(* --- Disjunkte 33-GRIN-Spin-Bahn-Partition (5x4 + 10 + 3 = 33) --- *)
+
+definition qld6_grin33_idx :: "int \<Rightarrow> int \<Rightarrow> nat" where
+  "qld6_grin33_idx ell s3 = 3 * nat (ell + 5) + nat (s3 + 1)"
+
+definition qld6_grin33_ell :: "nat \<Rightarrow> int" where
+  "qld6_grin33_ell k = int (k div 3) - 5"
+
+definition qld6_grin33_s3 :: "nat \<Rightarrow> int" where
+  "qld6_grin33_s3 k = int (k mod 3) - 1"
+
+definition qld6_is_active_bell_shell33 :: "nat \<Rightarrow> bool" where
+  "qld6_is_active_bell_shell33 k \<longleftrightarrow>
+     (k < 33 \<and> 1 \<le> abs (qld6_grin33_ell k) \<and> abs (qld6_grin33_s3 k) = 1)"
+
+definition qld6_is_linear_oam33 :: "nat \<Rightarrow> bool" where
+  "qld6_is_linear_oam33 k \<longleftrightarrow>
+     (k < 33 \<and> 1 \<le> abs (qld6_grin33_ell k) \<and> qld6_grin33_s3 k = 0)"
+
+definition qld6_is_gauss_core33 :: "nat \<Rightarrow> bool" where
+  "qld6_is_gauss_core33 k \<longleftrightarrow>
+     (k < 33 \<and> qld6_grin33_ell k = 0)"
+
+definition qld6_shell_bell_ell :: "nat \<Rightarrow> nat \<Rightarrow> int" where
+  "qld6_shell_bell_ell m q = (if q < 2 then int m else - int m)"
+
+definition qld6_shell_bell_s3 :: "nat \<Rightarrow> int" where
+  "qld6_shell_bell_s3 q = (if q mod 2 = 0 then 1 else - 1)"
+
+definition qld6_shell_bell_to_grin33 :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "qld6_shell_bell_to_grin33 m q =
+     qld6_grin33_idx (qld6_shell_bell_ell m q) (qld6_shell_bell_s3 q)"
+
+definition qld6_idx_list_33 :: "nat list" where
+  "qld6_idx_list_33 =
+     [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+      11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+      22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]"
+
+theorem qld6_grin33_five_shell_partition_and_bijection:
+  shows "\<And>k. k < 33 \<Longrightarrow>
+           - 5 \<le> qld6_grin33_ell k \<and> qld6_grin33_ell k \<le> 5
+           \<and> - 1 \<le> qld6_grin33_s3 k \<and> qld6_grin33_s3 k \<le> 1
+           \<and> qld6_grin33_idx (qld6_grin33_ell k) (qld6_grin33_s3 k) = k"
+    and "\<And>k. k < 33 \<Longrightarrow>
+           (qld6_is_active_bell_shell33 k \<or> qld6_is_linear_oam33 k \<or> qld6_is_gauss_core33 k)"
+    and "\<And>k. \<not> (qld6_is_active_bell_shell33 k \<and> qld6_is_linear_oam33 k)
+             \<and> \<not> (qld6_is_active_bell_shell33 k \<and> qld6_is_gauss_core33 k)
+             \<and> \<not> (qld6_is_linear_oam33 k \<and> qld6_is_gauss_core33 k)"
+    and "\<And>m q. \<lbrakk>1 \<le> m; m \<le> 5; q < 4\<rbrakk> \<Longrightarrow>
+           qld6_is_active_bell_shell33 (qld6_shell_bell_to_grin33 m q)
+           \<and> qld6_grin33_ell (qld6_shell_bell_to_grin33 m q) = qld6_shell_bell_ell m q
+           \<and> qld6_grin33_s3 (qld6_shell_bell_to_grin33 m q) = qld6_shell_bell_s3 q"
+    and "length qld6_idx_list_33 = 33 \<and> distinct qld6_idx_list_33
+         \<and> length (filter qld6_is_active_bell_shell33 qld6_idx_list_33) = 20
+         \<and> length (filter qld6_is_linear_oam33 qld6_idx_list_33) = 10
+         \<and> length (filter qld6_is_gauss_core33 qld6_idx_list_33) = 3"
+proof -
+  have h_bounds:
+    "\<And>k. k < 33 \<Longrightarrow>
+       - 5 \<le> qld6_grin33_ell k \<and> qld6_grin33_ell k \<le> 5
+       \<and> - 1 \<le> qld6_grin33_s3 k \<and> qld6_grin33_s3 k \<le> 1
+       \<and> qld6_grin33_idx (qld6_grin33_ell k) (qld6_grin33_s3 k) = k"
+  proof -
+    fix k :: nat assume hk: "k < 33"
+    have h_div: "k div 3 < 11"
+    proof (rule ccontr)
+      assume "\<not> (k div 3 < 11)"
+      then have hge: "11 \<le> k div 3" by linarith
+      have "11 * (3 :: nat) \<le> (k div 3) * 3"
+        by (rule mult_right_mono[OF hge]) simp
+      also have "... \<le> k" by simp
+      finally show False using hk by linarith
+    qed
+    have h_mod: "k mod 3 < 3" by simp
+    have hq_int0: "(0 :: int) \<le> int (k div 3)" by simp
+    have hq_int11: "int (k div 3) < 11" using h_div by simp
+    have hb1a: "- 5 \<le> qld6_grin33_ell k"
+      unfolding qld6_grin33_ell_def using hq_int0 by linarith
+    have hb1b: "qld6_grin33_ell k \<le> 5"
+      unfolding qld6_grin33_ell_def using hq_int11 by linarith
+    have hr_int0: "(0 :: int) \<le> int (k mod 3)" by simp
+    have hr_int3: "int (k mod 3) < 3" using h_mod by simp
+    have hb2a: "- 1 \<le> qld6_grin33_s3 k"
+      unfolding qld6_grin33_s3_def using hr_int0 by linarith
+    have hb2b: "qld6_grin33_s3 k \<le> 1"
+      unfolding qld6_grin33_s3_def using hr_int3 by linarith
+    have h_e5: "qld6_grin33_ell k + 5 = int (k div 3)"
+      unfolding qld6_grin33_ell_def by linarith
+    have h_s1: "qld6_grin33_s3 k + 1 = int (k mod 3)"
+      unfolding qld6_grin33_s3_def by linarith
+    have hb3: "qld6_grin33_idx (qld6_grin33_ell k) (qld6_grin33_s3 k) = k"
+      unfolding qld6_grin33_idx_def h_e5 h_s1 by simp
+    show "- 5 \<le> qld6_grin33_ell k \<and> qld6_grin33_ell k \<le> 5
+          \<and> - 1 \<le> qld6_grin33_s3 k \<and> qld6_grin33_s3 k \<le> 1
+          \<and> qld6_grin33_idx (qld6_grin33_ell k) (qld6_grin33_s3 k) = k"
+      using hb1a hb1b hb2a hb2b hb3 by simp
+  qed
+  show "\<And>k. k < 33 \<Longrightarrow>
+          - 5 \<le> qld6_grin33_ell k \<and> qld6_grin33_ell k \<le> 5
+          \<and> - 1 \<le> qld6_grin33_s3 k \<and> qld6_grin33_s3 k \<le> 1
+          \<and> qld6_grin33_idx (qld6_grin33_ell k) (qld6_grin33_s3 k) = k"
+    by (rule h_bounds)
+
+  show "\<And>k. k < 33 \<Longrightarrow>
+          (qld6_is_active_bell_shell33 k \<or> qld6_is_linear_oam33 k \<or> qld6_is_gauss_core33 k)"
+  proof -
+    fix k :: nat assume hk: "k < 33"
+    have hb: "- 1 \<le> qld6_grin33_s3 k \<and> qld6_grin33_s3 k \<le> 1"
+      using h_bounds[OF hk] by simp
+    have hs_cases: "qld6_grin33_s3 k = 0 \<or> abs (qld6_grin33_s3 k) = 1"
+      using hb by linarith
+    have he_cases: "qld6_grin33_ell k = 0 \<or> 1 \<le> abs (qld6_grin33_ell k)"
+      by linarith
+    show "qld6_is_active_bell_shell33 k \<or> qld6_is_linear_oam33 k \<or> qld6_is_gauss_core33 k"
+      unfolding qld6_is_active_bell_shell33_def qld6_is_linear_oam33_def qld6_is_gauss_core33_def
+      using hk hs_cases he_cases by blast
+  qed
+
+  show "\<And>k. \<not> (qld6_is_active_bell_shell33 k \<and> qld6_is_linear_oam33 k)
+            \<and> \<not> (qld6_is_active_bell_shell33 k \<and> qld6_is_gauss_core33 k)
+            \<and> \<not> (qld6_is_linear_oam33 k \<and> qld6_is_gauss_core33 k)"
+    unfolding qld6_is_active_bell_shell33_def qld6_is_linear_oam33_def qld6_is_gauss_core33_def
+    by auto
+
+  show "\<And>m q. \<lbrakk>1 \<le> m; m \<le> 5; q < 4\<rbrakk> \<Longrightarrow>
+          qld6_is_active_bell_shell33 (qld6_shell_bell_to_grin33 m q)
+          \<and> qld6_grin33_ell (qld6_shell_bell_to_grin33 m q) = qld6_shell_bell_ell m q
+          \<and> qld6_grin33_s3 (qld6_shell_bell_to_grin33 m q) = qld6_shell_bell_s3 q"
+  proof -
+    fix m q :: nat assume hm1: "1 \<le> m" and hm5: "m \<le> 5" and hq4: "q < 4"
+    have hm_c: "m = 1 \<or> m = 2 \<or> m = 3 \<or> m = 4 \<or> m = 5" using hm1 hm5 by linarith
+    have hq_c: "q = 0 \<or> q = 1 \<or> q = 2 \<or> q = 3" using hq4 by linarith
+    show "qld6_is_active_bell_shell33 (qld6_shell_bell_to_grin33 m q)
+          \<and> qld6_grin33_ell (qld6_shell_bell_to_grin33 m q) = qld6_shell_bell_ell m q
+          \<and> qld6_grin33_s3 (qld6_shell_bell_to_grin33 m q) = qld6_shell_bell_s3 q"
+      using hm_c hq_c
+      by (elim disjE)
+         (simp_all add: qld6_is_active_bell_shell33_def qld6_shell_bell_to_grin33_def
+                        qld6_grin33_idx_def qld6_grin33_ell_def qld6_grin33_s3_def
+                        qld6_shell_bell_ell_def qld6_shell_bell_s3_def)
+  qed
+
+  show "length qld6_idx_list_33 = 33 \<and> distinct qld6_idx_list_33
+        \<and> length (filter qld6_is_active_bell_shell33 qld6_idx_list_33) = 20
+        \<and> length (filter qld6_is_linear_oam33 qld6_idx_list_33) = 10
+        \<and> length (filter qld6_is_gauss_core33 qld6_idx_list_33) = 3"
+    unfolding qld6_idx_list_33_def qld6_is_active_bell_shell33_def
+              qld6_is_linear_oam33_def qld6_is_gauss_core33_def
+              qld6_grin33_ell_def qld6_grin33_s3_def
+    by simp
+qed
+
+
+(* =========================================================================
+   BAUSTEIN 2 (HEADER -- FOLGT NACH GITHUB-CI-CHECK VON BAUSTEIN 1):
+   GRIN-UNTERRAUM-ENTARTUNG FUER ALLE 5 OAM-SCHALEN m IN {1..5} & BETH-NULL
+   Geplante Definitionen & Hauptsatz-Signaturen:
+     - qld6_shell_alpha_negf m = (5 / 2) * (real m + 1)
+     - theorem qld6_five_shells_grin_dispersion_free_and_beth_m1_iff:
+         1. grin_vec_dbeta_sq g (int m) 1 = grin_vec_dbeta_sq g (- int m) (- 1)
+         2. grin_vec_dbeta_sq g (int m) (- 1) = grin_vec_dbeta_sq g (- int m) 1
+         3. 1 <= m /\ m <= 5 ==> grin_caustic_r_sq w0 0 (int m) < rc^2
+         4. (1 <= m /\ q_chi ~= 0 /\ s2th ~= 0) ==>
+            (strip_chiral_drive q_chi s2th (int m) (- 1) = 0 <-> m = 1)
+   ========================================================================= *)
+
+
+(* =========================================================================
+   BAUSTEIN 3 (HEADER -- FOLGT IN AUSBAUSTUFE 2):
+   AKTIVER 5x(4x4)-SCHALEN-DEMULTIPLEXER & m_z = -1-ROUTING `W_mz_align`
+   Geplante Definitionen & Hauptsatz-Signaturen:
+     - qld6_W_mz_align = mat4_diag 1 (- 1) 1 1
+     - qld6_mz_routed_4rail_bus
+     - theorem qld6_five_shell_20_bell_channels_mz_aligned_exact_codes:
+         Exakte 3-Bit-Dekodierung (`tap4_code_3bit`) aller 5 x 4 = 20
+         Superdense-Qudit-Bell-Kanaele bei m_z = (+1, -1, +1, +1) und
+         driftfreier S_4-Normierung (`millikan_g_cal_guarded`).
+   ========================================================================= *)
+
+
+(* =========================================================================
+   SCHICHT-3-ENDPUNKT FUER SESSION Toolbar_Tests (AKTIV AB BAUSTEIN 1)
+   ========================================================================= *)
+
+record qld6_qudit_demux_register =
+  qld6_fock_dim      :: nat
+  qld6_oam_dim       :: nat
+  qld6_sam_dim       :: nat
+  qld6_d_co_wafer_nm :: real
+  qld6_d_ir_wafer_nm :: real
+
+definition reg_qld6_sputter_0p95nm_qudit :: qld6_qudit_demux_register where
+  "reg_qld6_sputter_0p95nm_qudit = \<lparr>
+     qld6_fock_dim      = 5,
+     qld6_oam_dim       = 11,
+     qld6_sam_dim       = 3,
+     qld6_d_co_wafer_nm = 19 / 20,
+     qld6_d_ir_wafer_nm = 4 \<rparr>"
+
+record vertex_qld6_qudit_demux_ausgabe =
+  out_qld6_dim_qudit_10reg  :: nat
+  out_qld6_dim_spec_10reg   :: nat
+  out_qld6_dim_bath_660     :: nat
+  out_qld6_grin33_bell_20   :: nat
+  out_qld6_grin33_lin_10    :: nat
+  out_qld6_grin33_gauss_3   :: nat
+  out_qld6_ket_n2_out       :: nat
+  out_qld6_ket_n3_out       :: nat
+  out_qld6_ket_n4_out       :: nat
+  out_qld6_ket_n5_in        :: nat
+  out_qld6_ket_n5_out       :: nat
+
+definition eval_vertex_qld6_qudit_demux ::
+  "qld6_qudit_demux_register \<Rightarrow> vertex_qld6_qudit_demux_ausgabe"
+where
+  "eval_vertex_qld6_qudit_demux reg =
+     (let df = qld6_fock_dim reg;
+          doam = qld6_oam_dim reg;
+          dsam = qld6_sam_dim reg
+      in \<lparr>
+         out_qld6_dim_qudit_10reg = qld6_ten_reg_qudit_dim df doam dsam,
+         out_qld6_dim_spec_10reg  = qld6_spec_qudit_dim df doam dsam,
+         out_qld6_dim_bath_660    = qld6_bath_fock_oam_sam_dim df doam dsam,
+         out_qld6_grin33_bell_20  = length (filter qld6_is_active_bell_shell33 qld6_idx_list_33),
+         out_qld6_grin33_lin_10   = length (filter qld6_is_linear_oam33 qld6_idx_list_33),
+         out_qld6_grin33_gauss_3  = length (filter qld6_is_gauss_core33 qld6_idx_list_33),
+         out_qld6_ket_n2_out      = qld6_sd01_compose_idx 2 0,
+         out_qld6_ket_n3_out      = qld6_sd02_compose_idx 2 1,
+         out_qld6_ket_n4_out      = qld6_sd31_compose_idx 2 3,
+         out_qld6_ket_n5_in       = qld6_sd41_compose_idx 0 5,
+         out_qld6_ket_n5_out      = qld6_sd41_compose_idx 1 5 \<rparr>)"
+
+definition TOOL_ID :: string where
+  "TOOL_ID = ''vertex_qudit_ladder_five_shell_demux_0T''"
+
+definition INPUT_VARS :: qld6_qudit_demux_register where
+  "INPUT_VARS = reg_qld6_sputter_0p95nm_qudit"
+
+definition OUTPUT_CERT :: vertex_qld6_qudit_demux_ausgabe where
+  "OUTPUT_CERT = eval_vertex_qld6_qudit_demux INPUT_VARS"
+
+lemma qld6_cert_selectors:
+  shows "out_qld6_dim_qudit_10reg OUTPUT_CERT = qld6_ten_reg_qudit_dim 5 11 3"
+    and "out_qld6_dim_spec_10reg OUTPUT_CERT = qld6_spec_qudit_dim 5 11 3"
+    and "out_qld6_dim_bath_660 OUTPUT_CERT = qld6_bath_fock_oam_sam_dim 5 11 3"
+    and "out_qld6_grin33_bell_20 OUTPUT_CERT =
+         length (filter qld6_is_active_bell_shell33 qld6_idx_list_33)"
+    and "out_qld6_grin33_lin_10 OUTPUT_CERT =
+         length (filter qld6_is_linear_oam33 qld6_idx_list_33)"
+    and "out_qld6_grin33_gauss_3 OUTPUT_CERT =
+         length (filter qld6_is_gauss_core33 qld6_idx_list_33)"
+    and "out_qld6_ket_n2_out OUTPUT_CERT = qld6_sd01_compose_idx 2 0"
+    and "out_qld6_ket_n3_out OUTPUT_CERT = qld6_sd02_compose_idx 2 1"
+    and "out_qld6_ket_n4_out OUTPUT_CERT = qld6_sd31_compose_idx 2 3"
+    and "out_qld6_ket_n5_in OUTPUT_CERT = qld6_sd41_compose_idx 0 5"
+    and "out_qld6_ket_n5_out OUTPUT_CERT = qld6_sd41_compose_idx 1 5"
+  unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_qld6_qudit_demux_def
+            reg_qld6_sputter_0p95nm_qudit_def Let_def
+  by simp_all
+
+theorem execute_task:
+  shows "TOOL_ID = ''vertex_qudit_ladder_five_shell_demux_0T''"
+    and "qld6_d_co_wafer_nm INPUT_VARS = 19 / 20 \<and> qld6_d_ir_wafer_nm INPUT_VARS = 4"
+    and "out_qld6_dim_qudit_10reg OUTPUT_CERT = 21120
+         \<and> out_qld6_dim_spec_10reg OUTPUT_CERT = 5280
+         \<and> out_qld6_dim_bath_660 OUTPUT_CERT = 660"
+    and "out_qld6_grin33_bell_20 OUTPUT_CERT = 20
+         \<and> out_qld6_grin33_lin_10 OUTPUT_CERT = 10
+         \<and> out_qld6_grin33_gauss_3 OUTPUT_CERT = 3
+         \<and> out_qld6_grin33_bell_20 OUTPUT_CERT
+            + out_qld6_grin33_lin_10 OUTPUT_CERT
+            + out_qld6_grin33_gauss_3 OUTPUT_CERT = 33"
+    and "out_qld6_ket_n2_out OUTPUT_CERT = 2
+         \<and> out_qld6_ket_n3_out OUTPUT_CERT = 6
+         \<and> out_qld6_ket_n4_out OUTPUT_CERT = 11
+         \<and> out_qld6_ket_n5_in OUTPUT_CERT = 18
+         \<and> out_qld6_ket_n5_out OUTPUT_CERT = 26"
+    and "\<And>RD32. qld6_cascade_n5_to_n2 RD32 = qld6_sd5_41.qld6_ptrace_AB RD32"
+    and "\<And>RD32 M.
+           qld6_sd5_41.qld6_matD_expect RD32 (qld6_sd5_41.qld6_lift_AB M)
+           = mat4_expect (qld6_cascade_n5_to_n2 RD32) M
+           \<and> qld6_sd4_31.qld6_matD_expect (qld6_step_ptrace_5_to_4 RD32)
+               (qld6_sd4_31.qld6_lift_AB M)
+             = mat4_expect (qld6_cascade_n5_to_n2 RD32) M
+           \<and> qld6_sd3_02.qld6_matD_expect
+               (qld6_step_ptrace_4_to_3 (qld6_step_ptrace_5_to_4 RD32))
+               (qld6_sd3_02.qld6_lift_AB M)
+             = mat4_expect (qld6_cascade_n5_to_n2 RD32) M"
+    and "\<And>E Psi. qld6_cascade_n5_to_n2 (qld6_bath_gram32 E Psi) = qld6_direct_gram4 E Psi"
+proof -
+  show "TOOL_ID = ''vertex_qudit_ladder_five_shell_demux_0T''"
+    unfolding TOOL_ID_def ..
+  show "qld6_d_co_wafer_nm INPUT_VARS = 19 / 20 \<and> qld6_d_ir_wafer_nm INPUT_VARS = 4"
+    unfolding INPUT_VARS_def reg_qld6_sputter_0p95nm_qudit_def by simp
+  show "out_qld6_dim_qudit_10reg OUTPUT_CERT = 21120
+        \<and> out_qld6_dim_spec_10reg OUTPUT_CERT = 5280
+        \<and> out_qld6_dim_bath_660 OUTPUT_CERT = 660"
+    unfolding qld6_cert_selectors(1,2,3)
+              qld6_ten_reg_qudit_dim_def qld6_spec_qudit_dim_def qld6_bath_fock_oam_sam_dim_def
+    by simp
+
+  have h33:
+    "length qld6_idx_list_33 = 33 \<and> distinct qld6_idx_list_33
+     \<and> length (filter qld6_is_active_bell_shell33 qld6_idx_list_33) = 20
+     \<and> length (filter qld6_is_linear_oam33 qld6_idx_list_33) = 10
+     \<and> length (filter qld6_is_gauss_core33 qld6_idx_list_33) = 3"
+    by (rule qld6_grin33_five_shell_partition_and_bijection(5))
+  show "out_qld6_grin33_bell_20 OUTPUT_CERT = 20
+        \<and> out_qld6_grin33_lin_10 OUTPUT_CERT = 10
+        \<and> out_qld6_grin33_gauss_3 OUTPUT_CERT = 3
+        \<and> out_qld6_grin33_bell_20 OUTPUT_CERT
+           + out_qld6_grin33_lin_10 OUTPUT_CERT
+           + out_qld6_grin33_gauss_3 OUTPUT_CERT = 33"
+    unfolding qld6_cert_selectors(4,5,6) using h33 by simp
+
+  show "out_qld6_ket_n2_out OUTPUT_CERT = 2
+        \<and> out_qld6_ket_n3_out OUTPUT_CERT = 6
+        \<and> out_qld6_ket_n4_out OUTPUT_CERT = 11
+        \<and> out_qld6_ket_n5_in OUTPUT_CERT = 18
+        \<and> out_qld6_ket_n5_out OUTPUT_CERT = 26"
+    unfolding qld6_cert_selectors(7,8,9,10,11)
+              qld6_sd01_compose_idx_def qld6_sd02_compose_idx_def
+              qld6_sd31_compose_idx_def qld6_sd41_compose_idx_def
+    by simp
+
+  show "\<And>RD32. qld6_cascade_n5_to_n2 RD32 = qld6_sd5_41.qld6_ptrace_AB RD32"
+    by (rule qld6_n5_to_n2_stepwise_cascade_and_expect_invariance(1))
+
+  show "\<And>RD32 M.
+          qld6_sd5_41.qld6_matD_expect RD32 (qld6_sd5_41.qld6_lift_AB M)
+          = mat4_expect (qld6_cascade_n5_to_n2 RD32) M
+          \<and> qld6_sd4_31.qld6_matD_expect (qld6_step_ptrace_5_to_4 RD32)
+              (qld6_sd4_31.qld6_lift_AB M)
+            = mat4_expect (qld6_cascade_n5_to_n2 RD32) M
+          \<and> qld6_sd3_02.qld6_matD_expect
+              (qld6_step_ptrace_4_to_3 (qld6_step_ptrace_5_to_4 RD32))
+              (qld6_sd3_02.qld6_lift_AB M)
+            = mat4_expect (qld6_cascade_n5_to_n2 RD32) M"
+  proof -
+    fix RD32 :: "nat \<Rightarrow> nat \<Rightarrow> real" and M :: mat4_real
+    have e5: "qld6_sd5_41.qld6_matD_expect RD32 (qld6_sd5_41.qld6_lift_AB M)
+              = mat4_expect (qld6_cascade_n5_to_n2 RD32) M"
+      by (rule qld6_n5_to_n2_stepwise_cascade_and_expect_invariance(2))
+    have e4: "qld6_sd4_31.qld6_matD_expect (qld6_step_ptrace_5_to_4 RD32)
+                (qld6_sd4_31.qld6_lift_AB M)
+              = mat4_expect (qld6_cascade_n5_to_n2 RD32) M"
+      by (rule qld6_n5_to_n2_stepwise_cascade_and_expect_invariance(3))
+    have e3: "qld6_sd3_02.qld6_matD_expect
+                (qld6_step_ptrace_4_to_3 (qld6_step_ptrace_5_to_4 RD32))
+                (qld6_sd3_02.qld6_lift_AB M)
+              = mat4_expect (qld6_cascade_n5_to_n2 RD32) M"
+      by (rule qld6_n5_to_n2_stepwise_cascade_and_expect_invariance(4))
+    show "qld6_sd5_41.qld6_matD_expect RD32 (qld6_sd5_41.qld6_lift_AB M)
+          = mat4_expect (qld6_cascade_n5_to_n2 RD32) M
+          \<and> qld6_sd4_31.qld6_matD_expect (qld6_step_ptrace_5_to_4 RD32)
+              (qld6_sd4_31.qld6_lift_AB M)
+            = mat4_expect (qld6_cascade_n5_to_n2 RD32) M
+          \<and> qld6_sd3_02.qld6_matD_expect
+              (qld6_step_ptrace_4_to_3 (qld6_step_ptrace_5_to_4 RD32))
+              (qld6_sd3_02.qld6_lift_AB M)
+            = mat4_expect (qld6_cascade_n5_to_n2 RD32) M"
+      using e5 e4 e3 by simp
+  qed
+
+  show "\<And>E Psi. qld6_cascade_n5_to_n2 (qld6_bath_gram32 E Psi) = qld6_direct_gram4 E Psi"
+    by (rule qld6_qudit_21120_bath_and_ladder_cascade_exact(3))
+qed
+
+end
