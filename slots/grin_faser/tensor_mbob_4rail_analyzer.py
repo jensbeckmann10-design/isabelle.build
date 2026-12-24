@@ -8,7 +8,7 @@ Datei: tensor_mbob_4rail_analyzer.py
 Verbindet den reinen C-Order-NumPy-Tensorkern (tens2mat, mat2tens, tmprod,
 lift_AB, Gram-Spur F @ F^H) ohne externe pytensorlab-Abhaengigkeit mit:
   - der 1550-nm-Quarzglas-GRIN-Faserpropagation (Grin_Faser_Slot_Gate.py),
-  - dem passiven optischen Superdense-Dekoder M_bob = (H_2 x I_2) @ CNOT_4,
+  - dem passiven optischen Superdence-Dekoder M_bob = (H_2 x I_2) @ CNOT_4,
   - allen 4 physischen Co/Ir-Streifen am AC-gekoppelten 4-Schienen-Lock-in-Bus
     (CoIrQuartzStripNode & FourRailLockinBus aus co_ir_strip_node.py),
   - sowie dem Ein-Takt-Schwellen- & Dioden-Reinheitsabgriff aus Schritt 3
@@ -24,7 +24,7 @@ Zentrale Eigenschaften (keine Dummy-Streifen, kein 45-Schichten-Software-R_9):
        M_bob^H @ (U_1 - U_2) @ M_bob == +sigma_z (x) sigma_z
        M_bob^H @  U_3        @ M_bob == -sigma_y (x) sigma_y
        M_bob^H @  U_4        @ M_bob ==  I_2     (x) I_2
-     Rekonstruiert damit neben den 4 Superdense-/Bell-Zustaenden und 2
+     Rekonstruiert damit neben den 4 Superdence-/Bell-Zustaenden und 2
      Unterraum-Gemischen auch volle 4D-depolarisierte Werner-Zustaende
      rho_W(p) = p |Psi^-><Psi^-| + ((1-p)/4) I_4 inkl. Wootters-Schwelle p > 1/3.
   3. Echte Ein-Takt-Hardwareauswertung (clock_cycles = 1, 45 ms Einschwingzeit)
@@ -166,7 +166,7 @@ NEG_YY_4 = -np.kron(Y2, Y2)
 ZZ_PARITY_4 = np.kron(Z2, Z2)
 II_4 = np.eye(4, dtype=complex)
 
-ALICE_SUPERDENSE_GATES = {
+ALICE_SUPERDENCE_GATES = {
     (0, 0): ("Phi_plus_Hel",   I2),
     (0, 1): ("Psi_plus_Beth",  X2),
     (1, 0): ("Phi_minus_Hel",  Z2),
@@ -191,7 +191,7 @@ EXPECTED_3BIT_CODES = {
     "Hel_Gemisch":    (1, 0, 0),
 }
 
-SUPERDENSE_BITS_BY_BELL = {
+SUPERDENCE_BITS_BY_BELL = {
     "Phi_plus_Hel":   (0, 0),
     "Psi_plus_Beth":  (0, 1),
     "Phi_minus_Hel":  (1, 0),
@@ -232,7 +232,7 @@ def pruefe_numpy_tensor_leiter_und_rang4_pullback(csn_mod) -> dict:
     Prueft:
       1. Isabelle-Registerleiter N = 2..5 (Vertex_Slot_Grin_Faser.thy: Zeugen 2, 6, 11, 26 & 18 -> 26).
       2. Vollstaendigen Rang-4-Pullback von M_4RAILS_TOMO durch M_bob auf {W_SO, ZxZ, -YxY, IxI}.
-      3. Tensor-Homomorphie T_step == T_hom auf (2,2,2,2,2) (seed=42, alle 4 Superdense-Faelle)
+      3. Tensor-Homomorphie T_step == T_hom auf (2,2,2,2,2) (seed=42, alle 4 Superdence-Faelle)
          sowie auf (2,)*8 (256 Zustaende, 64 verschraenkte Zuschauer-Spalten).
     """
     # 1. Isabelle N = 2..5 Registerleiter-Zeugen
@@ -268,15 +268,15 @@ def pruefe_numpy_tensor_leiter_und_rang4_pullback(csn_mod) -> dict:
     err_pb_ii = float(np.linalg.norm(M_BOB_4.conj().T @ U_RAIL4_4 @ M_BOB_4 - II_4))
     assert max(err_pb_xx, err_pb_zz, err_pb_yy, err_pb_ii) < 1e-14
 
-    # 3. 5-Qubit-Homomorphie (2,2,2,2,2) mit seed=42 ueber alle 4 Superdense-Nachrichten
+    # 3. 5-Qubit-Homomorphie (2,2,2,2,2) mit seed=42 ueber alle 4 Superdence-Nachrichten
     rng42 = np.random.default_rng(42)
     t_init_5q = rng42.normal(size=(2, 2, 2, 2, 2)) + 1j * rng42.normal(size=(2, 2, 2, 2, 2))
     ax_a, ax_b = 4, 1
     spec_norm_sq_5q = float(np.real(np.linalg.norm(tens2mat(t_init_5q, row=(ax_a, ax_b))[0, :]) ** 2))
 
     max_frob_5q = 0.0
-    superdense_5q_checks = {}
-    for (b1, b2), (st_name, m_al) in ALICE_SUPERDENSE_GATES.items():
+    superdence_5q_checks = {}
+    for (b1, b2), (st_name, m_al) in ALICE_SUPERDENCE_GATES.items():
         t_step = tmprod(
             lift_AB(
                 tmprod(lift_AB(t_init_5q, M_PREP_4, ax_a, ax_b), [m_al], [ax_a]),
@@ -293,7 +293,7 @@ def pruefe_numpy_tensor_leiter_und_rang4_pullback(csn_mod) -> dict:
         assert abs(tr_gram - spec_norm_sq_5q) < 1e-12
         probs = np.real(np.diag(rho4_gram)) / tr_gram
         assert abs(float(probs[2 * b1 + b2]) - 1.0) < 1e-13
-        superdense_5q_checks[f"msg_{b1}{b2}_{st_name}"] = {
+        superdence_5q_checks[f"msg_{b1}{b2}_{st_name}"] = {
             "frob_step_vs_hom": frob,
             "spectator_gram_trace": round(tr_gram, 6),
             "bob_basis_probs": [round(float(p), 6) for p in probs],
@@ -327,7 +327,7 @@ def pruefe_numpy_tensor_leiter_und_rang4_pullback(csn_mod) -> dict:
         "seed42_5qubit_spectator_norm_sq": round(spec_norm_sq_5q, 6),
         "max_frob_5qubit_step_vs_hom": max_frob_5q,
         "frob_8qubit_256state_step_vs_hom": frob_8q,
-        "superdense_4cases_5qubit": superdense_5q_checks,
+        "superdence_4cases_5qubit": superdence_5q_checks,
     }
 
 
@@ -467,7 +467,7 @@ class TensorMbobFourRailAnalyzer:
             "threshold_gates_1clock": tap_1clk["threshold_gates_1clock"],
             "code_3bit": tap_1clk["code_3bit"],
             "decoded_state": tap_1clk["decoded_state"],
-            "superdense_bits": tap_1clk["superdense_bits"],
+            "superdence_bits": tap_1clk["superdence_bits"],
             "bell_fidelities_F_PhiP_PsiP_PhiM_PsiM": [round(float(x), 6) for x in bell_fidelities],
             "concurrence_1clock_subspace": tap_1clk["concurrence_1clock"],
             "concurrence_bell_diagonal_rank4": round(concurrence_bell_diag, 6),
@@ -505,20 +505,20 @@ def fuehre_schritt4_tensor_mbob_4rail_gate_aus(
     analyzer = TensorMbobFourRailAnalyzer(alu, gf, csn)
     bank = baue_4x4_bell_und_gemisch_bank()
 
-    # 3. End-to-End-Superdense-Dekodierung direkt auf dem verschraenkten (2,2,2,2,2)-Zufallstensor (seed=42)!
+    # 3. End-to-End-Superdence-Dekodierung direkt auf dem verschraenkten (2,2,2,2,2)-Zufallstensor (seed=42)!
     rng42 = np.random.default_rng(42)
     t_init_5q = rng42.normal(size=(2, 2, 2, 2, 2)) + 1j * rng42.normal(size=(2, 2, 2, 2, 2))
-    superdense_hw_5q = {}
-    for (b1, b2), (bell_name, m_al) in ALICE_SUPERDENSE_GATES.items():
+    superdence_hw_5q = {}
+    for (b1, b2), (bell_name, m_al) in ALICE_SUPERDENCE_GATES.items():
         t_bell_5q = tmprod(lift_AB(t_init_5q, M_PREP_4, 4, 1), [m_al], [4])
         hw_out = analyzer.messe_zustand_4schienen(
             t_bell_5q, axis_A=4, axis_B=1, gamma_env=0.68, seebeck_extra_uV=75.0, rng=None
         )
         assert hw_out["clock_cycles"] == 1 and hw_out["active_physical_strips"] == 4
         assert abs(hw_out["pre_bob_linear_U_uV"]) < 1e-10
-        assert hw_out["decoded_state"] == bell_name and hw_out["superdense_bits"] == [b1, b2]
+        assert hw_out["decoded_state"] == bell_name and hw_out["superdence_bits"] == [b1, b2]
         assert abs(hw_out["concurrence_bell_diagonal_rank4"] - 1.0) < 1e-4
-        superdense_hw_5q[f"msg_{b1}{b2}"] = hw_out
+        superdence_hw_5q[f"msg_{b1}{b2}"] = hw_out
 
     # 4. Vollstaendige 6-Wege-Tafel auf allen 4 Schienen unter -32 % Drift & +75 uV Seebeck-Offset
     truth_table = {}
@@ -596,9 +596,9 @@ def fuehre_schritt4_tensor_mbob_4rail_gate_aus(
         for _ in range(n_per):
             g_rand = float(rng_mc.uniform(0.45, 1.25))
             sb_rand = float(rng_mc.uniform(-90.0, 130.0))
-            if st_name in SUPERDENSE_BITS_BY_BELL:
+            if st_name in SUPERDENCE_BITS_BY_BELL:
                 t_rand = rng_mc.normal(size=(2, 2, 2, 2, 2)) + 1j * rng_mc.normal(size=(2, 2, 2, 2, 2))
-                _, m_al = ALICE_SUPERDENSE_GATES[SUPERDENSE_BITS_BY_BELL[st_name]]
+                _, m_al = ALICE_SUPERDENCE_GATES[SUPERDENCE_BITS_BY_BELL[st_name]]
                 st_in = tmprod(lift_AB(t_rand, M_PREP_4, 4, 1), [m_al], [4])
             else:
                 spec_sc = float(rng_mc.uniform(0.6, 4.5))
@@ -668,7 +668,7 @@ def fuehre_schritt4_tensor_mbob_4rail_gate_aus(
             "uses_software_45layer_newman_r9": False,
             "multidomain_1p5nm_collapse_blocked": collapse_blocked,
         },
-        "superdense_5qubit_seed42_4rail_decode": superdense_hw_5q,
+        "superdence_5qubit_seed42_4rail_decode": superdence_hw_5q,
         "six_state_4rail_truth_table": truth_table,
         "werner_4d_full_rank4_tomography": {
             "entanglement_threshold_p": round(1.0 / 3.0, 6),
