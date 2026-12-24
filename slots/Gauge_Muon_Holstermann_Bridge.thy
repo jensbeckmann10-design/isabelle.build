@@ -44,43 +44,43 @@ lemma gm6_sum_lessThan_8:
   fixes g :: "nat \<Rightarrow> real"
   shows "(\<Sum>j<8. g j) = gm6_sum8_idx g"
 proof -
-  have h1: "(1 :: nat) = Suc 0"
-    and h2: "(2 :: nat) = Suc 1"
-    and h3: "(3 :: nat) = Suc 2"
-    and h4: "(4 :: nat) = Suc 3"
-    and h5: "(5 :: nat) = Suc 4"
-    and h6: "(6 :: nat) = Suc 5"
+  have h8: "(8 :: nat) = Suc 7"
     and h7: "(7 :: nat) = Suc 6"
-    and h8: "(8 :: nat) = Suc 7"
+    and h6: "(6 :: nat) = Suc 5"
+    and h5: "(5 :: nat) = Suc 4"
+    and h4: "(4 :: nat) = Suc 3"
+    and h3: "(3 :: nat) = Suc 2"
+    and h2: "(2 :: nat) = Suc 1"
+    and h1: "(1 :: nat) = Suc 0"
     by simp_all
-  have e1: "(\<Sum>j<1. g j) = g 0"
-    unfolding h1 by simp
-  have e2: "(\<Sum>j<2. g j) = (\<Sum>j<1. g j) + g 1"
-    unfolding h2 by (rule sum.lessThan_Suc)
-  have e3: "(\<Sum>j<3. g j) = (\<Sum>j<2. g j) + g 2"
-    unfolding h3 by (rule sum.lessThan_Suc)
-  have e4: "(\<Sum>j<4. g j) = (\<Sum>j<3. g j) + g 3"
-    unfolding h4 by (rule sum.lessThan_Suc)
-  have e5: "(\<Sum>j<5. g j) = (\<Sum>j<4. g j) + g 4"
-    unfolding h5 by (rule sum.lessThan_Suc)
-  have e6: "(\<Sum>j<6. g j) = (\<Sum>j<5. g j) + g 5"
-    unfolding h6 by (rule sum.lessThan_Suc)
-  have e7: "(\<Sum>j<7. g j) = (\<Sum>j<6. g j) + g 6"
-    unfolding h7 by (rule sum.lessThan_Suc)
-  have e8: "(\<Sum>j<8. g j) = (\<Sum>j<7. g j) + g 7"
+  have "(\<Sum>j<8. g j) = (\<Sum>j<7. g j) + g 7"
     unfolding h8 by (rule sum.lessThan_Suc)
-  show "(\<Sum>j<8. g j) = gm6_sum8_idx g"
-    unfolding e8 e7 e6 e5 e4 e3 e2 e1 gm6_sum8_idx_def by simp
+  also have "(\<Sum>j<7. g j) = (\<Sum>j<6. g j) + g 6"
+    unfolding h7 by (rule sum.lessThan_Suc)
+  also have "(\<Sum>j<6. g j) = (\<Sum>j<5. g j) + g 5"
+    unfolding h6 by (rule sum.lessThan_Suc)
+  also have "(\<Sum>j<5. g j) = (\<Sum>j<4. g j) + g 4"
+    unfolding h5 by (rule sum.lessThan_Suc)
+  also have "(\<Sum>j<4. g j) = (\<Sum>j<3. g j) + g 3"
+    unfolding h4 by (rule sum.lessThan_Suc)
+  also have "(\<Sum>j<3. g j) = (\<Sum>j<2. g j) + g 2"
+    unfolding h3 by (rule sum.lessThan_Suc)
+  also have "(\<Sum>j<2. g j) = (\<Sum>j<1. g j) + g 1"
+    unfolding h2 by (rule sum.lessThan_Suc)
+  also have "(\<Sum>j<1. g j) = g 0"
+    unfolding h1 by simp
+  finally show "(\<Sum>j<8. g j) = gm6_sum8_idx g"
+    unfolding gm6_sum8_idx_def by (simp add: algebra_simps)
 qed
 
 lemma gm6_pow4_expand:
   fixes x :: real
   shows "x ^ 4 = (x * x) * (x * x)"
 proof -
-  have h4: "(4 :: nat) = 2 + 2"
-    by simp
-  show "x ^ 4 = (x * x) * (x * x)"
-    unfolding h4 power_add power2_eq_square by simp
+  have "x ^ (2 + 2) = (x ^ 2) * (x ^ 2)"
+    by (rule power_add)
+  then show "x ^ 4 = (x * x) * (x * x)"
+    by (simp add: power2_eq_square)
 qed
 
 definition gm6_dot8 :: "(nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> real) \<Rightarrow> real" where
@@ -94,10 +94,15 @@ lemma gm6_dot8_eval:
   shows "gm6_dot8 u v =
          u 0 * v 0 + u 1 * v 1 + u 2 * v 2 + u 3 * v 3
          + u 4 * v 4 + u 5 * v 5 + u 6 * v 6 + u 7 * v 7"
-  unfolding gm6_dot8_def gm6_sum_lessThan_8 gm6_sum8_idx_def by simp
+proof -
+  have "gm6_dot8 u v = gm6_sum8_idx (\<lambda>j. u j * v j)"
+    unfolding gm6_dot8_def by (rule gm6_sum_lessThan_8)
+  then show ?thesis
+    unfolding gm6_sum8_idx_def by simp
+qed
 
 lemma gm6_dot8_linear_and_comm:
-  fixes a :: real and u v w :: "nat \<Rightarrow> real"
+  fixes u v w :: "nat \<Rightarrow> real" and a :: real
   shows "gm6_dot8 u v = gm6_dot8 v u"
     and "gm6_dot8 u (\<lambda>j. v j + w j * a) = gm6_dot8 u v + a * gm6_dot8 w u"
     and "gm6_dot8 u (\<lambda>j. v j - a * w j) = gm6_dot8 u v - a * gm6_dot8 w u"
@@ -122,8 +127,10 @@ proof -
     unfolding gm6_dot8_eval gm6_v_null_lemma63_def by (simp add: algebra_simps)
   show "gm6_dot8 u gm6_v_null_lemma63 = u 4 - u 5 - 4 * u 6"
     unfolding gm6_dot8_eval gm6_v_null_lemma63_def by (simp add: algebra_simps)
+  have h_n: "gm6_norm8_sq gm6_v_null_lemma63 = gm6_dot8 gm6_v_null_lemma63 gm6_v_null_lemma63"
+    unfolding gm6_norm8_sq_def ..
   show h18: "gm6_norm8_sq gm6_v_null_lemma63 = 18"
-    unfolding gm6_norm8_sq_def gm6_dot8_eval gm6_v_null_lemma63_def by simp
+    unfolding h_n gm6_dot8_eval gm6_v_null_lemma63_def by simp
   show "0 < gm6_norm8_sq gm6_v_null_lemma63"
     unfolding h18 by simp
 qed
@@ -210,19 +217,24 @@ proof -
 
   have h1_pos: "(0 :: real) < 1" and h1_nz: "(1 :: real) \<noteq> 0"
     by simp_all
+  have h_quad_id:
+    "(four_quad_u_plus (r 0) (r 1)) ^ 2 - (four_quad_u_minus (r 0) (r 1)) ^ 2 = r 0 * r 1"
+    by (rule four_quadrant_4rail_multiplier_exact_and_trimmed(1)[OF h1_pos h1_nz h1_nz])
   have h_mul0: "gm6_spindiode_mul4_h 0 h (r 0) (r 1) = r 0 * r 1"
     unfolding gm6_spindiode_mul4_h_def gm6_spindiode_sigma_h_def
-    using four_quadrant_4rail_multiplier_exact_and_trimmed(1)[OF h1_pos h1_nz h1_nz, of "r 0" "r 1"]
-    by simp
+    using h_quad_id by simp
   show "gm6_feat8_anharm_diode_mul 0 h r = gm6_spindiode_feat8_ideal r"
     by (intro ext)
        (simp add: gm6_feat8_anharm_diode_mul_def gm6_spindiode_feat8_ideal_def
                   gm6_spindiode_sigma_h_def h_mul0)
 
+  have hi4: "gm6_spindiode_feat8_ideal r 4 = (r 0 + r 1) ^ 2"
+    and hi5: "gm6_spindiode_feat8_ideal r 5 = (r 0 - r 1) ^ 2"
+    and hi6: "gm6_spindiode_feat8_ideal r 6 = r 0 * r 1"
+    by (simp_all add: gm6_spindiode_feat8_ideal_def)
   show "gm6_dot8 gm6_v_null_lemma63 (gm6_spindiode_feat8_ideal r) = 0"
-    unfolding gm6_v_null_eval_and_norm18(1) gm6_spindiode_feat8_ideal_def
-    using gm6_anharm_ring_identities_no_div(1)[of "r 0" "r 1"]
-    by simp
+    unfolding gm6_v_null_eval_and_norm18(1) hi4 hi5 hi6
+    by (rule gm6_anharm_ring_identities_no_div(1))
 
   have he4: "gm6_feat8_anharm_exact_mul c4 h r 4 =
              ((r 0 + r 1) ^ 2) + c4 * (h ^ 2) * ((r 0 + r 1) ^ 4)"
@@ -241,14 +253,22 @@ proof -
     by (simp add: power2_eq_square)
   have h_q4: "((1 / 2 :: real) ^ 4) = 1 / 16"
     by (simp add: gm6_pow4_expand)
+  have hp_sq: "((1 / 2 :: real) * ?ap) ^ 2 = ((1 / 2) ^ 2) * (?ap ^ 2)"
+    by (rule power_mult_distrib)
+  have hm_sq: "((1 / 2 :: real) * ?am) ^ 2 = ((1 / 2) ^ 2) * (?am ^ 2)"
+    by (rule power_mult_distrib)
+  have hp_p4: "((1 / 2 :: real) * ?ap) ^ 4 = ((1 / 2) ^ 4) * (?ap ^ 4)"
+    by (rule power_mult_distrib)
+  have hm_p4: "((1 / 2 :: real) * ?am) ^ 4 = ((1 / 2) ^ 4) * (?am ^ 4)"
+    by (rule power_mult_distrib)
   have h_up2: "(four_quad_u_plus (r 0) (r 1)) ^ 2 = (1 / 4) * (?ap ^ 2)"
-    unfolding four_quad_u_plus_def power_mult_distrib h_q2 ..
+    unfolding four_quad_u_plus_def hp_sq h_q2 ..
   have h_um2: "(four_quad_u_minus (r 0) (r 1)) ^ 2 = (1 / 4) * (?am ^ 2)"
-    unfolding four_quad_u_minus_def power_mult_distrib h_q2 ..
+    unfolding four_quad_u_minus_def hm_sq h_q2 ..
   have h_up4: "(four_quad_u_plus (r 0) (r 1)) ^ 4 = (1 / 16) * (?ap ^ 4)"
-    unfolding four_quad_u_plus_def power_mult_distrib h_q4 ..
+    unfolding four_quad_u_plus_def hp_p4 h_q4 ..
   have h_um4: "(four_quad_u_minus (r 0) (r 1)) ^ 4 = (1 / 16) * (?am ^ 4)"
-    unfolding four_quad_u_minus_def power_mult_distrib h_q4 ..
+    unfolding four_quad_u_minus_def hm_p4 h_q4 ..
 
   have hd4: "gm6_feat8_anharm_diode_mul c4 h r 4 =
              (?ap ^ 2) + c4 * (h ^ 2) * (?ap ^ 4)"
@@ -319,10 +339,17 @@ proof -
         gm6_dot8 u (\<lambda>j. v j - (q18 * dv) * gm6_v_null_lemma63 j)"
     unfolding du_def dv_def gm6_dot8_eval gm6_v_null_lemma63_def
     by (simp add: algebra_simps)
+  have h_n_lhs:
+    "gm6_norm8_sq (\<lambda>j. u j - (q18 * du) * gm6_v_null_lemma63 j) =
+     gm6_dot8 (\<lambda>j. u j - (q18 * du) * gm6_v_null_lemma63 j)
+              (\<lambda>j. u j - (q18 * du) * gm6_v_null_lemma63 j)"
+    unfolding gm6_norm8_sq_def ..
+  have h_n_rhs: "gm6_norm8_sq u = gm6_dot8 u u"
+    unfolding gm6_norm8_sq_def ..
   show "gm6_norm8_sq (\<lambda>j. u j - (q18 * du) * gm6_v_null_lemma63 j)
         + (q18 * (2 - 18 * q18)) * (du ^ 2) =
         gm6_norm8_sq u"
-    unfolding du_def gm6_norm8_sq_def gm6_dot8_eval gm6_v_null_lemma63_def
+    unfolding h_n_lhs h_n_rhs du_def gm6_dot8_eval gm6_v_null_lemma63_def
     by (simp add: power2_eq_square algebra_simps)
   show "\<And>j. (u j + gm6_v_null_lemma63 j * al)
              - (q18 * (du + al * 18)) * gm6_v_null_lemma63 j =
@@ -361,8 +388,13 @@ proof -
     fix j :: nat
     have h_vn18: "gm6_dot8 gm6_v_null_lemma63 gm6_v_null_lemma63 = 18"
       using gm6_v_null_eval_and_norm18(3) unfolding gm6_norm8_sq_def .
-    show "gm6_proj_perp_vec8 gm6_v_null_lemma63 j = 0"
-      unfolding gm6_proj_perp_vec8_apply h_vn18 by simp
+    have "gm6_proj_perp_vec8 gm6_v_null_lemma63 j =
+          gm6_v_null_lemma63 j
+          - ((1 / 18) * gm6_dot8 gm6_v_null_lemma63 gm6_v_null_lemma63) * gm6_v_null_lemma63 j"
+      by (rule gm6_proj_perp_vec8_apply)
+    also have "... = 0"
+      unfolding h_vn18 by simp
+    finally show "gm6_proj_perp_vec8 gm6_v_null_lemma63 j = 0" .
   qed
 
   show "gm6_proj_perp_vec8 (gm6_proj_perp_vec8 u) = gm6_proj_perp_vec8 u"
@@ -386,18 +418,36 @@ proof -
     fix j :: nat
     have h_vn18: "gm6_dot8 gm6_v_null_lemma63 gm6_v_null_lemma63 = 18"
       using gm6_v_null_eval_and_norm18(3) unfolding gm6_norm8_sq_def .
-    have h_dot_sh:
+    have "gm6_dot8 gm6_v_null_lemma63 (\<lambda>i. u i + gm6_v_null_lemma63 i * al) =
+          gm6_dot8 gm6_v_null_lemma63 u + al * gm6_dot8 gm6_v_null_lemma63 gm6_v_null_lemma63"
+      by (rule gm6_dot8_linear_and_comm(2))
+    also have "... = gm6_dot8 gm6_v_null_lemma63 u + al * 18"
+      unfolding h_vn18 ..
+    finally have h_dot_sh:
       "gm6_dot8 gm6_v_null_lemma63 (\<lambda>i. u i + gm6_v_null_lemma63 i * al) =
-       gm6_dot8 gm6_v_null_lemma63 u + al * 18"
-      unfolding gm6_dot8_linear_and_comm(2)[of gm6_v_null_lemma63 u gm6_v_null_lemma63 al] h_vn18 ..
+       gm6_dot8 gm6_v_null_lemma63 u + al * 18" .
     have h_step:
       "(u j + gm6_v_null_lemma63 j * al)
        - ((1 / 18) * (gm6_dot8 gm6_v_null_lemma63 u + al * 18)) * gm6_v_null_lemma63 j =
        (u j - ((1 / 18) * gm6_dot8 gm6_v_null_lemma63 u) * gm6_v_null_lemma63 j)
        + ((1 - 18 * (1 / 18)) * al) * gm6_v_null_lemma63 j"
       by (rule gm6_proj_ring_identities_no_div(4))
-    show "gm6_proj_perp_vec8 (\<lambda>i. u i + gm6_v_null_lemma63 i * al) j = gm6_proj_perp_vec8 u j"
-      unfolding gm6_proj_perp_vec8_apply h_dot_sh h_step h18_zero by simp
+    have "gm6_proj_perp_vec8 (\<lambda>i. u i + gm6_v_null_lemma63 i * al) j =
+          (u j + gm6_v_null_lemma63 j * al)
+          - ((1 / 18) * gm6_dot8 gm6_v_null_lemma63 (\<lambda>i. u i + gm6_v_null_lemma63 i * al))
+            * gm6_v_null_lemma63 j"
+      by (rule gm6_proj_perp_vec8_apply)
+    also have "... =
+          (u j + gm6_v_null_lemma63 j * al)
+          - ((1 / 18) * (gm6_dot8 gm6_v_null_lemma63 u + al * 18)) * gm6_v_null_lemma63 j"
+      unfolding h_dot_sh ..
+    also have "... =
+          (u j - ((1 / 18) * gm6_dot8 gm6_v_null_lemma63 u) * gm6_v_null_lemma63 j)
+          + ((1 - 18 * (1 / 18)) * al) * gm6_v_null_lemma63 j"
+      by (rule h_step)
+    also have "... = gm6_proj_perp_vec8 u j"
+      unfolding h18_zero gm6_proj_perp_vec8_apply by simp
+    finally show "gm6_proj_perp_vec8 (\<lambda>i. u i + gm6_v_null_lemma63 i * al) j = gm6_proj_perp_vec8 u j" .
   qed
 
   have h_pyth_raw:
@@ -474,16 +524,29 @@ proof -
       fix h :: nat
       have "(\<Sum>j<8. p j * gm6_shift_W1_null W1 alpha j h) =
             gm6_dot8 p (\<lambda>j. W1 j h + gm6_v_null_lemma63 j * alpha h)"
-        unfolding gm6_dot8_def gm6_shift_W1_null_def ..
+        unfolding gm6_dot8_def gm6_shift_W1_null_def by simp
       also have "... = gm6_dot8 p (\<lambda>j. W1 j h) + alpha h * gm6_dot8 gm6_v_null_lemma63 p"
         by (rule gm6_dot8_linear_and_comm(2))
+      also have "... = gm6_dot8 p (\<lambda>j. W1 j h)"
+        unfolding hp0 by simp
       also have "... = (\<Sum>j<8. p j * W1 j h)"
-        unfolding hp0 gm6_dot8_def by simp
+        unfolding gm6_dot8_def by simp
       finally show "(\<Sum>j<8. p j * gm6_shift_W1_null W1 alpha j h) = (\<Sum>j<8. p j * W1 j h)" .
+    qed
+    have h_sum_eq:
+      "(\<Sum>h<H. holst_relu (b1 h + (\<Sum>j<8. p j * gm6_shift_W1_null W1 alpha j h)) * W2 h c) =
+       (\<Sum>h<H. holst_relu (b1 h + (\<Sum>j<8. p j * W1 j h)) * W2 h c)"
+    proof (rule sum.cong[OF refl])
+      fix h :: nat assume "h \<in> {..<H}"
+      have h_eq_h: "(\<Sum>j<8. p j * gm6_shift_W1_null W1 alpha j h) = (\<Sum>j<8. p j * W1 j h)"
+        by (rule h_dot_h)
+      show "holst_relu (b1 h + (\<Sum>j<8. p j * gm6_shift_W1_null W1 alpha j h)) * W2 h c =
+            holst_relu (b1 h + (\<Sum>j<8. p j * W1 j h)) * W2 h c"
+        unfolding h_eq_h ..
     qed
     show "gm6_relu_branch_out H (gm6_shift_W1_null W1 alpha) b1 W2 b2 p c =
           gm6_relu_branch_out H W1 b1 W2 b2 p c"
-      unfolding gm6_relu_branch_out_def h_dot_h ..
+      unfolding gm6_relu_branch_out_def h_sum_eq ..
   qed
 
   have h_pr_gen:
@@ -499,22 +562,31 @@ proof -
       "\<And>h. (\<Sum>j<8. p j * gm6_proj_perp_W1 W1 j h) = (\<Sum>j<8. p j * W1 j h)"
     proof -
       fix h :: nat
-      have h_eta: "(\<lambda>j. gm6_proj_perp_vec8 (\<lambda>i. W1 i h) j) = gm6_proj_perp_vec8 (\<lambda>i. W1 i h)"
-        by (intro ext) simp
       have "(\<Sum>j<8. p j * gm6_proj_perp_W1 W1 j h) =
-            gm6_dot8 p (\<lambda>j. gm6_proj_perp_vec8 (\<lambda>i. W1 i h) j)"
-        unfolding gm6_dot8_def gm6_proj_perp_W1_def ..
-      also have "... = gm6_dot8 p (gm6_proj_perp_vec8 (\<lambda>i. W1 i h))"
-        unfolding h_eta ..
+            gm6_dot8 p (gm6_proj_perp_vec8 (\<lambda>i. W1 i h))"
+        unfolding gm6_dot8_def gm6_proj_perp_W1_def by simp
       also have "... = gm6_dot8 (gm6_proj_perp_vec8 p) (\<lambda>i. W1 i h)"
         by (rule gm6_proj_perp_orthogonal_idempotent_and_pythagoras(4)[symmetric])
+      also have "... = gm6_dot8 p (\<lambda>i. W1 i h)"
+        unfolding hp_fix by simp
       also have "... = (\<Sum>j<8. p j * W1 j h)"
-        unfolding hp_fix gm6_dot8_def ..
+        unfolding gm6_dot8_def by simp
       finally show "(\<Sum>j<8. p j * gm6_proj_perp_W1 W1 j h) = (\<Sum>j<8. p j * W1 j h)" .
+    qed
+    have h_sum_eq:
+      "(\<Sum>h<H. holst_relu (b1 h + (\<Sum>j<8. p j * gm6_proj_perp_W1 W1 j h)) * W2 h c) =
+       (\<Sum>h<H. holst_relu (b1 h + (\<Sum>j<8. p j * W1 j h)) * W2 h c)"
+    proof (rule sum.cong[OF refl])
+      fix h :: nat assume "h \<in> {..<H}"
+      have h_eq_h: "(\<Sum>j<8. p j * gm6_proj_perp_W1 W1 j h) = (\<Sum>j<8. p j * W1 j h)"
+        by (rule h_dot_h)
+      show "holst_relu (b1 h + (\<Sum>j<8. p j * gm6_proj_perp_W1 W1 j h)) * W2 h c =
+            holst_relu (b1 h + (\<Sum>j<8. p j * W1 j h)) * W2 h c"
+        unfolding h_eq_h ..
     qed
     show "gm6_relu_branch_out H (gm6_proj_perp_W1 W1) b1 W2 b2 p c =
           gm6_relu_branch_out H W1 b1 W2 b2 p c"
-      unfolding gm6_relu_branch_out_def h_dot_h ..
+      unfolding gm6_relu_branch_out_def h_sum_eq ..
   qed
 
   show "gm6_dot8 gm6_v_null_lemma63 phi = 0 \<Longrightarrow>
