@@ -91,6 +91,7 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     Beth_Qudit_Tomographie_Bridge
     Co_Ir_Four_Rail_Lockin_Bus_Bridge
     Holstermann_Four_Rail_Arithmetic_Bridge
+    Gauge_Muon_Holstermann_Bridge
     Vertex_Slot_Tensor_Mbob_Four_Rail
     Vertex_Slot_Superdence_Fock_Holstermann_ML
 
