@@ -1633,10 +1633,17 @@ proof -
         \<Longrightarrow> (strip_chiral_drive q_chi s2th (- int m) 1 = 0 \<longleftrightarrow> m = 1)"
   proof -
     assume hq: "q_chi \<noteq> 0" and hs: "s2th \<noteq> 0" and hm1: "1 \<le> m"
-    have h_drv:
+    have h_jz_neg: "qudit_jz_total (- int m) 1 = - (real m - 1)"
+      unfolding qudit_jz_total_def by simp
+    have "strip_chiral_drive q_chi s2th (- int m) 1
+          = (q_chi * s2th) * ((1 / 2) * (- (real m - 1)))"
+      unfolding strip_chiral_drive_def
+      unfolding h_jz_neg ..
+    also have "... = - (((q_chi * s2th) * (1 / 2)) * (real m - 1))"
+      by (simp only: mult_minus_right mult.assoc)
+    finally have h_drv:
       "strip_chiral_drive q_chi s2th (- int m) 1
-       = - (((q_chi * s2th) * (1 / 2)) * (real m - 1))"
-      unfolding strip_chiral_drive_def qudit_jz_total_def by (simp add: algebra_simps)
+       = - (((q_chi * s2th) * (1 / 2)) * (real m - 1))" .
     show "(strip_chiral_drive q_chi s2th (- int m) 1 = 0) \<longleftrightarrow> (m = 1)"
     proof (cases "m = 1")
       case True
