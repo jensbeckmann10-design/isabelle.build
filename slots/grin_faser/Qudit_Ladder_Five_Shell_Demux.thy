@@ -24,7 +24,7 @@ begin
          3. Disjunkte 33-GRIN-Spin-Bahn-Partition (20 aktive Bell-Zustaende
             auf 5 OAM-Schalen m in {1..5} + 10 lineare s3=0-Moden + 3 Gauss-
             Kernzustaende ell=0 = 33) inkl. bijektiver 5x4-Schalen-Indizierung.
-     - Baustein 2 (HEADER VORBEREITET):
+     - Baustein 2 (AKTIV & VOLL BEWIESEN):
          GRIN-Unterraum-Entartung (Delta_beta^2) fuer alle 5 gefuehrten OAM-
          Schalen m in {1..5}, Silica-1550-Aperturschranke |m| <= 5 < 6 sowie
          Beth-Null-Alleinstellung (J_z(m, -1) = 0 <-> m = 1).
@@ -1403,9 +1403,13 @@ proof -
     finally have hr_m2: "real m2 = 1 + real m1 + real (m2 - Suc m1)" .
     have hd_nn: "(0 :: real) \<le> real (m2 - Suc m1)"
       by simp
+    have h_c_pos: "(0 :: real) < 5 / 2"
+      by simp
+    have h_arg_lt: "real m1 + 1 < (1 + real m1 + real (m2 - Suc m1)) + 1"
+      using hd_nn by linarith
     show "qld6_shell_alpha_negf m1 < qld6_shell_alpha_negf m2"
       unfolding qld6_shell_alpha_negf_def hr_m2
-      using hd_nn by linarith
+      by (rule mult_strict_left_mono[OF h_arg_lt h_c_pos])
   qed
 qed
 
@@ -1481,20 +1485,18 @@ proof -
     unfolding qld6_shell_bell_ell_def qld6_shell_bell_s3_def grin_vec_dbeta_sq_def
     by (simp add: algebra_simps)
 
-  have h_db_diff:
-    "grin_vec_dbeta_sq g (int m) (- 1) - grin_vec_dbeta_sq g (int m) 1
-     = (g ^ 2) * real m + (g ^ 2) * real m"
-    unfolding grin_vec_dbeta_sq_def by (simp add: algebra_simps)
   show "grin_vec_dbeta_sq g (int m) (- 1) - grin_vec_dbeta_sq g (int m) 1
         = 2 * (g ^ 2) * real m"
-    unfolding h_db_diff by linarith
+    unfolding grin_vec_dbeta_sq_def by (simp add: algebra_simps)
 
   show "\<lbrakk>0 < g; 1 \<le> m\<rbrakk>
         \<Longrightarrow> grin_vec_dbeta_sq g (int m) 1 < grin_vec_dbeta_sq g (int m) (- 1)"
   proof -
     assume hg: "0 < g" and hm1: "1 \<le> m"
-    have hm_int: "(0 :: int) < int m"
+    have hm_pos: "0 < m"
       using hm1 by linarith
+    have hm_int: "(0 :: int) < int m"
+      using hm_pos by simp
     show "grin_vec_dbeta_sq g (int m) 1 < grin_vec_dbeta_sq g (int m) (- 1)"
       by (rule grin_soi_splitting_and_beth_degeneracy(4)[OF hg hm_int])
   qed
@@ -1504,15 +1506,25 @@ proof -
             < (gf_r_core_m reg_grin_silica_1550) ^ 2"
   proof -
     assume hm1: "1 \<le> m" and hm5: "m \<le> 5" and hq4: "q < 4"
+    have hm_i5: "int m \<le> (5 :: int)"
+      using hm5 by simp
+    have h_abs_pos: "abs (int m) = int m"
+      by simp
+    have h_abs_neg: "abs (- int m) = int m"
+      by simp
     have h_abs5: "abs (qld6_shell_bell_ell m q) \<le> 5"
     proof (cases "q < 2")
       case True
+      have h_el: "qld6_shell_bell_ell m q = int m"
+        unfolding qld6_shell_bell_ell_def by (rule if_P[OF True])
       show ?thesis
-        unfolding qld6_shell_bell_ell_def using True hm1 hm5 by linarith
+        unfolding h_el h_abs_pos by (rule hm_i5)
     next
       case False
+      have h_el: "qld6_shell_bell_ell m q = - int m"
+        unfolding qld6_shell_bell_ell_def by (rule if_not_P[OF False])
       show ?thesis
-        unfolding qld6_shell_bell_ell_def using False hm1 hm5 by linarith
+        unfolding h_el h_abs_neg by (rule hm_i5)
     qed
     show "grin_caustic_r_sq (gf_w_0_m reg_grin_silica_1550) 0 (qld6_shell_bell_ell m q)
           < (gf_r_core_m reg_grin_silica_1550) ^ 2"
@@ -1525,7 +1537,7 @@ proof -
   proof -
     assume hm6: "6 \<le> m"
     have h_abs6: "6 \<le> abs (int m)"
-      using hm6 by linarith
+      using hm6 by simp
     show "(gf_r_core_m reg_grin_silica_1550) ^ 2
           < grin_caustic_r_sq (gf_w_0_m reg_grin_silica_1550) 0 (int m)"
       by (rule silica_1550_core_aperture_cutoff(2)[OF h_abs6])
@@ -1536,7 +1548,7 @@ proof -
   proof -
     assume hw0: "0 < w0" and hm2: "2 \<le> m"
     have h_abs2: "2 \<le> abs (int m)"
-      using hm2 by linarith
+      using hm2 by simp
     show "grin_lg_peak_r_sq w0 (int m) < grin_bessel_matched_r_sq w0 (int m)"
       by (rule grin_lg_sublinear_vs_bessel_sq(3)[OF hw0 h_abs2])
   qed
@@ -1652,7 +1664,7 @@ proof -
     have hm_nn: "(0 :: real) \<le> real m"
       by simp
     have h_rp_nz: "real m + 1 \<noteq> 0"
-      using hm1 hm_nn by linarith
+      using hm_nn by linarith
     have h_half_nz: "(1 / 2 :: real) \<noteq> 0"
       by simp
     have h_qs_nz: "q_chi * s2th \<noteq> 0"
@@ -2023,6 +2035,31 @@ proof -
         \<and> qld6_grin_prop_im phi_hel phi_anti rho_mix_beth = (\<lambda>r c. 0)"
     by (rule conjI[OF h_re_mb h_im_mb])
 
+  have w_hp: "mat4_expect rho_phi_plus_hel bell_W_so = 1"
+    unfolding mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def bell_W_so_def
+              rho_phi_plus_hel_def mat4_half_outer_def vec4_at_def
+    by simp
+  have w_pp: "mat4_expect rho_psi_plus_beth bell_W_so = 1"
+    unfolding mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def bell_W_so_def
+              rho_psi_plus_beth_def mat4_half_outer_def vec4_at_def
+    by simp
+  have w_hm: "mat4_expect rho_phi_minus_hel bell_W_so = - 1"
+    unfolding mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def bell_W_so_def
+              rho_phi_minus_hel_def mat4_half_outer_def vec4_at_def
+    by simp
+  have w_pm: "mat4_expect rho_psi_minus_beth bell_W_so = - 1"
+    unfolding mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def bell_W_so_def
+              rho_psi_minus_beth_def mat4_half_outer_def vec4_at_def
+    by simp
+  have w_mh: "mat4_expect rho_mix_hel bell_W_so = 0"
+    unfolding mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def bell_W_so_def
+              rho_mix_hel_def mat4_diag_def vec4_at_def
+    by simp
+  have w_mb: "mat4_expect rho_mix_beth bell_W_so = 0"
+    unfolding mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def bell_W_so_def
+              rho_mix_beth_def mat4_diag_def vec4_at_def
+    by simp
+
   show "mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_phi_plus_hel) bell_W_so = 1
         \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_psi_plus_beth) bell_W_so = 1
         \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_phi_minus_hel) bell_W_so = - 1
@@ -2030,11 +2067,7 @@ proof -
         \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_mix_hel) bell_W_so = 0
         \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_mix_beth) bell_W_so = 0"
     unfolding h_re_hp h_re_pp h_re_hm h_re_pm h_re_mh h_re_mb
-              mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def bell_W_so_def
-              rho_phi_plus_hel_def rho_psi_plus_beth_def rho_phi_minus_hel_def
-              rho_psi_minus_beth_def rho_mix_hel_def rho_mix_beth_def
-              mat4_half_outer_def mat4_diag_def vec4_at_def
-    by simp
+    using w_hp w_pp w_hm w_pm w_mh w_mb by simp
 qed
 
 
@@ -2211,7 +2244,7 @@ proof -
         \<and> out_qld6_dim_spec_10reg OUTPUT_CERT = 5280
         \<and> out_qld6_dim_bath_660 OUTPUT_CERT = 660"
     unfolding qld6_cert_selectors(1,2,3)
-              qld6_ten_reg_qudit_dim_def qld6_spec_qudit_dim_def qld6_bath_fock_oam_sam_dim_def
+    unfolding qld6_ten_reg_qudit_dim_def qld6_spec_qudit_dim_def qld6_bath_fock_oam_sam_dim_def
     by simp
 
   have h33:
@@ -2234,7 +2267,7 @@ proof -
         \<and> out_qld6_ket_n5_in OUTPUT_CERT = 18
         \<and> out_qld6_ket_n5_out OUTPUT_CERT = 26"
     unfolding qld6_cert_selectors(7,8,9,10,11)
-              qld6_sd01_compose_idx_def qld6_sd02_compose_idx_def
+    unfolding qld6_sd01_compose_idx_def qld6_sd02_compose_idx_def
               qld6_sd31_compose_idx_def qld6_sd41_compose_idx_def
     by simp
 
@@ -2244,7 +2277,7 @@ proof -
         \<and> out_qld6_jz_anti_m2 OUTPUT_CERT = 1
         \<and> out_qld6_jz_anti_m5 OUTPUT_CERT = 4"
     unfolding qld6_cert_selectors(12,13,14,15,16)
-              qld6_shell_alpha_negf_def qld6_shell_observables_eval_and_monotone(2)
+    unfolding qld6_shell_alpha_negf_def qld6_shell_observables_eval_and_monotone(2)
     by simp
 
   have hm5_lo: "(1 :: nat) \<le> 5" and hm5_hi: "(5 :: nat) \<le> 5" and hq3_lt: "(3 :: nat) < 4"
