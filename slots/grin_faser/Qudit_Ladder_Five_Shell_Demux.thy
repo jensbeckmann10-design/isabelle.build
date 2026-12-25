@@ -1560,7 +1560,8 @@ proof -
     proof (cases "m = 1")
       case True
       show ?thesis
-        unfolding True qld6_shell_observables_eval_and_monotone(2) by simp
+        unfolding qld6_shell_observables_eval_and_monotone(2)
+        unfolding True by simp
     next
       case False
       have h_nz: "real m - 1 \<noteq> 0"
@@ -1580,7 +1581,8 @@ proof -
     proof (cases "m = 1")
       case True
       show ?thesis
-        unfolding h_db_anti True by simp
+        unfolding h_db_anti
+        unfolding True by simp
     next
       case False
       have hg2_pos: "0 < g ^ 2"
@@ -1608,7 +1610,8 @@ proof -
     proof (cases "m = 1")
       case True
       show ?thesis
-        unfolding h_drv True by simp
+        unfolding h_drv
+        unfolding True by simp
     next
       case False
       have h_rm_nz: "real m - 1 \<noteq> 0"
@@ -1638,7 +1641,8 @@ proof -
     proof (cases "m = 1")
       case True
       show ?thesis
-        unfolding h_drv True by simp
+        unfolding h_drv
+        unfolding True by simp
     next
       case False
       have h_rm_nz: "real m - 1 \<noteq> 0"
