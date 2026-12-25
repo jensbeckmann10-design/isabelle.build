@@ -28,7 +28,7 @@ begin
          GRIN-Unterraum-Entartung (Delta_beta^2) fuer alle 5 gefuehrten OAM-
          Schalen m in {1..5}, Silica-1550-Aperturschranke |m| <= 5 < 6 sowie
          Beth-Null-Alleinstellung (J_z(m, -1) = 0 <-> m = 1).
-     - Baustein 3 (HEADER VORBEREITET):
+     - Baustein 3 (AKTIV & VOLL BEWIESEN):
          Aktiver 5x(4x4)-OAM-Schalen-Demultiplexer mit m_z = -1-Vorzeichenrouting
          W_mz_align = diag(+1, -1, +1, +1) auf Streifen 1 und driftfreier
          S_4-Normierung fuer alle 20 Superdense-Qudit-Bell-Kanaele.
@@ -2083,20 +2083,1114 @@ qed
 
 
 (* =========================================================================
-   BAUSTEIN 3 (HEADER -- FOLGT NACH GITHUB-CI-CHECK VON BAUSTEIN 2):
-   AKTIVER 5x(4x4)-SCHALEN-DEMULTIPLEXER & m_z = -1-ROUTING `W_mz_align`
-   Geplante Definitionen & Hauptsatz-Signaturen:
-     - qld6_W_mz_align = mat4_diag 1 (- 1) 1 1
-     - qld6_mz_routed_4rail_bus
-     - theorem qld6_five_shell_20_bell_channels_mz_aligned_exact_codes:
-         Exakte 3-Bit-Dekodierung (`tap4_code_3bit`) aller 5 x 4 = 20
-         Superdense-Qudit-Bell-Kanaele bei m_z = (+1, -1, +1, +1) und
-         driftfreier S_4-Normierung (`millikan_g_cal_guarded`).
+   BAUSTEIN 3: AKTIVER 5x(4x4)-OAM-SCHALEN-DEMULTIPLEXER (20 BELL-KANAELE),
+   VORZEICHENGETRENNTE (+m,+1)/(-m,-1)-ANSTEUERUNG MIT BETH-NULL-ANKER &
+   m_z = -1-ROUTING `qld6_W_mz_align` AUF STREIFEN 1 (0.95 nm Co / 4.0 nm Ir)
+   (Python: `interpretiere_33grin_qudit_als_5x4x4_oam_bell_schalen`)
    ========================================================================= *)
+
+(* --- 3A. Passives Sagnac-M_bob-Frontend & Rang-4-Pullback je OAM-Schale --- *)
+
+definition qld6_mat4_transpose :: "mat4_real \<Rightarrow> mat4_real" where
+  "qld6_mat4_transpose A r c = A c r"
+
+definition qld6_mat4_scale :: "real \<Rightarrow> mat4_real \<Rightarrow> mat4_real" where
+  "qld6_mat4_scale a A r c = a * A r c"
+
+lemma qld6_grin_prop_re_scale:
+  fixes phi_hel phi_anti w_m :: real and Rho :: mat4_real
+  shows "qld6_grin_prop_re phi_hel phi_anti (qld6_mat4_scale w_m Rho)
+         = qld6_mat4_scale w_m (qld6_grin_prop_re phi_hel phi_anti Rho)"
+  by (rule ext, rule ext)
+     (simp add: qld6_grin_prop_re_def qld6_mat4_scale_def algebra_simps)
+
+definition qld6_inv_sqrt2 :: real where
+  "qld6_inv_sqrt2 = 1 / sqrt (2 :: real)"
+
+lemma qld6_inv_sqrt2_mul_self:
+  shows "qld6_inv_sqrt2 * qld6_inv_sqrt2 = 1 / 2"
+proof -
+  have h_sq2: "(sqrt (2 :: real)) ^ 2 = 2"
+    by simp
+  have "qld6_inv_sqrt2 * qld6_inv_sqrt2 = qld6_inv_sqrt2 ^ 2"
+    by (rule power2_eq_square[symmetric])
+  also have "... = (1 ^ 2) / ((sqrt (2 :: real)) ^ 2)"
+    unfolding qld6_inv_sqrt2_def by (rule power_divide)
+  also have "... = 1 / 2"
+    unfolding h_sq2 by simp
+  finally show ?thesis .
+qed
+
+definition qld6_M_bob_sagnac :: mat4_real where
+  "qld6_M_bob_sagnac =
+     mat4_rows
+       qld6_inv_sqrt2 0 0 qld6_inv_sqrt2
+       0 qld6_inv_sqrt2 qld6_inv_sqrt2 0
+       qld6_inv_sqrt2 0 0 (- qld6_inv_sqrt2)
+       0 qld6_inv_sqrt2 (- qld6_inv_sqrt2) 0"
+
+definition qld6_rail_op_S1 :: mat4_real where "qld6_rail_op_S1 = mat4_diag 1 0 0 (- 1)"
+definition qld6_rail_op_S2 :: mat4_real where "qld6_rail_op_S2 = mat4_diag 0 1 (- 1) 0"
+definition qld6_rail_op_S3 :: mat4_real where "qld6_rail_op_S3 = mat4_diag 1 (- 1) (- 1) 1"
+definition qld6_rail_op_S4 :: mat4_real where "qld6_rail_op_S4 = mat4_diag 1 1 1 1"
+
+definition qld6_neg_pauli_yy_4 :: mat4_real where
+  "qld6_neg_pauli_yy_4 =
+     mat4_rows
+       0 0 0 1
+       0 0 (- 1) 0
+       0 (- 1) 0 0
+       1 0 0 0"
+
+definition qld6_mbob_pullback_S1 :: mat4_real where
+  "qld6_mbob_pullback_S1 =
+     mat4_rows
+       (1 / 2) 0 0 (1 / 2)
+       0 (- (1 / 2)) (1 / 2) 0
+       0 (1 / 2) (- (1 / 2)) 0
+       (1 / 2) 0 0 (1 / 2)"
+
+definition qld6_mbob_pullback_S2 :: mat4_real where
+  "qld6_mbob_pullback_S2 =
+     mat4_rows
+       (- (1 / 2)) 0 0 (1 / 2)
+       0 (1 / 2) (1 / 2) 0
+       0 (1 / 2) (1 / 2) 0
+       (1 / 2) 0 0 (- (1 / 2))"
+
+definition qld6_mbob_pullback :: "mat4_real \<Rightarrow> mat4_real" where
+  "qld6_mbob_pullback Op =
+     mat4_mul (mat4_mul (qld6_mat4_transpose qld6_M_bob_sagnac) Op) qld6_M_bob_sagnac"
+
+definition qld6_mbob_transform :: "mat4_real \<Rightarrow> mat4_real" where
+  "qld6_mbob_transform Rho =
+     mat4_mul (mat4_mul qld6_M_bob_sagnac Rho) (qld6_mat4_transpose qld6_M_bob_sagnac)"
+
+definition qld6_mbob_ideal_drive :: "mat4_real \<Rightarrow> nat \<Rightarrow> real" where
+  "qld6_mbob_ideal_drive Rho4 =
+     mat4_vec_mul M_4rails_tomo (\<lambda>i. qld6_mbob_transform Rho4 i i)"
+
+lemma qld6_mat4_diag_outside_zero:
+  fixes d0 d1 d2 d3 :: real and r c :: nat
+  assumes h_out: "\<not> (r < 4 \<and> c < 4)"
+  shows "mat4_diag d0 d1 d2 d3 r c = 0"
+proof (cases "r = c")
+  case True
+  have "\<not> (r < 4)" using h_out True by linarith
+  then have "r \<noteq> 0 \<and> r \<noteq> 1 \<and> r \<noteq> 2 \<and> r \<noteq> 3" by linarith
+  then show ?thesis unfolding mat4_diag_def vec4_at_def using True by simp
+next
+  case False
+  show ?thesis unfolding mat4_diag_def by (rule if_not_P[OF False])
+qed
+
+lemma qld6_mat4_id_outside_zero:
+  fixes r c :: nat
+  assumes h_out: "\<not> (r < 4 \<and> c < 4)"
+  shows "mat4_id r c = 0"
+proof -
+  have h_nc: "\<not> (r < 4 \<and> c < 4 \<and> r = c)" using h_out by blast
+  show ?thesis unfolding mat4_id_def by (rule if_not_P[OF h_nc])
+qed
+
+lemma qld6_mbob_pullback_outside_zero:
+  fixes Op :: mat4_real and r c :: nat
+  assumes h_out: "\<not> (r < 4 \<and> c < 4)"
+  shows "qld6_mbob_pullback Op r c = 0"
+proof -
+  have h_disj: "\<not> (r < 4) \<or> \<not> (c < 4)" using h_out by blast
+  show ?thesis
+  proof (rule disjE[OF h_disj])
+    assume hr_out: "\<not> (r < 4)"
+    have h_mt0: "\<And>m. qld6_mat4_transpose qld6_M_bob_sagnac r m = 0"
+      unfolding qld6_mat4_transpose_def qld6_M_bob_sagnac_def
+      by (rule mat4_rows_outside_zero[OF disjI2[OF hr_out]])
+    show ?thesis
+      unfolding qld6_mbob_pullback_def mat4_mul_def sum4_idx_def h_mt0 by simp
+  next
+    assume hc_out: "\<not> (c < 4)"
+    have h_mr0: "\<And>k. qld6_M_bob_sagnac k c = 0"
+      unfolding qld6_M_bob_sagnac_def
+      by (rule mat4_rows_outside_zero[OF disjI2[OF hc_out]])
+    show ?thesis
+      unfolding qld6_mbob_pullback_def mat4_mul_def sum4_idx_def h_mr0 by simp
+  qed
+qed
+
+lemma qld6_M_bob_rail_pullbacks:
+  shows "qld6_mbob_pullback qld6_rail_op_S1 = qld6_mbob_pullback_S1"
+    and "qld6_mbob_pullback qld6_rail_op_S2 = qld6_mbob_pullback_S2"
+    and "qld6_mbob_pullback qld6_rail_op_S3 = qld6_neg_pauli_yy_4"
+    and "qld6_mbob_pullback qld6_rail_op_S4 = mat4_id"
+proof -
+  show "qld6_mbob_pullback qld6_rail_op_S1 = qld6_mbob_pullback_S1"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_mbob_pullback qld6_rail_op_S1 r c = qld6_mbob_pullback_S1 r c"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_mbob_pullback_def qld6_mbob_pullback_S1_def qld6_rail_op_S1_def
+                          mat4_mul_def qld6_mat4_transpose_def qld6_M_bob_sagnac_def
+                          mat4_rows_def mat4_diag_def sum4_idx_def vec4_at_def
+                          qld6_inv_sqrt2_mul_self)
+    next
+      case False
+      have hd: "\<not> (r < 4) \<or> \<not> (c < 4)" using False by blast
+      have hl: "qld6_mbob_pullback qld6_rail_op_S1 r c = 0"
+        by (rule qld6_mbob_pullback_outside_zero[OF False])
+      have hr0: "qld6_mbob_pullback_S1 r c = 0"
+        unfolding qld6_mbob_pullback_S1_def by (rule mat4_rows_outside_zero[OF hd])
+      show ?thesis unfolding hl hr0 ..
+    qed
+  qed
+
+  show "qld6_mbob_pullback qld6_rail_op_S2 = qld6_mbob_pullback_S2"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_mbob_pullback qld6_rail_op_S2 r c = qld6_mbob_pullback_S2 r c"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_mbob_pullback_def qld6_mbob_pullback_S2_def qld6_rail_op_S2_def
+                          mat4_mul_def qld6_mat4_transpose_def qld6_M_bob_sagnac_def
+                          mat4_rows_def mat4_diag_def sum4_idx_def vec4_at_def
+                          qld6_inv_sqrt2_mul_self)
+    next
+      case False
+      have hd: "\<not> (r < 4) \<or> \<not> (c < 4)" using False by blast
+      have hl: "qld6_mbob_pullback qld6_rail_op_S2 r c = 0"
+        by (rule qld6_mbob_pullback_outside_zero[OF False])
+      have hr0: "qld6_mbob_pullback_S2 r c = 0"
+        unfolding qld6_mbob_pullback_S2_def by (rule mat4_rows_outside_zero[OF hd])
+      show ?thesis unfolding hl hr0 ..
+    qed
+  qed
+
+  show "qld6_mbob_pullback qld6_rail_op_S3 = qld6_neg_pauli_yy_4"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_mbob_pullback qld6_rail_op_S3 r c = qld6_neg_pauli_yy_4 r c"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_mbob_pullback_def qld6_rail_op_S3_def qld6_neg_pauli_yy_4_def
+                          mat4_mul_def qld6_mat4_transpose_def qld6_M_bob_sagnac_def
+                          mat4_rows_def mat4_diag_def sum4_idx_def vec4_at_def
+                          qld6_inv_sqrt2_mul_self)
+    next
+      case False
+      have hd: "\<not> (r < 4) \<or> \<not> (c < 4)" using False by blast
+      have hl: "qld6_mbob_pullback qld6_rail_op_S3 r c = 0"
+        by (rule qld6_mbob_pullback_outside_zero[OF False])
+      have hr0: "qld6_neg_pauli_yy_4 r c = 0"
+        unfolding qld6_neg_pauli_yy_4_def by (rule mat4_rows_outside_zero[OF hd])
+      show ?thesis unfolding hl hr0 ..
+    qed
+  qed
+
+  show "qld6_mbob_pullback qld6_rail_op_S4 = mat4_id"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_mbob_pullback qld6_rail_op_S4 r c = mat4_id r c"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_mbob_pullback_def qld6_rail_op_S4_def mat4_id_def
+                          mat4_mul_def qld6_mat4_transpose_def qld6_M_bob_sagnac_def
+                          mat4_rows_def mat4_diag_def sum4_idx_def vec4_at_def
+                          qld6_inv_sqrt2_mul_self)
+    next
+      case False
+      have hl: "qld6_mbob_pullback qld6_rail_op_S4 r c = 0"
+        by (rule qld6_mbob_pullback_outside_zero[OF False])
+      have hr0: "mat4_id r c = 0"
+        by (rule qld6_mat4_id_outside_zero[OF False])
+      show ?thesis unfolding hl hr0 ..
+    qed
+  qed
+qed
+
+lemma qld6_mat4_mul_assoc:
+  fixes A B C :: mat4_real
+  shows "mat4_mul (mat4_mul A B) C = mat4_mul A (mat4_mul B C)"
+  by (rule ext, rule ext) (simp add: mat4_mul_def sum4_idx_def algebra_simps)
+
+lemma qld6_mat4_trace_mul_comm:
+  fixes A B :: mat4_real
+  shows "mat4_trace (mat4_mul A B) = mat4_trace (mat4_mul B A)"
+  by (simp add: mat4_trace_def mat4_mul_def sum4_idx_def algebra_simps)
+
+lemma qld6_mat4_expect_mbob_eq_pullback:
+  fixes Rho Op :: mat4_real
+  shows "mat4_expect (qld6_mbob_transform Rho) Op = mat4_expect Rho (qld6_mbob_pullback Op)"
+proof -
+  have "mat4_expect (qld6_mbob_transform Rho) Op
+        = mat4_trace (mat4_mul (mat4_mul qld6_M_bob_sagnac
+            (mat4_mul Rho (qld6_mat4_transpose qld6_M_bob_sagnac))) Op)"
+    unfolding mat4_expect_def qld6_mbob_transform_def qld6_mat4_mul_assoc ..
+  also have "... = mat4_trace (mat4_mul qld6_M_bob_sagnac
+                     (mat4_mul (mat4_mul Rho (qld6_mat4_transpose qld6_M_bob_sagnac)) Op))"
+    unfolding qld6_mat4_mul_assoc ..
+  also have "... = mat4_trace (mat4_mul
+                     (mat4_mul (mat4_mul Rho (qld6_mat4_transpose qld6_M_bob_sagnac)) Op)
+                     qld6_M_bob_sagnac)"
+    by (rule qld6_mat4_trace_mul_comm)
+  also have "... = mat4_expect Rho (qld6_mbob_pullback Op)"
+    unfolding mat4_expect_def qld6_mbob_pullback_def qld6_mat4_mul_assoc ..
+  finally show ?thesis .
+qed
+
+lemma qld6_mbob_ideal_drive_pullback_eval:
+  fixes Rho :: mat4_real and r :: nat
+  shows "qld6_mbob_ideal_drive Rho 0 = mat4_expect Rho qld6_mbob_pullback_S1"
+    and "qld6_mbob_ideal_drive Rho 1 = mat4_expect Rho qld6_mbob_pullback_S2"
+    and "qld6_mbob_ideal_drive Rho 2 = mat4_expect Rho qld6_neg_pauli_yy_4"
+    and "qld6_mbob_ideal_drive Rho 3 = mat4_expect Rho mat4_id"
+    and "\<not> (r < 4) \<Longrightarrow> qld6_mbob_ideal_drive Rho r = 0"
+proof -
+  have h0_b: "qld6_mbob_ideal_drive Rho 0 = mat4_expect (qld6_mbob_transform Rho) qld6_rail_op_S1"
+    unfolding qld6_mbob_ideal_drive_def mat4_vec_mul_def M_4rails_tomo_def qld6_rail_op_S1_def
+              mat4_expect_def mat4_trace_def mat4_mul_def mat4_diag_def
+              mat4_rows_def sum4_idx_def vec4_at_def
+    by (simp add: algebra_simps)
+  show "qld6_mbob_ideal_drive Rho 0 = mat4_expect Rho qld6_mbob_pullback_S1"
+    unfolding h0_b
+    unfolding qld6_mat4_expect_mbob_eq_pullback
+    unfolding qld6_M_bob_rail_pullbacks(1) ..
+
+  have h1_b: "qld6_mbob_ideal_drive Rho 1 = mat4_expect (qld6_mbob_transform Rho) qld6_rail_op_S2"
+    unfolding qld6_mbob_ideal_drive_def mat4_vec_mul_def M_4rails_tomo_def qld6_rail_op_S2_def
+              mat4_expect_def mat4_trace_def mat4_mul_def mat4_diag_def
+              mat4_rows_def sum4_idx_def vec4_at_def
+    by (simp add: algebra_simps)
+  show "qld6_mbob_ideal_drive Rho 1 = mat4_expect Rho qld6_mbob_pullback_S2"
+    unfolding h1_b
+    unfolding qld6_mat4_expect_mbob_eq_pullback
+    unfolding qld6_M_bob_rail_pullbacks(2) ..
+
+  have h2_b: "qld6_mbob_ideal_drive Rho 2 = mat4_expect (qld6_mbob_transform Rho) qld6_rail_op_S3"
+    unfolding qld6_mbob_ideal_drive_def mat4_vec_mul_def M_4rails_tomo_def qld6_rail_op_S3_def
+              mat4_expect_def mat4_trace_def mat4_mul_def mat4_diag_def
+              mat4_rows_def sum4_idx_def vec4_at_def
+    by (simp add: algebra_simps)
+  show "qld6_mbob_ideal_drive Rho 2 = mat4_expect Rho qld6_neg_pauli_yy_4"
+    unfolding h2_b
+    unfolding qld6_mat4_expect_mbob_eq_pullback
+    unfolding qld6_M_bob_rail_pullbacks(3) ..
+
+  have h3_b: "qld6_mbob_ideal_drive Rho 3 = mat4_expect (qld6_mbob_transform Rho) qld6_rail_op_S4"
+    unfolding qld6_mbob_ideal_drive_def mat4_vec_mul_def M_4rails_tomo_def qld6_rail_op_S4_def
+              mat4_expect_def mat4_trace_def mat4_mul_def mat4_diag_def
+              mat4_rows_def sum4_idx_def vec4_at_def
+    by (simp add: algebra_simps)
+  show "qld6_mbob_ideal_drive Rho 3 = mat4_expect Rho mat4_id"
+    unfolding h3_b
+    unfolding qld6_mat4_expect_mbob_eq_pullback
+    unfolding qld6_M_bob_rail_pullbacks(4) ..
+
+  assume hr_out: "\<not> (r < 4)"
+  have h_m0: "\<And>k. M_4rails_tomo r k = 0"
+    unfolding M_4rails_tomo_def by (rule mat4_rows_outside_zero[OF disjI1[OF hr_out]])
+  show "qld6_mbob_ideal_drive Rho r = 0"
+    unfolding qld6_mbob_ideal_drive_def mat4_vec_mul_def sum4_idx_def h_m0 by simp
+qed
+
+lemma qld6_mbob_ideal_drive_scale:
+  fixes a :: real and A :: mat4_real and r :: nat
+  shows "qld6_mbob_ideal_drive (qld6_mat4_scale a A) r = a * qld6_mbob_ideal_drive A r"
+  unfolding qld6_mbob_ideal_drive_def qld6_mbob_transform_def mat4_vec_mul_def
+            mat4_mul_def qld6_mat4_scale_def sum4_idx_def
+  by (simp add: algebra_simps)
+
+lemma qld6_six_states_ideal_drive:
+  shows "qld6_mbob_ideal_drive rho_phi_plus_hel = vec4_at 1 0 1 1"
+    and "qld6_mbob_ideal_drive rho_psi_plus_beth = vec4_at 0 1 (- 1) 1"
+    and "qld6_mbob_ideal_drive rho_phi_minus_hel = vec4_at 0 (- 1) (- 1) 1"
+    and "qld6_mbob_ideal_drive rho_psi_minus_beth = vec4_at (- 1) 0 1 1"
+    and "qld6_mbob_ideal_drive rho_mix_hel = vec4_at (1 / 2) (- (1 / 2)) 0 1"
+    and "qld6_mbob_ideal_drive rho_mix_beth = vec4_at (- (1 / 2)) (1 / 2) 0 1"
+proof -
+  have h_eval_vec:
+    "\<And>Rho v0 v1 v2 v3.
+       \<lbrakk>mat4_expect Rho qld6_mbob_pullback_S1 = v0;
+        mat4_expect Rho qld6_mbob_pullback_S2 = v1;
+        mat4_expect Rho qld6_neg_pauli_yy_4 = v2;
+        mat4_expect Rho mat4_id = v3\<rbrakk>
+       \<Longrightarrow> qld6_mbob_ideal_drive Rho = vec4_at v0 v1 v2 v3"
+  proof -
+    fix Rho :: mat4_real and v0 v1 v2 v3 :: real
+    assume e0: "mat4_expect Rho qld6_mbob_pullback_S1 = v0"
+       and e1: "mat4_expect Rho qld6_mbob_pullback_S2 = v1"
+       and e2: "mat4_expect Rho qld6_neg_pauli_yy_4 = v2"
+       and e3: "mat4_expect Rho mat4_id = v3"
+    have p0: "qld6_mbob_ideal_drive Rho 0 = v0"
+      unfolding qld6_mbob_ideal_drive_pullback_eval(1) by (rule e0)
+    have p1: "qld6_mbob_ideal_drive Rho 1 = v1"
+      unfolding qld6_mbob_ideal_drive_pullback_eval(2) by (rule e1)
+    have p2: "qld6_mbob_ideal_drive Rho 2 = v2"
+      unfolding qld6_mbob_ideal_drive_pullback_eval(3) by (rule e2)
+    have p3: "qld6_mbob_ideal_drive Rho 3 = v3"
+      unfolding qld6_mbob_ideal_drive_pullback_eval(4) by (rule e3)
+    show "qld6_mbob_ideal_drive Rho = vec4_at v0 v1 v2 v3"
+    proof (rule ext)
+      fix r :: nat
+      show "qld6_mbob_ideal_drive Rho r = vec4_at v0 v1 v2 v3 r"
+      proof (cases "r < 4")
+        case True
+        have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+        show ?thesis
+          using hr p0 p1 p2 p3
+          by (elim disjE) (simp_all add: vec4_at_def)
+      next
+        case False
+        have hl: "qld6_mbob_ideal_drive Rho r = 0"
+          by (rule qld6_mbob_ideal_drive_pullback_eval(5)[OF False])
+        have "r \<noteq> 0 \<and> r \<noteq> 1 \<and> r \<noteq> 2 \<and> r \<noteq> 3" using False by linarith
+        then have hr0: "vec4_at v0 v1 v2 v3 r = 0" unfolding vec4_at_def by simp
+        show ?thesis unfolding hl hr0 ..
+      qed
+    qed
+  qed
+
+  show "qld6_mbob_ideal_drive rho_phi_plus_hel = vec4_at 1 0 1 1"
+    by (rule h_eval_vec)
+       (simp_all add: rho_phi_plus_hel_def mat4_half_outer_def qld6_mbob_pullback_S1_def
+                      qld6_mbob_pullback_S2_def qld6_neg_pauli_yy_4_def mat4_id_def mat4_rows_def
+                      mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def vec4_at_def)
+
+  show "qld6_mbob_ideal_drive rho_psi_plus_beth = vec4_at 0 1 (- 1) 1"
+    by (rule h_eval_vec)
+       (simp_all add: rho_psi_plus_beth_def mat4_half_outer_def qld6_mbob_pullback_S1_def
+                      qld6_mbob_pullback_S2_def qld6_neg_pauli_yy_4_def mat4_id_def mat4_rows_def
+                      mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def vec4_at_def)
+
+  show "qld6_mbob_ideal_drive rho_phi_minus_hel = vec4_at 0 (- 1) (- 1) 1"
+    by (rule h_eval_vec)
+       (simp_all add: rho_phi_minus_hel_def mat4_half_outer_def qld6_mbob_pullback_S1_def
+                      qld6_mbob_pullback_S2_def qld6_neg_pauli_yy_4_def mat4_id_def mat4_rows_def
+                      mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def vec4_at_def)
+
+  show "qld6_mbob_ideal_drive rho_psi_minus_beth = vec4_at (- 1) 0 1 1"
+    by (rule h_eval_vec)
+       (simp_all add: rho_psi_minus_beth_def mat4_half_outer_def qld6_mbob_pullback_S1_def
+                      qld6_mbob_pullback_S2_def qld6_neg_pauli_yy_4_def mat4_id_def mat4_rows_def
+                      mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def vec4_at_def)
+
+  show "qld6_mbob_ideal_drive rho_mix_hel = vec4_at (1 / 2) (- (1 / 2)) 0 1"
+    by (rule h_eval_vec)
+       (simp_all add: rho_mix_hel_def mat4_diag_def qld6_mbob_pullback_S1_def
+                      qld6_mbob_pullback_S2_def qld6_neg_pauli_yy_4_def mat4_id_def mat4_rows_def
+                      mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def vec4_at_def)
+
+  show "qld6_mbob_ideal_drive rho_mix_beth = vec4_at (- (1 / 2)) (1 / 2) 0 1"
+    by (rule h_eval_vec)
+       (simp_all add: rho_mix_beth_def mat4_diag_def qld6_mbob_pullback_S1_def
+                      qld6_mbob_pullback_S2_def qld6_neg_pauli_yy_4_def mat4_id_def mat4_rows_def
+                      mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def vec4_at_def)
+qed
+
+(* --- 3B. Vorzeichengetrennte OAM-Schalen-Ansteuerung & m_z = -1-Routing W_mz_align --- *)
+
+definition qld6_shell_gain_factor :: "nat \<Rightarrow> real" where
+  "qld6_shell_gain_factor m = (1 / 2) * qudit_jz_total (int m) 1"
+
+definition qld6_shell_u_hel :: "real \<Rightarrow> nat \<Rightarrow> real" where
+  "qld6_shell_u_hel u_hel_1 m = qld6_shell_gain_factor m * u_hel_1"
+
+lemma qld6_shell_gain_factor_bounds_and_values:
+  fixes m :: nat
+  shows "qld6_shell_gain_factor 1 = 1
+         \<and> qld6_shell_gain_factor 2 = 3 / 2
+         \<and> qld6_shell_gain_factor 3 = 2
+         \<and> qld6_shell_gain_factor 4 = 5 / 2
+         \<and> qld6_shell_gain_factor 5 = 3"
+    and "5 * qld6_shell_gain_factor m = qld6_shell_alpha_negf m"
+    and "0 < qld6_shell_gain_factor m"
+    and "1 \<le> m \<Longrightarrow> 1 \<le> qld6_shell_gain_factor m"
+proof -
+  show "qld6_shell_gain_factor 1 = 1
+        \<and> qld6_shell_gain_factor 2 = 3 / 2
+        \<and> qld6_shell_gain_factor 3 = 2
+        \<and> qld6_shell_gain_factor 4 = 5 / 2
+        \<and> qld6_shell_gain_factor 5 = 3"
+    unfolding qld6_shell_gain_factor_def qudit_jz_total_def by simp
+
+  have h_jzp: "qudit_jz_total (int m) 1 = real m + 1"
+    unfolding qudit_jz_total_def by simp
+  have h5_half: "(5 :: real) * (1 / 2) = 5 / 2"
+    by simp
+  have "5 * qld6_shell_gain_factor m = ((5 :: real) * (1 / 2)) * (real m + 1)"
+    unfolding qld6_shell_gain_factor_def
+    unfolding h_jzp by (simp only: mult.assoc)
+  also have "... = qld6_shell_alpha_negf m"
+    unfolding h5_half qld6_shell_alpha_negf_def ..
+  finally show "5 * qld6_shell_gain_factor m = qld6_shell_alpha_negf m" .
+
+  have hm_nn: "(0 :: real) \<le> real m"
+    by simp
+  have h_jzp_pos: "0 < real m + 1"
+    using hm_nn by linarith
+  have h_half_pos: "(0 :: real) < 1 / 2"
+    by simp
+  show "0 < qld6_shell_gain_factor m"
+    unfolding qld6_shell_gain_factor_def
+    unfolding h_jzp by (rule mult_pos_pos[OF h_half_pos h_jzp_pos])
+
+  show "1 \<le> m \<Longrightarrow> 1 \<le> qld6_shell_gain_factor m"
+  proof -
+    assume hm1: "1 \<le> m"
+    have hm_eq: "m = Suc (m - 1)"
+      using hm1 by linarith
+    have "real m = real (Suc (m - 1))"
+      by (rule arg_cong[where f = real, OF hm_eq])
+    also have "... = 1 + real (m - 1)"
+      by (simp add: algebra_simps)
+    finally have hr_m: "real m = 1 + real (m - 1)" .
+    have hk_nn: "(0 :: real) \<le> real (m - 1)"
+      by simp
+    have h_ge2: "(2 :: real) \<le> real m + 1"
+      using hr_m hk_nn by linarith
+    have h_half_nn: "(0 :: real) \<le> 1 / 2"
+      by simp
+    have h_mul2: "(1 / 2) * 2 \<le> (1 / 2) * (real m + 1)"
+      by (rule mult_left_mono[OF h_ge2 h_half_nn])
+    have h_half2: "(1 / 2 :: real) * 2 = 1"
+      by simp
+    show "1 \<le> qld6_shell_gain_factor m"
+      unfolding qld6_shell_gain_factor_def
+      unfolding h_jzp
+      using h_mul2 unfolding h_half2 .
+  qed
+qed
+
+definition qld6_shell_strip_dualpol_uV ::
+  "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> nat \<Rightarrow> real \<Rightarrow> real"
+where
+  "qld6_shell_strip_dualpol_uV mz_r gamma_env u_hel_1 m val_r =
+     (if val_r = 0
+      then mz_r * gamma_env * 1 * (((1 / 2) * qudit_jz_total 1 (- 1)) * u_hel_1)
+      else if 0 < val_r
+      then mz_r * gamma_env * abs val_r * (((1 / 2) * qudit_jz_total (int m) 1) * u_hel_1)
+      else mz_r * gamma_env * abs val_r * (((1 / 2) * qudit_jz_total (- int m) (- 1)) * u_hel_1))"
+
+lemma qld6_shell_strip_dualpol_linear_exact:
+  fixes mz_r gamma_env u_hel_1 val_r :: real and m :: nat
+  shows "qld6_shell_strip_dualpol_uV mz_r gamma_env u_hel_1 m val_r
+         = mz_r * ((gamma_env * qld6_shell_u_hel u_hel_1 m) * val_r)"
+proof (cases "val_r = 0")
+  case True
+  have h_lhs:
+    "qld6_shell_strip_dualpol_uV mz_r gamma_env u_hel_1 m val_r
+     = mz_r * gamma_env * 1 * (((1 / 2) * qudit_jz_total 1 (- 1)) * u_hel_1)"
+    unfolding qld6_shell_strip_dualpol_uV_def by (rule if_P[OF True])
+  have h_jz0: "qudit_jz_total 1 (- 1) = 0"
+    unfolding qudit_jz_total_def by simp
+  have h_l0: "qld6_shell_strip_dualpol_uV mz_r gamma_env u_hel_1 m val_r = 0"
+    unfolding h_lhs
+    unfolding h_jz0 by simp
+  have h_r0: "mz_r * ((gamma_env * qld6_shell_u_hel u_hel_1 m) * val_r) = 0"
+    unfolding True by simp
+  show ?thesis unfolding h_l0 h_r0 ..
+next
+  case False
+  have h_nz: "val_r \<noteq> 0" by (rule False)
+  have h_if1:
+    "qld6_shell_strip_dualpol_uV mz_r gamma_env u_hel_1 m val_r =
+     (if 0 < val_r
+      then mz_r * gamma_env * abs val_r * (((1 / 2) * qudit_jz_total (int m) 1) * u_hel_1)
+      else mz_r * gamma_env * abs val_r * (((1 / 2) * qudit_jz_total (- int m) (- 1)) * u_hel_1))"
+    unfolding qld6_shell_strip_dualpol_uV_def by (rule if_not_P[OF h_nz])
+  show ?thesis
+  proof (cases "0 < val_r")
+    case True
+    have h_pos: "0 < val_r" by (rule True)
+    have h_abs: "abs val_r = val_r" using h_pos by linarith
+    have h_if2:
+      "qld6_shell_strip_dualpol_uV mz_r gamma_env u_hel_1 m val_r
+       = mz_r * gamma_env * abs val_r * (((1 / 2) * qudit_jz_total (int m) 1) * u_hel_1)"
+      unfolding h_if1 by (rule if_P[OF h_pos])
+    have "qld6_shell_strip_dualpol_uV mz_r gamma_env u_hel_1 m val_r
+          = mz_r * gamma_env * val_r * qld6_shell_u_hel u_hel_1 m"
+      unfolding h_if2
+      unfolding h_abs
+      unfolding qld6_shell_u_hel_def qld6_shell_gain_factor_def ..
+    also have "... = mz_r * ((gamma_env * qld6_shell_u_hel u_hel_1 m) * val_r)"
+      by (simp only: mult.assoc mult.commute mult.left_commute)
+    finally show ?thesis .
+  next
+    case False
+    have h_not_pos: "\<not> (0 < val_r)" by (rule False)
+    have h_neg: "val_r < 0" using h_nz h_not_pos by linarith
+    have h_abs: "abs val_r = - val_r" using h_neg by linarith
+    have h_if2:
+      "qld6_shell_strip_dualpol_uV mz_r gamma_env u_hel_1 m val_r
+       = mz_r * gamma_env * abs val_r * (((1 / 2) * qudit_jz_total (- int m) (- 1)) * u_hel_1)"
+      unfolding h_if1 by (rule if_not_P[OF h_not_pos])
+
+    have h_jzp: "qudit_jz_total (int m) 1 = real m + 1"
+      unfolding qudit_jz_total_def by simp
+    have h_jzm1: "qudit_jz_total (- int m) (- 1) = - real m - 1"
+      unfolding qudit_jz_total_def by simp
+    have h_jzm2: "- real m - 1 = - (real m + 1)"
+      by linarith
+    have h_jzm: "qudit_jz_total (- int m) (- 1) = - qudit_jz_total (int m) 1"
+      unfolding h_jzm1
+      unfolding h_jzp by (rule h_jzm2)
+
+    have "((1 / 2) * qudit_jz_total (- int m) (- 1)) * u_hel_1
+          = ((1 / 2) * (- qudit_jz_total (int m) 1)) * u_hel_1"
+      unfolding h_jzm ..
+    also have "... = (- ((1 / 2) * qudit_jz_total (int m) 1)) * u_hel_1"
+      unfolding mult_minus_right ..
+    also have "... = - (((1 / 2) * qudit_jz_total (int m) 1) * u_hel_1)"
+      by (rule mult_minus_left)
+    also have "... = - qld6_shell_u_hel u_hel_1 m"
+      unfolding qld6_shell_u_hel_def qld6_shell_gain_factor_def ..
+    finally have h_gf_neg:
+      "((1 / 2) * qudit_jz_total (- int m) (- 1)) * u_hel_1 = - qld6_shell_u_hel u_hel_1 m" .
+
+    have "qld6_shell_strip_dualpol_uV mz_r gamma_env u_hel_1 m val_r
+          = (mz_r * gamma_env) * ((- val_r) * (- qld6_shell_u_hel u_hel_1 m))"
+      unfolding h_if2
+      unfolding h_abs
+      unfolding h_gf_neg by (simp only: mult.assoc)
+    also have "... = (mz_r * gamma_env) * (val_r * qld6_shell_u_hel u_hel_1 m)"
+      unfolding mult_minus_left mult_minus_right minus_minus ..
+    also have "... = mz_r * ((gamma_env * qld6_shell_u_hel u_hel_1 m) * val_r)"
+      by (simp only: mult.assoc mult.commute mult.left_commute)
+    finally show ?thesis .
+  qed
+qed
+
+definition qld6_strip_mz :: "nat \<Rightarrow> real" where
+  "qld6_strip_mz r = vec4_at 1 (- 1) 1 1 r"
+
+definition qld6_W_mz_align :: mat4_real where
+  "qld6_W_mz_align = mat4_diag 1 (- 1) 1 1"
+
+lemma qld6_W_mz_align_involution_and_strip1_polarity_guard:
+  fixes d :: "nat \<Rightarrow> real"
+  shows "mat4_mul qld6_W_mz_align qld6_W_mz_align = mat4_id"
+    and "(\<And>r. \<not> (r < 4) \<Longrightarrow> d r = 0)
+         \<Longrightarrow> mat4_vec_mul qld6_W_mz_align (\<lambda>k. qld6_strip_mz k * d k) = d"
+    and "tap4_code_3bit (\<lambda>k. qld6_strip_mz k * vec4_at 0 1 (- 1) 1 k) = (1, 0, 1)"
+    and "tap4_code_3bit (vec4_at 0 1 (- 1) 1) = (0, 1, 0)"
+    and "tap4_code_3bit (\<lambda>k. qld6_strip_mz k * vec4_at 0 1 (- 1) 1 k)
+         \<noteq> tap4_code_3bit (vec4_at 0 1 (- 1) 1)"
+proof -
+  show "mat4_mul qld6_W_mz_align qld6_W_mz_align = mat4_id"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "mat4_mul qld6_W_mz_align qld6_W_mz_align r c = mat4_id r c"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_W_mz_align_def mat4_mul_def mat4_diag_def
+                          mat4_id_def sum4_idx_def vec4_at_def)
+    next
+      case False
+      have hd: "\<not> (r < 4) \<or> \<not> (c < 4)" using False by blast
+      have h_id0: "mat4_id r c = 0"
+        by (rule qld6_mat4_id_outside_zero[OF False])
+      have h_mul0: "mat4_mul qld6_W_mz_align qld6_W_mz_align r c = 0"
+      proof (rule disjE[OF hd])
+        assume hr_out: "\<not> (r < 4)"
+        have h0: "\<And>k. qld6_W_mz_align r k = 0"
+        proof -
+          fix k :: nat
+          have h_nk: "\<not> (r < 4 \<and> k < 4)" using hr_out by blast
+          show "qld6_W_mz_align r k = 0"
+            unfolding qld6_W_mz_align_def by (rule qld6_mat4_diag_outside_zero[OF h_nk])
+        qed
+        show ?thesis unfolding mat4_mul_def sum4_idx_def h0 by simp
+      next
+        assume hc_out: "\<not> (c < 4)"
+        have h0: "\<And>k. qld6_W_mz_align k c = 0"
+        proof -
+          fix k :: nat
+          have h_nk: "\<not> (k < 4 \<and> c < 4)" using hc_out by blast
+          show "qld6_W_mz_align k c = 0"
+            unfolding qld6_W_mz_align_def by (rule qld6_mat4_diag_outside_zero[OF h_nk])
+        qed
+        show ?thesis unfolding mat4_mul_def sum4_idx_def h0 by simp
+      qed
+      show ?thesis unfolding h_mul0 h_id0 ..
+    qed
+  qed
+
+  show "(\<And>r. \<not> (r < 4) \<Longrightarrow> d r = 0)
+        \<Longrightarrow> mat4_vec_mul qld6_W_mz_align (\<lambda>k. qld6_strip_mz k * d k) = d"
+  proof -
+    assume hd_out: "\<And>r. \<not> (r < 4) \<Longrightarrow> d r = 0"
+    show "mat4_vec_mul qld6_W_mz_align (\<lambda>k. qld6_strip_mz k * d k) = d"
+    proof (rule ext)
+      fix r :: nat
+      show "mat4_vec_mul qld6_W_mz_align (\<lambda>k. qld6_strip_mz k * d k) r = d r"
+      proof (cases "r < 4")
+        case True
+        have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+        show ?thesis
+          using hr
+          by (elim disjE)
+             (simp_all add: mat4_vec_mul_def qld6_W_mz_align_def qld6_strip_mz_def
+                            mat4_diag_def sum4_idx_def vec4_at_def)
+      next
+        case False
+        have h0: "\<And>k. qld6_W_mz_align r k = 0"
+        proof -
+          fix k :: nat
+          have h_nk: "\<not> (r < 4 \<and> k < 4)" using False by blast
+          show "qld6_W_mz_align r k = 0"
+            unfolding qld6_W_mz_align_def by (rule qld6_mat4_diag_outside_zero[OF h_nk])
+        qed
+        have hl: "mat4_vec_mul qld6_W_mz_align (\<lambda>k. qld6_strip_mz k * d k) r = 0"
+          unfolding mat4_vec_mul_def sum4_idx_def h0 by simp
+        have hr0: "d r = 0" by (rule hd_out[OF False])
+        show ?thesis unfolding hl hr0 ..
+      qed
+    qed
+  qed
+
+  have h_unaligned_vec:
+    "(\<lambda>k. qld6_strip_mz k * vec4_at 0 1 (- 1) 1 k) = vec4_at 0 (- 1) (- 1) 1"
+  proof (rule ext)
+    fix k :: nat
+    show "qld6_strip_mz k * vec4_at 0 1 (- 1) 1 k = vec4_at 0 (- 1) (- 1) 1 k"
+    proof (cases "k < 4")
+      case True
+      have hk: "k = 0 \<or> k = 1 \<or> k = 2 \<or> k = 3" using True by linarith
+      show ?thesis
+        using hk by (elim disjE) (simp_all add: qld6_strip_mz_def vec4_at_def)
+    next
+      case False
+      have "k \<noteq> 0 \<and> k \<noteq> 1 \<and> k \<noteq> 2 \<and> k \<noteq> 3" using False by linarith
+      then show ?thesis unfolding qld6_strip_mz_def vec4_at_def by simp
+    qed
+  qed
+
+  have h1_pos: "(0 :: real) < 1" and h0_le: "(0 :: real) \<le> 0" and h0_le1: "(0 :: real) \<le> 1"
+    by simp_all
+  have h_codes:
+    "tap4_code_3bit (vec4_at 1 0 1 1) = (1, 1, 0)
+     \<and> tap4_code_3bit (vec4_at 0 1 (- 1) 1) = (0, 1, 0)
+     \<and> tap4_code_3bit (vec4_at 0 (- 1) (- 1) 1) = (1, 0, 1)
+     \<and> tap4_code_3bit (vec4_at (- 1) 0 1 1) = (0, 0, 1)
+     \<and> tap4_code_3bit (vec4_at (1 / 2) (- (1 / 2)) 0 1) = (1, 0, 0)
+     \<and> tap4_code_3bit (vec4_at (- (1 / 2)) (1 / 2) 0 1) = (0, 0, 0)"
+    by (rule single_clock_4rail_bell_codes_and_purity_exact(1)[OF h1_pos h0_le h0_le1])
+
+  show h_bad: "tap4_code_3bit (\<lambda>k. qld6_strip_mz k * vec4_at 0 1 (- 1) 1 k) = (1, 0, 1)"
+    unfolding h_unaligned_vec using h_codes by simp
+  show h_good: "tap4_code_3bit (vec4_at 0 1 (- 1) 1) = (0, 1, 0)"
+    using h_codes by simp
+  show "tap4_code_3bit (\<lambda>k. qld6_strip_mz k * vec4_at 0 1 (- 1) 1 k)
+        \<noteq> tap4_code_3bit (vec4_at 0 1 (- 1) 1)"
+    unfolding h_bad
+    unfolding h_good by simp
+qed
+
+(* --- 3C. Drift- & OAM-schaleninvariante 20-Kanal-Bell-Dekodierung (m in {1..5}) --- *)
+
+definition qld6_demux_shell_raw_rails ::
+  "real \<Rightarrow> real \<Rightarrow> nat \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> mat4_real \<Rightarrow> mat4_real \<Rightarrow> nat \<Rightarrow> real"
+where
+  "qld6_demux_shell_raw_rails u_hel_1 gamma_env m phi_hel phi_anti w_m W_route Rho4 =
+     (let rho_z = qld6_grin_prop_re phi_hel phi_anti (qld6_mat4_scale w_m Rho4);
+          s_drv = qld6_mbob_ideal_drive rho_z;
+          v_st  = (\<lambda>k. qld6_shell_strip_dualpol_uV (qld6_strip_mz k) gamma_env u_hel_1 m (s_drv k))
+      in mat4_vec_mul W_route v_st)"
+
+definition qld6_demux_shell_norm_rails ::
+  "real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> nat \<Rightarrow> real \<Rightarrow> real \<Rightarrow> real \<Rightarrow> mat4_real \<Rightarrow> mat4_real \<Rightarrow> nat \<Rightarrow> real"
+where
+  "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m phi_hel phi_anti w_m W_route Rho4 r =
+     (let raw_v = qld6_demux_shell_raw_rails u_hel_1 gamma_env m phi_hel phi_anti w_m W_route Rho4;
+          g_cal = millikan_g_cal_guarded guard_min u_hel_1 (abs (raw_v 3))
+      in pass1_i_red_true g_cal 1 (raw_v r) 1 / u_hel_1)"
+
+lemma qld6_demux_shell_mz_aligned_drift_and_oam_invariant:
+  fixes guard_min u_hel_1 gamma_env w_m phi_hel phi_anti :: real
+    and m :: nat
+    and Rho4 :: mat4_real
+  assumes hu1: "0 < u_hel_1"
+    and hgam: "0 < gamma_env"
+    and hwm: "0 < w_m"
+    and hm1: "1 \<le> m"
+    and hguard: "guard_min \<le> gamma_env * w_m * u_hel_1"
+    and h_prop_inv: "qld6_grin_prop_re phi_hel phi_anti Rho4 = Rho4"
+    and h_s4_one: "qld6_mbob_ideal_drive Rho4 3 = 1"
+  shows "qld6_demux_shell_raw_rails u_hel_1 gamma_env m phi_hel phi_anti w_m qld6_W_mz_align Rho4
+         = (\<lambda>r. (gamma_env * (w_m * qld6_shell_gain_factor m) * u_hel_1)
+                * qld6_mbob_ideal_drive Rho4 r)"
+    and "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+           phi_hel phi_anti w_m qld6_W_mz_align Rho4
+         = qld6_mbob_ideal_drive Rho4"
+proof -
+  let ?spec = "w_m * qld6_shell_gain_factor m"
+  let ?G = "gamma_env * ?spec * u_hel_1"
+
+  have h_gf_pos: "0 < qld6_shell_gain_factor m"
+    by (rule qld6_shell_gain_factor_bounds_and_values(3))
+  have h_gf_ge1: "1 \<le> qld6_shell_gain_factor m"
+    by (rule qld6_shell_gain_factor_bounds_and_values(4)[OF hm1])
+  have hspec_pos: "0 < ?spec"
+    by (rule mult_pos_pos[OF hwm h_gf_pos])
+
+  have hwm_nn: "0 \<le> w_m" using hwm by linarith
+  have h_w_le_sp: "w_m * 1 \<le> w_m * qld6_shell_gain_factor m"
+    by (rule mult_left_mono[OF h_gf_ge1 hwm_nn])
+  have hw_le: "w_m \<le> ?spec" using h_w_le_sp by simp
+  have hgam_nn: "0 \<le> gamma_env" using hgam by linarith
+  have hgw_le: "gamma_env * w_m \<le> gamma_env * ?spec"
+    by (rule mult_left_mono[OF hw_le hgam_nn])
+  have hu1_nn: "0 \<le> u_hel_1" using hu1 by linarith
+  have hG_ge: "gamma_env * w_m * u_hel_1 \<le> ?G"
+    by (rule mult_right_mono[OF hgw_le hu1_nn])
+  have hguard_spec: "guard_min \<le> ?G"
+    by (rule order_trans[OF hguard hG_ge])
+
+  have h_rz:
+    "qld6_grin_prop_re phi_hel phi_anti (qld6_mat4_scale w_m Rho4)
+     = qld6_mat4_scale w_m Rho4"
+    unfolding qld6_grin_prop_re_scale
+    unfolding h_prop_inv ..
+
+  have h_vst_eq:
+    "(\<lambda>k. qld6_shell_strip_dualpol_uV (qld6_strip_mz k) gamma_env u_hel_1 m
+             (qld6_mbob_ideal_drive (qld6_mat4_scale w_m Rho4) k))
+     = (\<lambda>k. qld6_strip_mz k * (?G * qld6_mbob_ideal_drive Rho4 k))"
+  proof (rule ext)
+    fix k :: nat
+    have "qld6_shell_strip_dualpol_uV (qld6_strip_mz k) gamma_env u_hel_1 m
+            (qld6_mbob_ideal_drive (qld6_mat4_scale w_m Rho4) k)
+          = qld6_strip_mz k * ((gamma_env * qld6_shell_u_hel u_hel_1 m)
+              * qld6_mbob_ideal_drive (qld6_mat4_scale w_m Rho4) k)"
+      by (rule qld6_shell_strip_dualpol_linear_exact)
+    also have "... = qld6_strip_mz k * ((gamma_env * qld6_shell_u_hel u_hel_1 m)
+                       * (w_m * qld6_mbob_ideal_drive Rho4 k))"
+      unfolding qld6_mbob_ideal_drive_scale ..
+    also have "... = qld6_strip_mz k * (?G * qld6_mbob_ideal_drive Rho4 k)"
+      unfolding qld6_shell_u_hel_def
+      by (simp only: mult.assoc mult.commute mult.left_commute)
+    finally show
+      "qld6_shell_strip_dualpol_uV (qld6_strip_mz k) gamma_env u_hel_1 m
+         (qld6_mbob_ideal_drive (qld6_mat4_scale w_m Rho4) k)
+       = qld6_strip_mz k * (?G * qld6_mbob_ideal_drive Rho4 k)" .
+  qed
+
+  have hd_out: "\<And>r. \<not> (r < 4) \<Longrightarrow> ?G * qld6_mbob_ideal_drive Rho4 r = 0"
+  proof -
+    fix r :: nat assume hr_out: "\<not> (r < 4)"
+    have h0: "qld6_mbob_ideal_drive Rho4 r = 0"
+      by (rule qld6_mbob_ideal_drive_pullback_eval(5)[OF hr_out])
+    show "?G * qld6_mbob_ideal_drive Rho4 r = 0"
+      unfolding h0 by simp
+  qed
+
+  have h_aligned:
+    "mat4_vec_mul qld6_W_mz_align
+       (\<lambda>k. qld6_strip_mz k * (?G * qld6_mbob_ideal_drive Rho4 k))
+     = (\<lambda>r. ?G * qld6_mbob_ideal_drive Rho4 r)"
+    by (rule qld6_W_mz_align_involution_and_strip1_polarity_guard(2)[OF hd_out])
+
+  show h_raw_all:
+    "qld6_demux_shell_raw_rails u_hel_1 gamma_env m phi_hel phi_anti w_m qld6_W_mz_align Rho4
+     = (\<lambda>r. ?G * qld6_mbob_ideal_drive Rho4 r)"
+    unfolding qld6_demux_shell_raw_rails_def Let_def
+    unfolding h_rz
+    unfolding h_vst_eq
+    by (rule h_aligned)
+
+  let ?g = "millikan_g_cal_guarded guard_min u_hel_1 (abs (?G * 1))"
+  have h_eval_any:
+    "\<And>k. qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+            phi_hel phi_anti w_m qld6_W_mz_align Rho4 k
+         = pass1_i_red_true ?g 1 (?G * qld6_mbob_ideal_drive Rho4 k) 1 / u_hel_1"
+    unfolding qld6_demux_shell_norm_rails_def Let_def
+    unfolding h_raw_all
+    unfolding h_s4_one ..
+
+  have n0: "pass1_i_red_true ?g 1 (?G * qld6_mbob_ideal_drive Rho4 0) 1 / u_hel_1
+            = qld6_mbob_ideal_drive Rho4 0"
+    by (rule four_rail_simultaneous_sum_and_diff_driftfree_normalization(2)[OF hu1 hgam hspec_pos hguard_spec])
+  have n1: "pass1_i_red_true ?g 1 (?G * qld6_mbob_ideal_drive Rho4 1) 1 / u_hel_1
+            = qld6_mbob_ideal_drive Rho4 1"
+    by (rule four_rail_simultaneous_sum_and_diff_driftfree_normalization(3)[OF hu1 hgam hspec_pos hguard_spec])
+  have n2: "pass1_i_red_true ?g 1 (?G * qld6_mbob_ideal_drive Rho4 2) 1 / u_hel_1
+            = qld6_mbob_ideal_drive Rho4 2"
+    by (rule four_rail_simultaneous_sum_and_diff_driftfree_normalization(4)[OF hu1 hgam hspec_pos hguard_spec])
+
+  have hG_pos: "0 < ?G"
+  proof -
+    have hgs: "0 < gamma_env * ?spec" by (rule mult_pos_pos[OF hgam hspec_pos])
+    show ?thesis by (rule mult_pos_pos[OF hgs hu1])
+  qed
+  have hG_abs: "abs (?G * 1) = ?G * 1" using hG_pos by linarith
+  have n3_abs: "pass1_i_red_true ?g 1 (abs (?G * 1)) 1 / u_hel_1 = 1"
+    by (rule four_rail_simultaneous_sum_and_diff_driftfree_normalization(5)[OF hu1 hgam hspec_pos hguard_spec])
+  have h_p1_eq:
+    "pass1_i_red_true ?g 1 (?G * 1) 1 / u_hel_1
+     = pass1_i_red_true ?g 1 (abs (?G * 1)) 1 / u_hel_1"
+    by (simp only: hG_abs)
+  have n3_one: "pass1_i_red_true ?g 1 (?G * 1) 1 / u_hel_1 = 1"
+    by (rule trans[OF h_p1_eq n3_abs])
+  have n3: "pass1_i_red_true ?g 1 (?G * qld6_mbob_ideal_drive Rho4 3) 1 / u_hel_1
+            = qld6_mbob_ideal_drive Rho4 3"
+    unfolding h_s4_one by (rule n3_one)
+
+  have v0:
+    "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+       phi_hel phi_anti w_m qld6_W_mz_align Rho4 0
+     = qld6_mbob_ideal_drive Rho4 0"
+    unfolding h_eval_any by (rule n0)
+  have v1:
+    "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+       phi_hel phi_anti w_m qld6_W_mz_align Rho4 1
+     = qld6_mbob_ideal_drive Rho4 1"
+    unfolding h_eval_any by (rule n1)
+  have v2:
+    "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+       phi_hel phi_anti w_m qld6_W_mz_align Rho4 2
+     = qld6_mbob_ideal_drive Rho4 2"
+    unfolding h_eval_any by (rule n2)
+  have v3:
+    "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+       phi_hel phi_anti w_m qld6_W_mz_align Rho4 3
+     = qld6_mbob_ideal_drive Rho4 3"
+    unfolding h_eval_any by (rule n3)
+
+  show "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+          phi_hel phi_anti w_m qld6_W_mz_align Rho4
+        = qld6_mbob_ideal_drive Rho4"
+  proof (rule ext)
+    fix r :: nat
+    show "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+            phi_hel phi_anti w_m qld6_W_mz_align Rho4 r
+          = qld6_mbob_ideal_drive Rho4 r"
+    proof (cases "r < 4")
+      case True
+      have h_lt4: "r < 4" by (rule True)
+      show ?thesis
+      proof (cases "r = 0")
+        case True
+        show ?thesis unfolding True by (rule v0)
+      next
+        case False
+        have h_nz0: "r \<noteq> 0" by (rule False)
+        show ?thesis
+        proof (cases "r = 1")
+          case True
+          show ?thesis unfolding True by (rule v1)
+        next
+          case False
+          have h_nz1: "r \<noteq> 1" by (rule False)
+          show ?thesis
+          proof (cases "r = 2")
+            case True
+            show ?thesis unfolding True by (rule v2)
+          next
+            case False
+            have hr3: "r = 3" using h_lt4 h_nz0 h_nz1 False by linarith
+            show ?thesis unfolding hr3 by (rule v3)
+          qed
+        qed
+      qed
+    next
+      case False
+      have h_id0: "qld6_mbob_ideal_drive Rho4 r = 0"
+        by (rule qld6_mbob_ideal_drive_pullback_eval(5)[OF False])
+      show ?thesis
+        unfolding h_eval_any
+        unfolding h_id0
+        unfolding pass1_i_red_true_def by simp
+    qed
+  qed
+qed
+
+theorem qld6_five_shell_20_bell_channels_mz_aligned_exact_codes:
+  fixes guard_min u_hel_1 gamma_env w_m phi_hel phi_anti :: real
+    and m :: nat
+  assumes hu1: "0 < u_hel_1"
+    and hgam: "0 < gamma_env"
+    and hwm: "0 < w_m"
+    and hm1: "1 \<le> m"
+    and hguard: "guard_min \<le> gamma_env * w_m * u_hel_1"
+  shows "tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+           phi_hel phi_anti w_m qld6_W_mz_align rho_phi_plus_hel) = (1, 1, 0)"
+    and "tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+           phi_hel phi_anti w_m qld6_W_mz_align rho_psi_plus_beth) = (0, 1, 0)"
+    and "tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+           phi_hel phi_anti w_m qld6_W_mz_align rho_phi_minus_hel) = (1, 0, 1)"
+    and "tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+           phi_hel phi_anti w_m qld6_W_mz_align rho_psi_minus_beth) = (0, 0, 1)"
+    and "tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+           phi_hel phi_anti w_m qld6_W_mz_align rho_mix_hel) = (1, 0, 0)"
+    and "tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+           phi_hel phi_anti w_m qld6_W_mz_align rho_mix_beth) = (0, 0, 0)"
+    and "distinct
+           [tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+              phi_hel phi_anti w_m qld6_W_mz_align rho_phi_plus_hel),
+            tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+              phi_hel phi_anti w_m qld6_W_mz_align rho_psi_plus_beth),
+            tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+              phi_hel phi_anti w_m qld6_W_mz_align rho_phi_minus_hel),
+            tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+              phi_hel phi_anti w_m qld6_W_mz_align rho_psi_minus_beth),
+            tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+              phi_hel phi_anti w_m qld6_W_mz_align rho_mix_hel),
+            tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+              phi_hel phi_anti w_m qld6_W_mz_align rho_mix_beth)]"
+    and "tap4_purity_rank4 (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+           phi_hel phi_anti w_m qld6_W_mz_align rho_phi_plus_hel) = 1
+         \<and> tap4_purity_rank4 (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+             phi_hel phi_anti w_m qld6_W_mz_align rho_mix_beth) = 1 / 2"
+proof -
+  have pr_hp: "qld6_grin_prop_re phi_hel phi_anti rho_phi_plus_hel = rho_phi_plus_hel"
+    using qld6_grin_shell_propagator_preserves_all_bell_states_and_W_so(2) by simp
+  have pr_pp: "qld6_grin_prop_re phi_hel phi_anti rho_psi_plus_beth = rho_psi_plus_beth"
+    using qld6_grin_shell_propagator_preserves_all_bell_states_and_W_so(4) by simp
+  have pr_hm: "qld6_grin_prop_re phi_hel phi_anti rho_phi_minus_hel = rho_phi_minus_hel"
+    using qld6_grin_shell_propagator_preserves_all_bell_states_and_W_so(3) by simp
+  have pr_pm: "qld6_grin_prop_re phi_hel phi_anti rho_psi_minus_beth = rho_psi_minus_beth"
+    using qld6_grin_shell_propagator_preserves_all_bell_states_and_W_so(5) by simp
+  have pr_mh: "qld6_grin_prop_re phi_hel phi_anti rho_mix_hel = rho_mix_hel"
+    using qld6_grin_shell_propagator_preserves_all_bell_states_and_W_so(6) by simp
+  have pr_mb: "qld6_grin_prop_re phi_hel phi_anti rho_mix_beth = rho_mix_beth"
+    using qld6_grin_shell_propagator_preserves_all_bell_states_and_W_so(7) by simp
+
+  have s4_hp: "qld6_mbob_ideal_drive rho_phi_plus_hel 3 = 1"
+    unfolding qld6_six_states_ideal_drive(1) vec4_at_def by simp
+  have s4_pp: "qld6_mbob_ideal_drive rho_psi_plus_beth 3 = 1"
+    unfolding qld6_six_states_ideal_drive(2) vec4_at_def by simp
+  have s4_hm: "qld6_mbob_ideal_drive rho_phi_minus_hel 3 = 1"
+    unfolding qld6_six_states_ideal_drive(3) vec4_at_def by simp
+  have s4_pm: "qld6_mbob_ideal_drive rho_psi_minus_beth 3 = 1"
+    unfolding qld6_six_states_ideal_drive(4) vec4_at_def by simp
+  have s4_mh: "qld6_mbob_ideal_drive rho_mix_hel 3 = 1"
+    unfolding qld6_six_states_ideal_drive(5) vec4_at_def by simp
+  have s4_mb: "qld6_mbob_ideal_drive rho_mix_beth 3 = 1"
+    unfolding qld6_six_states_ideal_drive(6) vec4_at_def by simp
+
+  have n_hp:
+    "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+       phi_hel phi_anti w_m qld6_W_mz_align rho_phi_plus_hel
+     = vec4_at 1 0 1 1"
+    unfolding qld6_demux_shell_mz_aligned_drift_and_oam_invariant(2)[OF hu1 hgam hwm hm1 hguard pr_hp s4_hp]
+    by (rule qld6_six_states_ideal_drive(1))
+  have n_pp:
+    "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+       phi_hel phi_anti w_m qld6_W_mz_align rho_psi_plus_beth
+     = vec4_at 0 1 (- 1) 1"
+    unfolding qld6_demux_shell_mz_aligned_drift_and_oam_invariant(2)[OF hu1 hgam hwm hm1 hguard pr_pp s4_pp]
+    by (rule qld6_six_states_ideal_drive(2))
+  have n_hm:
+    "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+       phi_hel phi_anti w_m qld6_W_mz_align rho_phi_minus_hel
+     = vec4_at 0 (- 1) (- 1) 1"
+    unfolding qld6_demux_shell_mz_aligned_drift_and_oam_invariant(2)[OF hu1 hgam hwm hm1 hguard pr_hm s4_hm]
+    by (rule qld6_six_states_ideal_drive(3))
+  have n_pm:
+    "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+       phi_hel phi_anti w_m qld6_W_mz_align rho_psi_minus_beth
+     = vec4_at (- 1) 0 1 1"
+    unfolding qld6_demux_shell_mz_aligned_drift_and_oam_invariant(2)[OF hu1 hgam hwm hm1 hguard pr_pm s4_pm]
+    by (rule qld6_six_states_ideal_drive(4))
+  have n_mh:
+    "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+       phi_hel phi_anti w_m qld6_W_mz_align rho_mix_hel
+     = vec4_at (1 / 2) (- (1 / 2)) 0 1"
+    unfolding qld6_demux_shell_mz_aligned_drift_and_oam_invariant(2)[OF hu1 hgam hwm hm1 hguard pr_mh s4_mh]
+    by (rule qld6_six_states_ideal_drive(5))
+  have n_mb:
+    "qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+       phi_hel phi_anti w_m qld6_W_mz_align rho_mix_beth
+     = vec4_at (- (1 / 2)) (1 / 2) 0 1"
+    unfolding qld6_demux_shell_mz_aligned_drift_and_oam_invariant(2)[OF hu1 hgam hwm hm1 hguard pr_mb s4_mb]
+    by (rule qld6_six_states_ideal_drive(6))
+
+  have h1_pos: "(0 :: real) < 1" and h0_le: "(0 :: real) \<le> 0" and h0_le1: "(0 :: real) \<le> 1"
+    by simp_all
+  have h_codes:
+    "tap4_code_3bit (vec4_at 1 0 1 1) = (1, 1, 0)
+     \<and> tap4_code_3bit (vec4_at 0 1 (- 1) 1) = (0, 1, 0)
+     \<and> tap4_code_3bit (vec4_at 0 (- 1) (- 1) 1) = (1, 0, 1)
+     \<and> tap4_code_3bit (vec4_at (- 1) 0 1 1) = (0, 0, 1)
+     \<and> tap4_code_3bit (vec4_at (1 / 2) (- (1 / 2)) 0 1) = (1, 0, 0)
+     \<and> tap4_code_3bit (vec4_at (- (1 / 2)) (1 / 2) 0 1) = (0, 0, 0)"
+    by (rule single_clock_4rail_bell_codes_and_purity_exact(1)[OF h1_pos h0_le h0_le1])
+  have h_pur:
+    "tap4_purity_subspace (vec4_at 1 0 1 1) = 1
+     \<and> tap4_purity_rank4 (vec4_at 1 0 1 1) = 1
+     \<and> tap4_purity_subspace (vec4_at (- (1 / 2)) (1 / 2) 0 1) = 1 / 2
+     \<and> tap4_purity_rank4 (vec4_at (- (1 / 2)) (1 / 2) 0 1) = 1 / 2"
+    by (rule single_clock_4rail_bell_codes_and_purity_exact(3)[OF h1_pos h0_le h0_le1])
+
+  show "tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+          phi_hel phi_anti w_m qld6_W_mz_align rho_phi_plus_hel) = (1, 1, 0)"
+    unfolding n_hp using h_codes by simp
+  show "tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+          phi_hel phi_anti w_m qld6_W_mz_align rho_psi_plus_beth) = (0, 1, 0)"
+    unfolding n_pp using h_codes by simp
+  show "tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+          phi_hel phi_anti w_m qld6_W_mz_align rho_phi_minus_hel) = (1, 0, 1)"
+    unfolding n_hm using h_codes by simp
+  show "tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+          phi_hel phi_anti w_m qld6_W_mz_align rho_psi_minus_beth) = (0, 0, 1)"
+    unfolding n_pm using h_codes by simp
+  show "tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+          phi_hel phi_anti w_m qld6_W_mz_align rho_mix_hel) = (1, 0, 0)"
+    unfolding n_mh using h_codes by simp
+  show "tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+          phi_hel phi_anti w_m qld6_W_mz_align rho_mix_beth) = (0, 0, 0)"
+    unfolding n_mb using h_codes by simp
+
+  show "distinct
+          [tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+             phi_hel phi_anti w_m qld6_W_mz_align rho_phi_plus_hel),
+           tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+             phi_hel phi_anti w_m qld6_W_mz_align rho_psi_plus_beth),
+           tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+             phi_hel phi_anti w_m qld6_W_mz_align rho_phi_minus_hel),
+           tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+             phi_hel phi_anti w_m qld6_W_mz_align rho_psi_minus_beth),
+           tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+             phi_hel phi_anti w_m qld6_W_mz_align rho_mix_hel),
+           tap4_code_3bit (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+             phi_hel phi_anti w_m qld6_W_mz_align rho_mix_beth)]"
+    unfolding n_hp n_pp n_hm n_pm n_mh n_mb
+    by (rule single_clock_4rail_bell_codes_and_purity_exact(2)[OF h1_pos h0_le h0_le1])
+
+  show "tap4_purity_rank4 (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+          phi_hel phi_anti w_m qld6_W_mz_align rho_phi_plus_hel) = 1
+        \<and> tap4_purity_rank4 (qld6_demux_shell_norm_rails guard_min u_hel_1 gamma_env m
+            phi_hel phi_anti w_m qld6_W_mz_align rho_mix_beth) = 1 / 2"
+    unfolding n_hp n_mb using h_pur by simp
+qed
 
 
 (* =========================================================================
-   SCHICHT-3-ENDPUNKT FUER SESSION Toolbar_Tests (AKTIV MIT BAUSTEIN 1 & 2)
+   VOLLSTAENDIGER SCHICHT-3-ENDPUNKT FUER SESSION Toolbar_Tests (BAUSTEIN 1-3)
    ========================================================================= *)
 
 record qld6_qudit_demux_register =
@@ -2105,6 +3199,12 @@ record qld6_qudit_demux_register =
   qld6_sam_dim       :: nat
   qld6_d_co_wafer_nm :: real
   qld6_d_ir_wafer_nm :: real
+  qld6_u_hel_1_uV    :: real
+  qld6_gamma_env     :: real
+  qld6_guard_ratio   :: real
+  qld6_w_shell_m5    :: real
+  qld6_phi_hel_m5    :: real
+  qld6_phi_anti_m5   :: real
 
 definition reg_qld6_sputter_0p95nm_qudit :: qld6_qudit_demux_register where
   "reg_qld6_sputter_0p95nm_qudit = \<lparr>
@@ -2112,28 +3212,41 @@ definition reg_qld6_sputter_0p95nm_qudit :: qld6_qudit_demux_register where
      qld6_oam_dim       = 11,
      qld6_sam_dim       = 3,
      qld6_d_co_wafer_nm = 19 / 20,
-     qld6_d_ir_wafer_nm = 4 \<rparr>"
+     qld6_d_ir_wafer_nm = 4,
+     qld6_u_hel_1_uV    = 15369 / 100,
+     qld6_gamma_env     = 19 / 25,
+     qld6_guard_ratio   = 3 / 20,
+     qld6_w_shell_m5    = 9 / 10,
+     qld6_phi_hel_m5    = 7 / 10,
+     qld6_phi_anti_m5   = - (3 / 10) \<rparr>"
 
 record vertex_qld6_qudit_demux_ausgabe =
-  out_qld6_dim_qudit_10reg  :: nat
-  out_qld6_dim_spec_10reg   :: nat
-  out_qld6_dim_bath_660     :: nat
-  out_qld6_grin33_bell_20   :: nat
-  out_qld6_grin33_lin_10    :: nat
-  out_qld6_grin33_gauss_3   :: nat
-  out_qld6_ket_n2_out       :: nat
-  out_qld6_ket_n3_out       :: nat
-  out_qld6_ket_n4_out       :: nat
-  out_qld6_ket_n5_in        :: nat
-  out_qld6_ket_n5_out       :: nat
-  out_qld6_alpha_negf_m1    :: real
-  out_qld6_alpha_negf_m5    :: real
-  out_qld6_jz_anti_m1       :: real
-  out_qld6_jz_anti_m2       :: real
-  out_qld6_jz_anti_m5       :: real
-  out_qld6_caustic_m5_sq    :: real
-  out_qld6_caustic_m6_sq    :: real
-  out_qld6_rcore_sq         :: real
+  out_qld6_dim_qudit_10reg    :: nat
+  out_qld6_dim_spec_10reg     :: nat
+  out_qld6_dim_bath_660       :: nat
+  out_qld6_grin33_bell_20     :: nat
+  out_qld6_grin33_lin_10      :: nat
+  out_qld6_grin33_gauss_3     :: nat
+  out_qld6_ket_n2_out         :: nat
+  out_qld6_ket_n3_out         :: nat
+  out_qld6_ket_n4_out         :: nat
+  out_qld6_ket_n5_in          :: nat
+  out_qld6_ket_n5_out         :: nat
+  out_qld6_alpha_negf_m1      :: real
+  out_qld6_alpha_negf_m5      :: real
+  out_qld6_jz_anti_m1         :: real
+  out_qld6_jz_anti_m2         :: real
+  out_qld6_jz_anti_m5         :: real
+  out_qld6_caustic_m5_sq      :: real
+  out_qld6_caustic_m6_sq      :: real
+  out_qld6_rcore_sq           :: real
+  out_qld6_demux_m5_phi_p     :: "nat \<times> nat \<times> nat"
+  out_qld6_demux_m5_psi_p     :: "nat \<times> nat \<times> nat"
+  out_qld6_demux_m5_phi_m     :: "nat \<times> nat \<times> nat"
+  out_qld6_demux_m5_psi_m     :: "nat \<times> nat \<times> nat"
+  out_qld6_demux_m5_mix_h     :: "nat \<times> nat \<times> nat"
+  out_qld6_demux_m5_mix_b     :: "nat \<times> nat \<times> nat"
+  out_qld6_unaligned_psi_p    :: "nat \<times> nat \<times> nat"
 
 definition eval_vertex_qld6_qudit_demux ::
   "qld6_qudit_demux_register \<Rightarrow> vertex_qld6_qudit_demux_ausgabe"
@@ -2143,7 +3256,13 @@ where
           doam = qld6_oam_dim reg;
           dsam = qld6_sam_dim reg;
           w0   = gf_w_0_m reg_grin_silica_1550;
-          rc   = gf_r_core_m reg_grin_silica_1550
+          rc   = gf_r_core_m reg_grin_silica_1550;
+          u1   = qld6_u_hel_1_uV reg;
+          gam  = qld6_gamma_env reg;
+          gmin = qld6_guard_ratio reg * u1;
+          wm5  = qld6_w_shell_m5 reg;
+          ph5  = qld6_phi_hel_m5 reg;
+          pa5  = qld6_phi_anti_m5 reg
       in \<lparr>
          out_qld6_dim_qudit_10reg = qld6_ten_reg_qudit_dim df doam dsam,
          out_qld6_dim_spec_10reg  = qld6_spec_qudit_dim df doam dsam,
@@ -2163,7 +3282,20 @@ where
          out_qld6_jz_anti_m5      = qld6_shell_jz_antiparallel 5,
          out_qld6_caustic_m5_sq   = grin_caustic_r_sq w0 0 (qld6_shell_bell_ell 5 3),
          out_qld6_caustic_m6_sq   = grin_caustic_r_sq w0 0 (int 6),
-         out_qld6_rcore_sq        = rc ^ 2 \<rparr>)"
+         out_qld6_rcore_sq        = rc ^ 2,
+         out_qld6_demux_m5_phi_p  = tap4_code_3bit (qld6_demux_shell_norm_rails
+                                      gmin u1 gam 5 ph5 pa5 wm5 qld6_W_mz_align rho_phi_plus_hel),
+         out_qld6_demux_m5_psi_p  = tap4_code_3bit (qld6_demux_shell_norm_rails
+                                      gmin u1 gam 5 ph5 pa5 wm5 qld6_W_mz_align rho_psi_plus_beth),
+         out_qld6_demux_m5_phi_m  = tap4_code_3bit (qld6_demux_shell_norm_rails
+                                      gmin u1 gam 5 ph5 pa5 wm5 qld6_W_mz_align rho_phi_minus_hel),
+         out_qld6_demux_m5_psi_m  = tap4_code_3bit (qld6_demux_shell_norm_rails
+                                      gmin u1 gam 5 ph5 pa5 wm5 qld6_W_mz_align rho_psi_minus_beth),
+         out_qld6_demux_m5_mix_h  = tap4_code_3bit (qld6_demux_shell_norm_rails
+                                      gmin u1 gam 5 ph5 pa5 wm5 qld6_W_mz_align rho_mix_hel),
+         out_qld6_demux_m5_mix_b  = tap4_code_3bit (qld6_demux_shell_norm_rails
+                                      gmin u1 gam 5 ph5 pa5 wm5 qld6_W_mz_align rho_mix_beth),
+         out_qld6_unaligned_psi_p = tap4_code_3bit (\<lambda>k. qld6_strip_mz k * vec4_at 0 1 (- 1) 1 k) \<rparr>)"
 
 definition TOOL_ID :: string where
   "TOOL_ID = ''vertex_qudit_ladder_five_shell_demux_0T''"
@@ -2199,6 +3331,26 @@ lemma qld6_cert_selectors:
     and "out_qld6_caustic_m6_sq OUTPUT_CERT =
          grin_caustic_r_sq (gf_w_0_m reg_grin_silica_1550) 0 (int 6)"
     and "out_qld6_rcore_sq OUTPUT_CERT = (gf_r_core_m reg_grin_silica_1550) ^ 2"
+    and "out_qld6_demux_m5_phi_p OUTPUT_CERT =
+         tap4_code_3bit (qld6_demux_shell_norm_rails ((3 / 20) * (15369 / 100)) (15369 / 100)
+           (19 / 25) 5 (7 / 10) (- (3 / 10)) (9 / 10) qld6_W_mz_align rho_phi_plus_hel)"
+    and "out_qld6_demux_m5_psi_p OUTPUT_CERT =
+         tap4_code_3bit (qld6_demux_shell_norm_rails ((3 / 20) * (15369 / 100)) (15369 / 100)
+           (19 / 25) 5 (7 / 10) (- (3 / 10)) (9 / 10) qld6_W_mz_align rho_psi_plus_beth)"
+    and "out_qld6_demux_m5_phi_m OUTPUT_CERT =
+         tap4_code_3bit (qld6_demux_shell_norm_rails ((3 / 20) * (15369 / 100)) (15369 / 100)
+           (19 / 25) 5 (7 / 10) (- (3 / 10)) (9 / 10) qld6_W_mz_align rho_phi_minus_hel)"
+    and "out_qld6_demux_m5_psi_m OUTPUT_CERT =
+         tap4_code_3bit (qld6_demux_shell_norm_rails ((3 / 20) * (15369 / 100)) (15369 / 100)
+           (19 / 25) 5 (7 / 10) (- (3 / 10)) (9 / 10) qld6_W_mz_align rho_psi_minus_beth)"
+    and "out_qld6_demux_m5_mix_h OUTPUT_CERT =
+         tap4_code_3bit (qld6_demux_shell_norm_rails ((3 / 20) * (15369 / 100)) (15369 / 100)
+           (19 / 25) 5 (7 / 10) (- (3 / 10)) (9 / 10) qld6_W_mz_align rho_mix_hel)"
+    and "out_qld6_demux_m5_mix_b OUTPUT_CERT =
+         tap4_code_3bit (qld6_demux_shell_norm_rails ((3 / 20) * (15369 / 100)) (15369 / 100)
+           (19 / 25) 5 (7 / 10) (- (3 / 10)) (9 / 10) qld6_W_mz_align rho_mix_beth)"
+    and "out_qld6_unaligned_psi_p OUTPUT_CERT =
+         tap4_code_3bit (\<lambda>k. qld6_strip_mz k * vec4_at 0 1 (- 1) 1 k)"
   unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_qld6_qudit_demux_def
             reg_qld6_sputter_0p95nm_qudit_def Let_def
   by simp_all
@@ -2227,6 +3379,22 @@ theorem execute_task:
          \<and> out_qld6_jz_anti_m5 OUTPUT_CERT = 4"
     and "out_qld6_caustic_m5_sq OUTPUT_CERT < out_qld6_rcore_sq OUTPUT_CERT
          \<and> out_qld6_rcore_sq OUTPUT_CERT < out_qld6_caustic_m6_sq OUTPUT_CERT"
+    and "mat4_mul qld6_W_mz_align qld6_W_mz_align = mat4_id"
+    and "out_qld6_demux_m5_phi_p OUTPUT_CERT = (1, 1, 0)
+         \<and> out_qld6_demux_m5_psi_p OUTPUT_CERT = (0, 1, 0)
+         \<and> out_qld6_demux_m5_phi_m OUTPUT_CERT = (1, 0, 1)
+         \<and> out_qld6_demux_m5_psi_m OUTPUT_CERT = (0, 0, 1)
+         \<and> out_qld6_demux_m5_mix_h OUTPUT_CERT = (1, 0, 0)
+         \<and> out_qld6_demux_m5_mix_b OUTPUT_CERT = (0, 0, 0)"
+    and "distinct
+           [out_qld6_demux_m5_phi_p OUTPUT_CERT,
+            out_qld6_demux_m5_psi_p OUTPUT_CERT,
+            out_qld6_demux_m5_phi_m OUTPUT_CERT,
+            out_qld6_demux_m5_psi_m OUTPUT_CERT,
+            out_qld6_demux_m5_mix_h OUTPUT_CERT,
+            out_qld6_demux_m5_mix_b OUTPUT_CERT]"
+    and "out_qld6_unaligned_psi_p OUTPUT_CERT = (1, 0, 1)
+         \<and> out_qld6_unaligned_psi_p OUTPUT_CERT \<noteq> out_qld6_demux_m5_psi_p OUTPUT_CERT"
     and "\<And>RD32. qld6_cascade_n5_to_n2 RD32 = qld6_sd5_41.qld6_ptrace_AB RD32"
     and "\<And>RD32 M.
            qld6_sd5_41.qld6_matD_expect RD32 (qld6_sd5_41.qld6_lift_AB M)
@@ -2246,6 +3414,12 @@ theorem execute_task:
            \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_psi_plus_beth) bell_W_so = 1
            \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_phi_minus_hel) bell_W_so = - 1
            \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_psi_minus_beth) bell_W_so = - 1"
+    and "\<And>gmin u1 gam wm ph pa m.
+           \<lbrakk>0 < u1; 0 < gam; 0 < wm; 1 \<le> m; gmin \<le> gam * wm * u1\<rbrakk> \<Longrightarrow>
+           tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_phi_plus_hel) = (1, 1, 0)
+           \<and> tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_psi_plus_beth) = (0, 1, 0)
+           \<and> tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_phi_minus_hel) = (1, 0, 1)
+           \<and> tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_psi_minus_beth) = (0, 0, 1)"
 proof -
   show "TOOL_ID = ''vertex_qudit_ladder_five_shell_demux_0T''"
     unfolding TOOL_ID_def ..
@@ -2306,6 +3480,59 @@ proof -
         \<and> out_qld6_rcore_sq OUTPUT_CERT < out_qld6_caustic_m6_sq OUTPUT_CERT"
     unfolding qld6_cert_selectors(17,18,19)
     by (rule conjI[OF hc5 hc6])
+
+  show "mat4_mul qld6_W_mz_align qld6_W_mz_align = mat4_id"
+    by (rule qld6_W_mz_align_involution_and_strip1_polarity_guard(1))
+
+  have hu1_pos: "(0 :: real) < 15369 / 100"
+    and hgam_pos: "(0 :: real) < 19 / 25"
+    and hwm5_pos: "(0 :: real) < 9 / 10"
+    and hguard5_ok: "(3 / 20 :: real) * (15369 / 100) \<le> (19 / 25) * (9 / 10) * (15369 / 100)"
+    by simp_all
+
+  have c_hp5: "out_qld6_demux_m5_phi_p OUTPUT_CERT = (1, 1, 0)"
+    unfolding qld6_cert_selectors(20)
+    by (rule qld6_five_shell_20_bell_channels_mz_aligned_exact_codes(1)[OF hu1_pos hgam_pos hwm5_pos hm5_lo hguard5_ok])
+  have c_pp5: "out_qld6_demux_m5_psi_p OUTPUT_CERT = (0, 1, 0)"
+    unfolding qld6_cert_selectors(21)
+    by (rule qld6_five_shell_20_bell_channels_mz_aligned_exact_codes(2)[OF hu1_pos hgam_pos hwm5_pos hm5_lo hguard5_ok])
+  have c_hm5: "out_qld6_demux_m5_phi_m OUTPUT_CERT = (1, 0, 1)"
+    unfolding qld6_cert_selectors(22)
+    by (rule qld6_five_shell_20_bell_channels_mz_aligned_exact_codes(3)[OF hu1_pos hgam_pos hwm5_pos hm5_lo hguard5_ok])
+  have c_pm5: "out_qld6_demux_m5_psi_m OUTPUT_CERT = (0, 0, 1)"
+    unfolding qld6_cert_selectors(23)
+    by (rule qld6_five_shell_20_bell_channels_mz_aligned_exact_codes(4)[OF hu1_pos hgam_pos hwm5_pos hm5_lo hguard5_ok])
+  have c_mh5: "out_qld6_demux_m5_mix_h OUTPUT_CERT = (1, 0, 0)"
+    unfolding qld6_cert_selectors(24)
+    by (rule qld6_five_shell_20_bell_channels_mz_aligned_exact_codes(5)[OF hu1_pos hgam_pos hwm5_pos hm5_lo hguard5_ok])
+  have c_mb5: "out_qld6_demux_m5_mix_b OUTPUT_CERT = (0, 0, 0)"
+    unfolding qld6_cert_selectors(25)
+    by (rule qld6_five_shell_20_bell_channels_mz_aligned_exact_codes(6)[OF hu1_pos hgam_pos hwm5_pos hm5_lo hguard5_ok])
+
+  show "out_qld6_demux_m5_phi_p OUTPUT_CERT = (1, 1, 0)
+        \<and> out_qld6_demux_m5_psi_p OUTPUT_CERT = (0, 1, 0)
+        \<and> out_qld6_demux_m5_phi_m OUTPUT_CERT = (1, 0, 1)
+        \<and> out_qld6_demux_m5_psi_m OUTPUT_CERT = (0, 0, 1)
+        \<and> out_qld6_demux_m5_mix_h OUTPUT_CERT = (1, 0, 0)
+        \<and> out_qld6_demux_m5_mix_b OUTPUT_CERT = (0, 0, 0)"
+    using c_hp5 c_pp5 c_hm5 c_pm5 c_mh5 c_mb5 by simp
+
+  show "distinct
+          [out_qld6_demux_m5_phi_p OUTPUT_CERT,
+           out_qld6_demux_m5_psi_p OUTPUT_CERT,
+           out_qld6_demux_m5_phi_m OUTPUT_CERT,
+           out_qld6_demux_m5_psi_m OUTPUT_CERT,
+           out_qld6_demux_m5_mix_h OUTPUT_CERT,
+           out_qld6_demux_m5_mix_b OUTPUT_CERT]"
+    unfolding c_hp5 c_pp5 c_hm5 c_pm5 c_mh5 c_mb5 by simp
+
+  have c_un5: "out_qld6_unaligned_psi_p OUTPUT_CERT = (1, 0, 1)"
+    unfolding qld6_cert_selectors(26)
+    by (rule qld6_W_mz_align_involution_and_strip1_polarity_guard(3))
+  show "out_qld6_unaligned_psi_p OUTPUT_CERT = (1, 0, 1)
+        \<and> out_qld6_unaligned_psi_p OUTPUT_CERT \<noteq> out_qld6_demux_m5_psi_p OUTPUT_CERT"
+    unfolding c_un5
+    unfolding c_pp5 by simp
 
   show "\<And>RD32. qld6_cascade_n5_to_n2 RD32 = qld6_sd5_41.qld6_ptrace_AB RD32"
     by (rule qld6_n5_to_n2_stepwise_cascade_and_expect_invariance(1))
@@ -2373,6 +3600,31 @@ proof -
           \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_phi_minus_hel) bell_W_so = - 1
           \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_psi_minus_beth) bell_W_so = - 1"
       using h_all by simp
+  qed
+
+  show "\<And>gmin u1 gam wm ph pa m.
+          \<lbrakk>0 < u1; 0 < gam; 0 < wm; 1 \<le> m; gmin \<le> gam * wm * u1\<rbrakk> \<Longrightarrow>
+          tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_phi_plus_hel) = (1, 1, 0)
+          \<and> tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_psi_plus_beth) = (0, 1, 0)
+          \<and> tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_phi_minus_hel) = (1, 0, 1)
+          \<and> tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_psi_minus_beth) = (0, 0, 1)"
+  proof -
+    fix gmin u1 gam wm ph pa :: real and m :: nat
+    assume a1: "0 < u1" and a2: "0 < gam" and a3: "0 < wm"
+       and a4: "1 \<le> m" and a5: "gmin \<le> gam * wm * u1"
+    have b1: "tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_phi_plus_hel) = (1, 1, 0)"
+      by (rule qld6_five_shell_20_bell_channels_mz_aligned_exact_codes(1)[OF a1 a2 a3 a4 a5])
+    have b2: "tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_psi_plus_beth) = (0, 1, 0)"
+      by (rule qld6_five_shell_20_bell_channels_mz_aligned_exact_codes(2)[OF a1 a2 a3 a4 a5])
+    have b3: "tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_phi_minus_hel) = (1, 0, 1)"
+      by (rule qld6_five_shell_20_bell_channels_mz_aligned_exact_codes(3)[OF a1 a2 a3 a4 a5])
+    have b4: "tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_psi_minus_beth) = (0, 0, 1)"
+      by (rule qld6_five_shell_20_bell_channels_mz_aligned_exact_codes(4)[OF a1 a2 a3 a4 a5])
+    show "tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_phi_plus_hel) = (1, 1, 0)
+          \<and> tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_psi_plus_beth) = (0, 1, 0)
+          \<and> tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_phi_minus_hel) = (1, 0, 1)
+          \<and> tap4_code_3bit (qld6_demux_shell_norm_rails gmin u1 gam m ph pa wm qld6_W_mz_align rho_psi_minus_beth) = (0, 0, 1)"
+      using b1 b2 b3 b4 by simp
   qed
 qed
 
