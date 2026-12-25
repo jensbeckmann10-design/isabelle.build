@@ -1335,21 +1335,711 @@ qed
 
 
 (* =========================================================================
-   BAUSTEIN 2 (HEADER -- FOLGT NACH GITHUB-CI-CHECK VON BAUSTEIN 1):
-   GRIN-UNTERRAUM-ENTARTUNG FUER ALLE 5 OAM-SCHALEN m IN {1..5} & BETH-NULL
-   Geplante Definitionen & Hauptsatz-Signaturen:
-     - qld6_shell_alpha_negf m = (5 / 2) * (real m + 1)
-     - theorem qld6_five_shells_grin_dispersion_free_and_beth_m1_iff:
-         1. grin_vec_dbeta_sq g (int m) 1 = grin_vec_dbeta_sq g (- int m) (- 1)
-         2. grin_vec_dbeta_sq g (int m) (- 1) = grin_vec_dbeta_sq g (- int m) 1
-         3. 1 <= m /\ m <= 5 ==> grin_caustic_r_sq w0 0 (int m) < rc^2
-         4. (1 <= m /\ q_chi ~= 0 /\ s2th ~= 0) ==>
-            (strip_chiral_drive q_chi s2th (int m) (- 1) = 0 <-> m = 1)
+   BAUSTEIN 2: GRIN-UNTERRAUM-ENTARTUNG FUER ALLE 5 OAM-SCHALEN m IN {1..5},
+   SILICA-1550-APERTURSCHRANKE, DISPERSIONSFREIE BELL-PROPAGATION & BETH-NULL
+   (Python: `interpretiere_33grin_qudit_als_5x4x4_oam_bell_schalen`)
    ========================================================================= *)
+
+lemma qld6_rho4_bell_outside_zero:
+  fixes r c :: nat
+  assumes "\<not> (r < 4 \<and> c < 4)"
+  shows "rho_psi_plus_beth r c = 0"
+    and "rho_psi_minus_beth r c = 0"
+    and "rho_mix_beth r c = 0"
+    and "rho_phi_plus_hel r c = 0"
+    and "rho_phi_minus_hel r c = 0"
+    and "rho_mix_hel r c = 0"
+  using assms
+  unfolding rho_psi_plus_beth_def rho_psi_minus_beth_def rho_mix_beth_def
+            rho_phi_plus_hel_def rho_phi_minus_hel_def rho_mix_hel_def
+            mat4_half_outer_def mat4_diag_def vec4_at_def
+  by auto
+
+definition qld6_shell_alpha_negf :: "nat \<Rightarrow> real" where
+  "qld6_shell_alpha_negf m = (5 / 2) * (real m + 1)"
+
+definition qld6_shell_jz_parallel :: "nat \<Rightarrow> real" where
+  "qld6_shell_jz_parallel m = qudit_jz_total (int m) 1"
+
+definition qld6_shell_jz_antiparallel :: "nat \<Rightarrow> real" where
+  "qld6_shell_jz_antiparallel m = qudit_jz_total (int m) (- 1)"
+
+lemma qld6_shell_observables_eval_and_monotone:
+  fixes m m1 m2 :: nat
+  shows "qld6_shell_jz_parallel m = real m + 1"
+    and "qld6_shell_jz_antiparallel m = real m - 1"
+    and "saito_total_jz 1 (int m) 1 = qld6_shell_jz_parallel m"
+    and "saito_total_jz 1 (int m) (- 1) = qld6_shell_jz_antiparallel m"
+    and "qld6_shell_alpha_negf 1 = 5
+         \<and> qld6_shell_alpha_negf 2 = 15 / 2
+         \<and> qld6_shell_alpha_negf 3 = 10
+         \<and> qld6_shell_alpha_negf 4 = 25 / 2
+         \<and> qld6_shell_alpha_negf 5 = 15"
+    and "m1 < m2 \<Longrightarrow> qld6_shell_alpha_negf m1 < qld6_shell_alpha_negf m2"
+proof -
+  show "qld6_shell_jz_parallel m = real m + 1"
+    unfolding qld6_shell_jz_parallel_def qudit_jz_total_def by simp
+  show "qld6_shell_jz_antiparallel m = real m - 1"
+    unfolding qld6_shell_jz_antiparallel_def qudit_jz_total_def by simp
+  show "saito_total_jz 1 (int m) 1 = qld6_shell_jz_parallel m"
+    unfolding saito_total_jz_def qld6_shell_jz_parallel_def qudit_jz_total_def by simp
+  show "saito_total_jz 1 (int m) (- 1) = qld6_shell_jz_antiparallel m"
+    unfolding saito_total_jz_def qld6_shell_jz_antiparallel_def qudit_jz_total_def by simp
+  show "qld6_shell_alpha_negf 1 = 5
+        \<and> qld6_shell_alpha_negf 2 = 15 / 2
+        \<and> qld6_shell_alpha_negf 3 = 10
+        \<and> qld6_shell_alpha_negf 4 = 25 / 2
+        \<and> qld6_shell_alpha_negf 5 = 15"
+    unfolding qld6_shell_alpha_negf_def by simp
+  show "m1 < m2 \<Longrightarrow> qld6_shell_alpha_negf m1 < qld6_shell_alpha_negf m2"
+  proof -
+    assume hm12: "m1 < m2"
+    have hm2_eq: "m2 = Suc (m1 + (m2 - Suc m1))"
+      using hm12 by linarith
+    have "real m2 = real (Suc (m1 + (m2 - Suc m1)))"
+      by (rule arg_cong[where f = real, OF hm2_eq])
+    also have "... = 1 + real m1 + real (m2 - Suc m1)"
+      by (simp add: algebra_simps)
+    finally have hr_m2: "real m2 = 1 + real m1 + real (m2 - Suc m1)" .
+    have hd_nn: "(0 :: real) \<le> real (m2 - Suc m1)"
+      by simp
+    show "qld6_shell_alpha_negf m1 < qld6_shell_alpha_negf m2"
+      unfolding qld6_shell_alpha_negf_def hr_m2
+      using hd_nn by linarith
+  qed
+qed
+
+lemma qld6_nat_ge1_neq1_real_sub1_pos:
+  fixes m :: nat
+  assumes hm1: "1 \<le> m"
+    and hneq: "m \<noteq> 1"
+  shows "1 \<le> real m - 1"
+    and "0 < real m - 1"
+    and "real m - 1 \<noteq> 0"
+proof -
+  have hm_eq: "m = Suc (Suc (m - 2))"
+    using hm1 hneq by linarith
+  have "real m = real (Suc (Suc (m - 2)))"
+    by (rule arg_cong[where f = real, OF hm_eq])
+  also have "... = 2 + real (m - 2)"
+    by (simp add: algebra_simps)
+  finally have hr_m: "real m = 2 + real (m - 2)" .
+  have hk_nn: "(0 :: real) \<le> real (m - 2)"
+    by simp
+  show h_ge1: "1 \<le> real m - 1"
+    using hr_m hk_nn by linarith
+  show "0 < real m - 1"
+    using h_ge1 by linarith
+  show "real m - 1 \<noteq> 0"
+    using h_ge1 by linarith
+qed
+
+theorem qld6_five_shells_grin_dispersion_free_and_beth_m1_iff:
+  fixes g w0 q_chi s2th :: real
+    and m q :: nat
+  shows "grin_vec_dbeta_sq g (int m) 1 = grin_vec_dbeta_sq g (- int m) (- 1)"
+    and "grin_vec_dbeta_sq g (int m) (- 1) = grin_vec_dbeta_sq g (- int m) 1"
+    and "grin_vec_dbeta_sq g (qld6_shell_bell_ell m 0) (real_of_int (qld6_shell_bell_s3 0))
+         = grin_vec_dbeta_sq g (qld6_shell_bell_ell m 3) (real_of_int (qld6_shell_bell_s3 3))"
+    and "grin_vec_dbeta_sq g (qld6_shell_bell_ell m 1) (real_of_int (qld6_shell_bell_s3 1))
+         = grin_vec_dbeta_sq g (qld6_shell_bell_ell m 2) (real_of_int (qld6_shell_bell_s3 2))"
+    and "grin_vec_dbeta_sq g (int m) (- 1) - grin_vec_dbeta_sq g (int m) 1
+         = 2 * (g ^ 2) * real m"
+    and "\<lbrakk>0 < g; 1 \<le> m\<rbrakk>
+         \<Longrightarrow> grin_vec_dbeta_sq g (int m) 1 < grin_vec_dbeta_sq g (int m) (- 1)"
+    and "\<lbrakk>1 \<le> m; m \<le> 5; q < 4\<rbrakk>
+         \<Longrightarrow> grin_caustic_r_sq (gf_w_0_m reg_grin_silica_1550) 0 (qld6_shell_bell_ell m q)
+             < (gf_r_core_m reg_grin_silica_1550) ^ 2"
+    and "6 \<le> m
+         \<Longrightarrow> (gf_r_core_m reg_grin_silica_1550) ^ 2
+             < grin_caustic_r_sq (gf_w_0_m reg_grin_silica_1550) 0 (int m)"
+    and "\<lbrakk>0 < w0; 2 \<le> m\<rbrakk>
+         \<Longrightarrow> grin_lg_peak_r_sq w0 (int m) < grin_bessel_matched_r_sq w0 (int m)"
+    and "1 \<le> m \<Longrightarrow> (qld6_shell_jz_antiparallel m = 0 \<longleftrightarrow> m = 1)"
+    and "\<lbrakk>0 < g; 1 \<le> m\<rbrakk> \<Longrightarrow> (grin_vec_dbeta_sq g (int m) (- 1) = 0 \<longleftrightarrow> m = 1)"
+    and "\<lbrakk>q_chi \<noteq> 0; s2th \<noteq> 0; 1 \<le> m\<rbrakk>
+         \<Longrightarrow> (strip_chiral_drive q_chi s2th (int m) (- 1) = 0 \<longleftrightarrow> m = 1)"
+    and "\<lbrakk>q_chi \<noteq> 0; s2th \<noteq> 0; 1 \<le> m\<rbrakk>
+         \<Longrightarrow> (strip_chiral_drive q_chi s2th (- int m) 1 = 0 \<longleftrightarrow> m = 1)"
+    and "\<lbrakk>q_chi \<noteq> 0; s2th \<noteq> 0; 1 \<le> m\<rbrakk>
+         \<Longrightarrow> strip_chiral_drive q_chi s2th (int m) 1 \<noteq> 0
+             \<and> strip_chiral_drive q_chi s2th (- int m) (- 1) \<noteq> 0"
+proof -
+  show "grin_vec_dbeta_sq g (int m) 1 = grin_vec_dbeta_sq g (- int m) (- 1)"
+    unfolding grin_vec_dbeta_sq_def by (simp add: algebra_simps)
+
+  show "grin_vec_dbeta_sq g (int m) (- 1) = grin_vec_dbeta_sq g (- int m) 1"
+    unfolding grin_vec_dbeta_sq_def by (simp add: algebra_simps)
+
+  show "grin_vec_dbeta_sq g (qld6_shell_bell_ell m 0) (real_of_int (qld6_shell_bell_s3 0))
+        = grin_vec_dbeta_sq g (qld6_shell_bell_ell m 3) (real_of_int (qld6_shell_bell_s3 3))"
+    unfolding qld6_shell_bell_ell_def qld6_shell_bell_s3_def grin_vec_dbeta_sq_def
+    by (simp add: algebra_simps)
+
+  show "grin_vec_dbeta_sq g (qld6_shell_bell_ell m 1) (real_of_int (qld6_shell_bell_s3 1))
+        = grin_vec_dbeta_sq g (qld6_shell_bell_ell m 2) (real_of_int (qld6_shell_bell_s3 2))"
+    unfolding qld6_shell_bell_ell_def qld6_shell_bell_s3_def grin_vec_dbeta_sq_def
+    by (simp add: algebra_simps)
+
+  have h_db_diff:
+    "grin_vec_dbeta_sq g (int m) (- 1) - grin_vec_dbeta_sq g (int m) 1
+     = (g ^ 2) * real m + (g ^ 2) * real m"
+    unfolding grin_vec_dbeta_sq_def by (simp add: algebra_simps)
+  show "grin_vec_dbeta_sq g (int m) (- 1) - grin_vec_dbeta_sq g (int m) 1
+        = 2 * (g ^ 2) * real m"
+    unfolding h_db_diff by linarith
+
+  show "\<lbrakk>0 < g; 1 \<le> m\<rbrakk>
+        \<Longrightarrow> grin_vec_dbeta_sq g (int m) 1 < grin_vec_dbeta_sq g (int m) (- 1)"
+  proof -
+    assume hg: "0 < g" and hm1: "1 \<le> m"
+    have hm_int: "(0 :: int) < int m"
+      using hm1 by linarith
+    show "grin_vec_dbeta_sq g (int m) 1 < grin_vec_dbeta_sq g (int m) (- 1)"
+      by (rule grin_soi_splitting_and_beth_degeneracy(4)[OF hg hm_int])
+  qed
+
+  show "\<lbrakk>1 \<le> m; m \<le> 5; q < 4\<rbrakk>
+        \<Longrightarrow> grin_caustic_r_sq (gf_w_0_m reg_grin_silica_1550) 0 (qld6_shell_bell_ell m q)
+            < (gf_r_core_m reg_grin_silica_1550) ^ 2"
+  proof -
+    assume hm1: "1 \<le> m" and hm5: "m \<le> 5" and hq4: "q < 4"
+    have h_abs5: "abs (qld6_shell_bell_ell m q) \<le> 5"
+    proof (cases "q < 2")
+      case True
+      show ?thesis
+        unfolding qld6_shell_bell_ell_def using True hm1 hm5 by linarith
+    next
+      case False
+      show ?thesis
+        unfolding qld6_shell_bell_ell_def using False hm1 hm5 by linarith
+    qed
+    show "grin_caustic_r_sq (gf_w_0_m reg_grin_silica_1550) 0 (qld6_shell_bell_ell m q)
+          < (gf_r_core_m reg_grin_silica_1550) ^ 2"
+      by (rule silica_1550_core_aperture_cutoff(1)[OF h_abs5])
+  qed
+
+  show "6 \<le> m
+        \<Longrightarrow> (gf_r_core_m reg_grin_silica_1550) ^ 2
+            < grin_caustic_r_sq (gf_w_0_m reg_grin_silica_1550) 0 (int m)"
+  proof -
+    assume hm6: "6 \<le> m"
+    have h_abs6: "6 \<le> abs (int m)"
+      using hm6 by linarith
+    show "(gf_r_core_m reg_grin_silica_1550) ^ 2
+          < grin_caustic_r_sq (gf_w_0_m reg_grin_silica_1550) 0 (int m)"
+      by (rule silica_1550_core_aperture_cutoff(2)[OF h_abs6])
+  qed
+
+  show "\<lbrakk>0 < w0; 2 \<le> m\<rbrakk>
+        \<Longrightarrow> grin_lg_peak_r_sq w0 (int m) < grin_bessel_matched_r_sq w0 (int m)"
+  proof -
+    assume hw0: "0 < w0" and hm2: "2 \<le> m"
+    have h_abs2: "2 \<le> abs (int m)"
+      using hm2 by linarith
+    show "grin_lg_peak_r_sq w0 (int m) < grin_bessel_matched_r_sq w0 (int m)"
+      by (rule grin_lg_sublinear_vs_bessel_sq(3)[OF hw0 h_abs2])
+  qed
+
+  show "1 \<le> m \<Longrightarrow> (qld6_shell_jz_antiparallel m = 0 \<longleftrightarrow> m = 1)"
+  proof -
+    assume hm1: "1 \<le> m"
+    show "(qld6_shell_jz_antiparallel m = 0) \<longleftrightarrow> (m = 1)"
+    proof (cases "m = 1")
+      case True
+      show ?thesis
+        unfolding True qld6_shell_observables_eval_and_monotone(2) by simp
+    next
+      case False
+      have h_nz: "real m - 1 \<noteq> 0"
+        by (rule qld6_nat_ge1_neq1_real_sub1_pos(3)[OF hm1 False])
+      show ?thesis
+        unfolding qld6_shell_observables_eval_and_monotone(2)
+        using False h_nz by simp
+    qed
+  qed
+
+  show "\<lbrakk>0 < g; 1 \<le> m\<rbrakk> \<Longrightarrow> (grin_vec_dbeta_sq g (int m) (- 1) = 0 \<longleftrightarrow> m = 1)"
+  proof -
+    assume hg: "0 < g" and hm1: "1 \<le> m"
+    have h_db_anti: "grin_vec_dbeta_sq g (int m) (- 1) = (g ^ 2) * (real m - 1)"
+      unfolding grin_vec_dbeta_sq_def by (simp add: algebra_simps)
+    show "(grin_vec_dbeta_sq g (int m) (- 1) = 0) \<longleftrightarrow> (m = 1)"
+    proof (cases "m = 1")
+      case True
+      show ?thesis
+        unfolding h_db_anti True by simp
+    next
+      case False
+      have hg2_pos: "0 < g ^ 2"
+        using hg by simp
+      have h_rm_pos: "0 < real m - 1"
+        by (rule qld6_nat_ge1_neq1_real_sub1_pos(2)[OF hm1 False])
+      have h_prod_pos: "0 < (g ^ 2) * (real m - 1)"
+        by (rule mult_pos_pos[OF hg2_pos h_rm_pos])
+      have h_db_nz: "grin_vec_dbeta_sq g (int m) (- 1) \<noteq> 0"
+        unfolding h_db_anti using h_prod_pos by linarith
+      show ?thesis
+        using False h_db_nz by simp
+    qed
+  qed
+
+  show "\<lbrakk>q_chi \<noteq> 0; s2th \<noteq> 0; 1 \<le> m\<rbrakk>
+        \<Longrightarrow> (strip_chiral_drive q_chi s2th (int m) (- 1) = 0 \<longleftrightarrow> m = 1)"
+  proof -
+    assume hq: "q_chi \<noteq> 0" and hs: "s2th \<noteq> 0" and hm1: "1 \<le> m"
+    have h_drv:
+      "strip_chiral_drive q_chi s2th (int m) (- 1)
+       = ((q_chi * s2th) * (1 / 2)) * (real m - 1)"
+      unfolding strip_chiral_drive_def qudit_jz_total_def by (simp add: algebra_simps)
+    show "(strip_chiral_drive q_chi s2th (int m) (- 1) = 0) \<longleftrightarrow> (m = 1)"
+    proof (cases "m = 1")
+      case True
+      show ?thesis
+        unfolding h_drv True by simp
+    next
+      case False
+      have h_rm_nz: "real m - 1 \<noteq> 0"
+        by (rule qld6_nat_ge1_neq1_real_sub1_pos(3)[OF hm1 False])
+      have h_half_nz: "(1 / 2 :: real) \<noteq> 0"
+        by simp
+      have h_qs_nz: "q_chi * s2th \<noteq> 0"
+        using hq hs by simp
+      have h_qsh_nz: "(q_chi * s2th) * (1 / 2) \<noteq> 0"
+        using h_qs_nz h_half_nz by simp
+      have h_prod_nz: "((q_chi * s2th) * (1 / 2)) * (real m - 1) \<noteq> 0"
+        using h_qsh_nz h_rm_nz by simp
+      show ?thesis
+        unfolding h_drv using False h_prod_nz by simp
+    qed
+  qed
+
+  show "\<lbrakk>q_chi \<noteq> 0; s2th \<noteq> 0; 1 \<le> m\<rbrakk>
+        \<Longrightarrow> (strip_chiral_drive q_chi s2th (- int m) 1 = 0 \<longleftrightarrow> m = 1)"
+  proof -
+    assume hq: "q_chi \<noteq> 0" and hs: "s2th \<noteq> 0" and hm1: "1 \<le> m"
+    have h_drv:
+      "strip_chiral_drive q_chi s2th (- int m) 1
+       = - (((q_chi * s2th) * (1 / 2)) * (real m - 1))"
+      unfolding strip_chiral_drive_def qudit_jz_total_def by (simp add: algebra_simps)
+    show "(strip_chiral_drive q_chi s2th (- int m) 1 = 0) \<longleftrightarrow> (m = 1)"
+    proof (cases "m = 1")
+      case True
+      show ?thesis
+        unfolding h_drv True by simp
+    next
+      case False
+      have h_rm_nz: "real m - 1 \<noteq> 0"
+        by (rule qld6_nat_ge1_neq1_real_sub1_pos(3)[OF hm1 False])
+      have h_half_nz: "(1 / 2 :: real) \<noteq> 0"
+        by simp
+      have h_qs_nz: "q_chi * s2th \<noteq> 0"
+        using hq hs by simp
+      have h_qsh_nz: "(q_chi * s2th) * (1 / 2) \<noteq> 0"
+        using h_qs_nz h_half_nz by simp
+      have h_prod_nz: "((q_chi * s2th) * (1 / 2)) * (real m - 1) \<noteq> 0"
+        using h_qsh_nz h_rm_nz by simp
+      show ?thesis
+        unfolding h_drv using False h_prod_nz by simp
+    qed
+  qed
+
+  show "\<lbrakk>q_chi \<noteq> 0; s2th \<noteq> 0; 1 \<le> m\<rbrakk>
+        \<Longrightarrow> strip_chiral_drive q_chi s2th (int m) 1 \<noteq> 0
+            \<and> strip_chiral_drive q_chi s2th (- int m) (- 1) \<noteq> 0"
+  proof -
+    assume hq: "q_chi \<noteq> 0" and hs: "s2th \<noteq> 0" and hm1: "1 \<le> m"
+    have hm_nn: "(0 :: real) \<le> real m"
+      by simp
+    have h_rp_nz: "real m + 1 \<noteq> 0"
+      using hm1 hm_nn by linarith
+    have h_half_nz: "(1 / 2 :: real) \<noteq> 0"
+      by simp
+    have h_qs_nz: "q_chi * s2th \<noteq> 0"
+      using hq hs by simp
+    have h_qsh_nz: "(q_chi * s2th) * (1 / 2) \<noteq> 0"
+      using h_qs_nz h_half_nz by simp
+    have h_prod_nz: "((q_chi * s2th) * (1 / 2)) * (real m + 1) \<noteq> 0"
+      using h_qsh_nz h_rp_nz by simp
+    have h_p1:
+      "strip_chiral_drive q_chi s2th (int m) 1
+       = ((q_chi * s2th) * (1 / 2)) * (real m + 1)"
+      unfolding strip_chiral_drive_def qudit_jz_total_def by (simp add: algebra_simps)
+    have h_m1:
+      "strip_chiral_drive q_chi s2th (- int m) (- 1)
+       = - (((q_chi * s2th) * (1 / 2)) * (real m + 1))"
+      unfolding strip_chiral_drive_def qudit_jz_total_def by (simp add: algebra_simps)
+    show "strip_chiral_drive q_chi s2th (int m) 1 \<noteq> 0
+          \<and> strip_chiral_drive q_chi s2th (- int m) (- 1) \<noteq> 0"
+      unfolding h_p1 h_m1 using h_prod_nz by simp
+  qed
+qed
+
+(* --- Dispersionsfreie GRIN-Faserpropagation U_grin_m auf allen Bell-Zustaenden --- *)
+
+definition qld6_shell_phase_at :: "real \<Rightarrow> real \<Rightarrow> nat \<Rightarrow> real" where
+  "qld6_shell_phase_at phi_hel phi_anti r =
+     (if r = 0 then phi_hel
+      else if r = 1 then phi_anti
+      else if r = 2 then phi_anti
+      else if r = 3 then phi_hel
+      else 0)"
+
+definition qld6_grin_prop_re :: "real \<Rightarrow> real \<Rightarrow> mat4_real \<Rightarrow> mat4_real" where
+  "qld6_grin_prop_re phi_hel phi_anti Rho r c =
+     (if r < 4 \<and> c < 4
+      then cos (qld6_shell_phase_at phi_hel phi_anti r
+                - qld6_shell_phase_at phi_hel phi_anti c) * Rho r c
+      else 0)"
+
+definition qld6_grin_prop_im :: "real \<Rightarrow> real \<Rightarrow> mat4_real \<Rightarrow> mat4_real" where
+  "qld6_grin_prop_im phi_hel phi_anti Rho r c =
+     (if r < 4 \<and> c < 4
+      then sin (qld6_shell_phase_at phi_hel phi_anti r
+                - qld6_shell_phase_at phi_hel phi_anti c) * Rho r c
+      else 0)"
+
+lemma qld6_unit_phasor_diff_re_im:
+  fixes p1 p2 :: real
+  shows "Re (exp (\<i> * complex_of_real p1) * exp (- (\<i> * complex_of_real p2)))
+         = cos (p1 - p2)"
+    and "Im (exp (\<i> * complex_of_real p1) * exp (- (\<i> * complex_of_real p2)))
+         = sin (p1 - p2)"
+proof -
+  have h_arg:
+    "\<i> * complex_of_real p1 + (- (\<i> * complex_of_real p2))
+     = \<i> * complex_of_real (p1 - p2)"
+    by (simp add: algebra_simps)
+  have "exp (\<i> * complex_of_real p1) * exp (- (\<i> * complex_of_real p2))
+        = exp (\<i> * complex_of_real p1 + (- (\<i> * complex_of_real p2)))"
+    by (rule exp_add[symmetric])
+  also have "... = exp (\<i> * complex_of_real (p1 - p2))"
+    unfolding h_arg ..
+  finally have h_mul:
+    "exp (\<i> * complex_of_real p1) * exp (- (\<i> * complex_of_real p2))
+     = exp (\<i> * complex_of_real (p1 - p2))" .
+  show "Re (exp (\<i> * complex_of_real p1) * exp (- (\<i> * complex_of_real p2)))
+        = cos (p1 - p2)"
+    unfolding h_mul by (simp add: Re_exp)
+  show "Im (exp (\<i> * complex_of_real p1) * exp (- (\<i> * complex_of_real p2)))
+        = sin (p1 - p2)"
+    unfolding h_mul by (simp add: Im_exp)
+qed
+
+theorem qld6_grin_shell_propagator_preserves_all_bell_states_and_W_so:
+  fixes phi_hel phi_anti w_m :: real and Rho :: mat4_real
+  shows "qld6_grin_prop_re phi_hel phi_anti (\<lambda>r c. w_m * Rho r c)
+         = (\<lambda>r c. w_m * qld6_grin_prop_re phi_hel phi_anti Rho r c)"
+    and "qld6_grin_prop_re phi_hel phi_anti rho_phi_plus_hel = rho_phi_plus_hel
+         \<and> qld6_grin_prop_im phi_hel phi_anti rho_phi_plus_hel = (\<lambda>r c. 0)"
+    and "qld6_grin_prop_re phi_hel phi_anti rho_phi_minus_hel = rho_phi_minus_hel
+         \<and> qld6_grin_prop_im phi_hel phi_anti rho_phi_minus_hel = (\<lambda>r c. 0)"
+    and "qld6_grin_prop_re phi_hel phi_anti rho_psi_plus_beth = rho_psi_plus_beth
+         \<and> qld6_grin_prop_im phi_hel phi_anti rho_psi_plus_beth = (\<lambda>r c. 0)"
+    and "qld6_grin_prop_re phi_hel phi_anti rho_psi_minus_beth = rho_psi_minus_beth
+         \<and> qld6_grin_prop_im phi_hel phi_anti rho_psi_minus_beth = (\<lambda>r c. 0)"
+    and "qld6_grin_prop_re phi_hel phi_anti rho_mix_hel = rho_mix_hel
+         \<and> qld6_grin_prop_im phi_hel phi_anti rho_mix_hel = (\<lambda>r c. 0)"
+    and "qld6_grin_prop_re phi_hel phi_anti rho_mix_beth = rho_mix_beth
+         \<and> qld6_grin_prop_im phi_hel phi_anti rho_mix_beth = (\<lambda>r c. 0)"
+    and "mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_phi_plus_hel) bell_W_so = 1
+         \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_psi_plus_beth) bell_W_so = 1
+         \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_phi_minus_hel) bell_W_so = - 1
+         \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_psi_minus_beth) bell_W_so = - 1
+         \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_mix_hel) bell_W_so = 0
+         \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_mix_beth) bell_W_so = 0"
+proof -
+  show "qld6_grin_prop_re phi_hel phi_anti (\<lambda>r c. w_m * Rho r c)
+        = (\<lambda>r c. w_m * qld6_grin_prop_re phi_hel phi_anti Rho r c)"
+    by (rule ext, rule ext) (simp add: qld6_grin_prop_re_def algebra_simps)
+
+  have h_re_hp: "qld6_grin_prop_re phi_hel phi_anti rho_phi_plus_hel = rho_phi_plus_hel"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_grin_prop_re phi_hel phi_anti rho_phi_plus_hel r c = rho_phi_plus_hel r c"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_grin_prop_re_def qld6_shell_phase_at_def
+                          rho_phi_plus_hel_def mat4_half_outer_def vec4_at_def)
+    next
+      case False
+      have hl: "qld6_grin_prop_re phi_hel phi_anti rho_phi_plus_hel r c = 0"
+        unfolding qld6_grin_prop_re_def by (rule if_not_P[OF False])
+      have hr0: "rho_phi_plus_hel r c = 0"
+        by (rule qld6_rho4_bell_outside_zero(4)[OF False])
+      show ?thesis unfolding hl hr0 ..
+    qed
+  qed
+  have h_im_hp: "qld6_grin_prop_im phi_hel phi_anti rho_phi_plus_hel = (\<lambda>r c. 0)"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_grin_prop_im phi_hel phi_anti rho_phi_plus_hel r c = 0"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_grin_prop_im_def qld6_shell_phase_at_def
+                          rho_phi_plus_hel_def mat4_half_outer_def vec4_at_def)
+    next
+      case False
+      show ?thesis
+        unfolding qld6_grin_prop_im_def by (rule if_not_P[OF False])
+    qed
+  qed
+  show "qld6_grin_prop_re phi_hel phi_anti rho_phi_plus_hel = rho_phi_plus_hel
+        \<and> qld6_grin_prop_im phi_hel phi_anti rho_phi_plus_hel = (\<lambda>r c. 0)"
+    by (rule conjI[OF h_re_hp h_im_hp])
+
+  have h_re_hm: "qld6_grin_prop_re phi_hel phi_anti rho_phi_minus_hel = rho_phi_minus_hel"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_grin_prop_re phi_hel phi_anti rho_phi_minus_hel r c = rho_phi_minus_hel r c"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_grin_prop_re_def qld6_shell_phase_at_def
+                          rho_phi_minus_hel_def mat4_half_outer_def vec4_at_def)
+    next
+      case False
+      have hl: "qld6_grin_prop_re phi_hel phi_anti rho_phi_minus_hel r c = 0"
+        unfolding qld6_grin_prop_re_def by (rule if_not_P[OF False])
+      have hr0: "rho_phi_minus_hel r c = 0"
+        by (rule qld6_rho4_bell_outside_zero(5)[OF False])
+      show ?thesis unfolding hl hr0 ..
+    qed
+  qed
+  have h_im_hm: "qld6_grin_prop_im phi_hel phi_anti rho_phi_minus_hel = (\<lambda>r c. 0)"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_grin_prop_im phi_hel phi_anti rho_phi_minus_hel r c = 0"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_grin_prop_im_def qld6_shell_phase_at_def
+                          rho_phi_minus_hel_def mat4_half_outer_def vec4_at_def)
+    next
+      case False
+      show ?thesis
+        unfolding qld6_grin_prop_im_def by (rule if_not_P[OF False])
+    qed
+  qed
+  show "qld6_grin_prop_re phi_hel phi_anti rho_phi_minus_hel = rho_phi_minus_hel
+        \<and> qld6_grin_prop_im phi_hel phi_anti rho_phi_minus_hel = (\<lambda>r c. 0)"
+    by (rule conjI[OF h_re_hm h_im_hm])
+
+  have h_re_pp: "qld6_grin_prop_re phi_hel phi_anti rho_psi_plus_beth = rho_psi_plus_beth"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_grin_prop_re phi_hel phi_anti rho_psi_plus_beth r c = rho_psi_plus_beth r c"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_grin_prop_re_def qld6_shell_phase_at_def
+                          rho_psi_plus_beth_def mat4_half_outer_def vec4_at_def)
+    next
+      case False
+      have hl: "qld6_grin_prop_re phi_hel phi_anti rho_psi_plus_beth r c = 0"
+        unfolding qld6_grin_prop_re_def by (rule if_not_P[OF False])
+      have hr0: "rho_psi_plus_beth r c = 0"
+        by (rule qld6_rho4_bell_outside_zero(1)[OF False])
+      show ?thesis unfolding hl hr0 ..
+    qed
+  qed
+  have h_im_pp: "qld6_grin_prop_im phi_hel phi_anti rho_psi_plus_beth = (\<lambda>r c. 0)"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_grin_prop_im phi_hel phi_anti rho_psi_plus_beth r c = 0"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_grin_prop_im_def qld6_shell_phase_at_def
+                          rho_psi_plus_beth_def mat4_half_outer_def vec4_at_def)
+    next
+      case False
+      show ?thesis
+        unfolding qld6_grin_prop_im_def by (rule if_not_P[OF False])
+    qed
+  qed
+  show "qld6_grin_prop_re phi_hel phi_anti rho_psi_plus_beth = rho_psi_plus_beth
+        \<and> qld6_grin_prop_im phi_hel phi_anti rho_psi_plus_beth = (\<lambda>r c. 0)"
+    by (rule conjI[OF h_re_pp h_im_pp])
+
+  have h_re_pm: "qld6_grin_prop_re phi_hel phi_anti rho_psi_minus_beth = rho_psi_minus_beth"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_grin_prop_re phi_hel phi_anti rho_psi_minus_beth r c = rho_psi_minus_beth r c"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_grin_prop_re_def qld6_shell_phase_at_def
+                          rho_psi_minus_beth_def mat4_half_outer_def vec4_at_def)
+    next
+      case False
+      have hl: "qld6_grin_prop_re phi_hel phi_anti rho_psi_minus_beth r c = 0"
+        unfolding qld6_grin_prop_re_def by (rule if_not_P[OF False])
+      have hr0: "rho_psi_minus_beth r c = 0"
+        by (rule qld6_rho4_bell_outside_zero(2)[OF False])
+      show ?thesis unfolding hl hr0 ..
+    qed
+  qed
+  have h_im_pm: "qld6_grin_prop_im phi_hel phi_anti rho_psi_minus_beth = (\<lambda>r c. 0)"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_grin_prop_im phi_hel phi_anti rho_psi_minus_beth r c = 0"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_grin_prop_im_def qld6_shell_phase_at_def
+                          rho_psi_minus_beth_def mat4_half_outer_def vec4_at_def)
+    next
+      case False
+      show ?thesis
+        unfolding qld6_grin_prop_im_def by (rule if_not_P[OF False])
+    qed
+  qed
+  show "qld6_grin_prop_re phi_hel phi_anti rho_psi_minus_beth = rho_psi_minus_beth
+        \<and> qld6_grin_prop_im phi_hel phi_anti rho_psi_minus_beth = (\<lambda>r c. 0)"
+    by (rule conjI[OF h_re_pm h_im_pm])
+
+  have h_re_mh: "qld6_grin_prop_re phi_hel phi_anti rho_mix_hel = rho_mix_hel"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_grin_prop_re phi_hel phi_anti rho_mix_hel r c = rho_mix_hel r c"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_grin_prop_re_def qld6_shell_phase_at_def
+                          rho_mix_hel_def mat4_diag_def vec4_at_def)
+    next
+      case False
+      have hl: "qld6_grin_prop_re phi_hel phi_anti rho_mix_hel r c = 0"
+        unfolding qld6_grin_prop_re_def by (rule if_not_P[OF False])
+      have hr0: "rho_mix_hel r c = 0"
+        by (rule qld6_rho4_bell_outside_zero(6)[OF False])
+      show ?thesis unfolding hl hr0 ..
+    qed
+  qed
+  have h_im_mh: "qld6_grin_prop_im phi_hel phi_anti rho_mix_hel = (\<lambda>r c. 0)"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_grin_prop_im phi_hel phi_anti rho_mix_hel r c = 0"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_grin_prop_im_def qld6_shell_phase_at_def
+                          rho_mix_hel_def mat4_diag_def vec4_at_def)
+    next
+      case False
+      show ?thesis
+        unfolding qld6_grin_prop_im_def by (rule if_not_P[OF False])
+    qed
+  qed
+  show "qld6_grin_prop_re phi_hel phi_anti rho_mix_hel = rho_mix_hel
+        \<and> qld6_grin_prop_im phi_hel phi_anti rho_mix_hel = (\<lambda>r c. 0)"
+    by (rule conjI[OF h_re_mh h_im_mh])
+
+  have h_re_mb: "qld6_grin_prop_re phi_hel phi_anti rho_mix_beth = rho_mix_beth"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_grin_prop_re phi_hel phi_anti rho_mix_beth r c = rho_mix_beth r c"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_grin_prop_re_def qld6_shell_phase_at_def
+                          rho_mix_beth_def mat4_diag_def vec4_at_def)
+    next
+      case False
+      have hl: "qld6_grin_prop_re phi_hel phi_anti rho_mix_beth r c = 0"
+        unfolding qld6_grin_prop_re_def by (rule if_not_P[OF False])
+      have hr0: "rho_mix_beth r c = 0"
+        by (rule qld6_rho4_bell_outside_zero(3)[OF False])
+      show ?thesis unfolding hl hr0 ..
+    qed
+  qed
+  have h_im_mb: "qld6_grin_prop_im phi_hel phi_anti rho_mix_beth = (\<lambda>r c. 0)"
+  proof (rule ext, rule ext)
+    fix r c :: nat
+    show "qld6_grin_prop_im phi_hel phi_anti rho_mix_beth r c = 0"
+    proof (cases "r < 4 \<and> c < 4")
+      case True
+      have hr: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using True by linarith
+      have hc: "c = 0 \<or> c = 1 \<or> c = 2 \<or> c = 3" using True by linarith
+      show ?thesis
+        using hr hc
+        by (elim disjE)
+           (simp_all add: qld6_grin_prop_im_def qld6_shell_phase_at_def
+                          rho_mix_beth_def mat4_diag_def vec4_at_def)
+    next
+      case False
+      show ?thesis
+        unfolding qld6_grin_prop_im_def by (rule if_not_P[OF False])
+    qed
+  qed
+  show "qld6_grin_prop_re phi_hel phi_anti rho_mix_beth = rho_mix_beth
+        \<and> qld6_grin_prop_im phi_hel phi_anti rho_mix_beth = (\<lambda>r c. 0)"
+    by (rule conjI[OF h_re_mb h_im_mb])
+
+  show "mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_phi_plus_hel) bell_W_so = 1
+        \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_psi_plus_beth) bell_W_so = 1
+        \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_phi_minus_hel) bell_W_so = - 1
+        \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_psi_minus_beth) bell_W_so = - 1
+        \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_mix_hel) bell_W_so = 0
+        \<and> mat4_expect (qld6_grin_prop_re phi_hel phi_anti rho_mix_beth) bell_W_so = 0"
+    unfolding h_re_hp h_re_pp h_re_hm h_re_pm h_re_mh h_re_mb
+              mat4_expect_def mat4_trace_def mat4_mul_def sum4_idx_def bell_W_so_def
+              rho_phi_plus_hel_def rho_psi_plus_beth_def rho_phi_minus_hel_def
+              rho_psi_minus_beth_def rho_mix_hel_def rho_mix_beth_def
+              mat4_half_outer_def mat4_diag_def vec4_at_def
+    by simp
+qed
 
 
 (* =========================================================================
-   BAUSTEIN 3 (HEADER -- FOLGT IN AUSBAUSTUFE 2):
+   BAUSTEIN 3 (HEADER -- FOLGT NACH GITHUB-CI-CHECK VON BAUSTEIN 2):
    AKTIVER 5x(4x4)-SCHALEN-DEMULTIPLEXER & m_z = -1-ROUTING `W_mz_align`
    Geplante Definitionen & Hauptsatz-Signaturen:
      - qld6_W_mz_align = mat4_diag 1 (- 1) 1 1
@@ -1362,7 +2052,7 @@ qed
 
 
 (* =========================================================================
-   SCHICHT-3-ENDPUNKT FUER SESSION Toolbar_Tests (AKTIV AB BAUSTEIN 1)
+   SCHICHT-3-ENDPUNKT FUER SESSION Toolbar_Tests (AKTIV MIT BAUSTEIN 1 & 2)
    ========================================================================= *)
 
 record qld6_qudit_demux_register =
@@ -1392,14 +2082,24 @@ record vertex_qld6_qudit_demux_ausgabe =
   out_qld6_ket_n4_out       :: nat
   out_qld6_ket_n5_in        :: nat
   out_qld6_ket_n5_out       :: nat
+  out_qld6_alpha_negf_m1    :: real
+  out_qld6_alpha_negf_m5    :: real
+  out_qld6_jz_anti_m1       :: real
+  out_qld6_jz_anti_m2       :: real
+  out_qld6_jz_anti_m5       :: real
+  out_qld6_caustic_m5_sq    :: real
+  out_qld6_caustic_m6_sq    :: real
+  out_qld6_rcore_sq         :: real
 
 definition eval_vertex_qld6_qudit_demux ::
   "qld6_qudit_demux_register \<Rightarrow> vertex_qld6_qudit_demux_ausgabe"
 where
   "eval_vertex_qld6_qudit_demux reg =
-     (let df = qld6_fock_dim reg;
+     (let df   = qld6_fock_dim reg;
           doam = qld6_oam_dim reg;
-          dsam = qld6_sam_dim reg
+          dsam = qld6_sam_dim reg;
+          w0   = gf_w_0_m reg_grin_silica_1550;
+          rc   = gf_r_core_m reg_grin_silica_1550
       in \<lparr>
          out_qld6_dim_qudit_10reg = qld6_ten_reg_qudit_dim df doam dsam,
          out_qld6_dim_spec_10reg  = qld6_spec_qudit_dim df doam dsam,
@@ -1411,7 +2111,15 @@ where
          out_qld6_ket_n3_out      = qld6_sd02_compose_idx 2 1,
          out_qld6_ket_n4_out      = qld6_sd31_compose_idx 2 3,
          out_qld6_ket_n5_in       = qld6_sd41_compose_idx 0 5,
-         out_qld6_ket_n5_out      = qld6_sd41_compose_idx 1 5 \<rparr>)"
+         out_qld6_ket_n5_out      = qld6_sd41_compose_idx 1 5,
+         out_qld6_alpha_negf_m1   = qld6_shell_alpha_negf 1,
+         out_qld6_alpha_negf_m5   = qld6_shell_alpha_negf 5,
+         out_qld6_jz_anti_m1      = qld6_shell_jz_antiparallel 1,
+         out_qld6_jz_anti_m2      = qld6_shell_jz_antiparallel 2,
+         out_qld6_jz_anti_m5      = qld6_shell_jz_antiparallel 5,
+         out_qld6_caustic_m5_sq   = grin_caustic_r_sq w0 0 (qld6_shell_bell_ell 5 3),
+         out_qld6_caustic_m6_sq   = grin_caustic_r_sq w0 0 (int 6),
+         out_qld6_rcore_sq        = rc ^ 2 \<rparr>)"
 
 definition TOOL_ID :: string where
   "TOOL_ID = ''vertex_qudit_ladder_five_shell_demux_0T''"
@@ -1437,6 +2145,16 @@ lemma qld6_cert_selectors:
     and "out_qld6_ket_n4_out OUTPUT_CERT = qld6_sd31_compose_idx 2 3"
     and "out_qld6_ket_n5_in OUTPUT_CERT = qld6_sd41_compose_idx 0 5"
     and "out_qld6_ket_n5_out OUTPUT_CERT = qld6_sd41_compose_idx 1 5"
+    and "out_qld6_alpha_negf_m1 OUTPUT_CERT = qld6_shell_alpha_negf 1"
+    and "out_qld6_alpha_negf_m5 OUTPUT_CERT = qld6_shell_alpha_negf 5"
+    and "out_qld6_jz_anti_m1 OUTPUT_CERT = qld6_shell_jz_antiparallel 1"
+    and "out_qld6_jz_anti_m2 OUTPUT_CERT = qld6_shell_jz_antiparallel 2"
+    and "out_qld6_jz_anti_m5 OUTPUT_CERT = qld6_shell_jz_antiparallel 5"
+    and "out_qld6_caustic_m5_sq OUTPUT_CERT =
+         grin_caustic_r_sq (gf_w_0_m reg_grin_silica_1550) 0 (qld6_shell_bell_ell 5 3)"
+    and "out_qld6_caustic_m6_sq OUTPUT_CERT =
+         grin_caustic_r_sq (gf_w_0_m reg_grin_silica_1550) 0 (int 6)"
+    and "out_qld6_rcore_sq OUTPUT_CERT = (gf_r_core_m reg_grin_silica_1550) ^ 2"
   unfolding OUTPUT_CERT_def INPUT_VARS_def eval_vertex_qld6_qudit_demux_def
             reg_qld6_sputter_0p95nm_qudit_def Let_def
   by simp_all
@@ -1458,6 +2176,13 @@ theorem execute_task:
          \<and> out_qld6_ket_n4_out OUTPUT_CERT = 11
          \<and> out_qld6_ket_n5_in OUTPUT_CERT = 18
          \<and> out_qld6_ket_n5_out OUTPUT_CERT = 26"
+    and "out_qld6_alpha_negf_m1 OUTPUT_CERT = 5
+         \<and> out_qld6_alpha_negf_m5 OUTPUT_CERT = 15
+         \<and> out_qld6_jz_anti_m1 OUTPUT_CERT = 0
+         \<and> out_qld6_jz_anti_m2 OUTPUT_CERT = 1
+         \<and> out_qld6_jz_anti_m5 OUTPUT_CERT = 4"
+    and "out_qld6_caustic_m5_sq OUTPUT_CERT < out_qld6_rcore_sq OUTPUT_CERT
+         \<and> out_qld6_rcore_sq OUTPUT_CERT < out_qld6_caustic_m6_sq OUTPUT_CERT"
     and "\<And>RD32. qld6_cascade_n5_to_n2 RD32 = qld6_sd5_41.qld6_ptrace_AB RD32"
     and "\<And>RD32 M.
            qld6_sd5_41.qld6_matD_expect RD32 (qld6_sd5_41.qld6_lift_AB M)
@@ -1470,6 +2195,13 @@ theorem execute_task:
                (qld6_sd3_02.qld6_lift_AB M)
              = mat4_expect (qld6_cascade_n5_to_n2 RD32) M"
     and "\<And>E Psi. qld6_cascade_n5_to_n2 (qld6_bath_gram32 E Psi) = qld6_direct_gram4 E Psi"
+    and "\<And>q_chi s2th m. \<lbrakk>q_chi \<noteq> 0; s2th \<noteq> 0; 1 \<le> m\<rbrakk>
+           \<Longrightarrow> (strip_chiral_drive q_chi s2th (int m) (- 1) = 0 \<longleftrightarrow> m = 1)"
+    and "\<And>phi_h phi_a.
+           mat4_expect (qld6_grin_prop_re phi_h phi_a rho_phi_plus_hel) bell_W_so = 1
+           \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_psi_plus_beth) bell_W_so = 1
+           \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_phi_minus_hel) bell_W_so = - 1
+           \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_psi_minus_beth) bell_W_so = - 1"
 proof -
   show "TOOL_ID = ''vertex_qudit_ladder_five_shell_demux_0T''"
     unfolding TOOL_ID_def ..
@@ -1505,6 +2237,31 @@ proof -
               qld6_sd01_compose_idx_def qld6_sd02_compose_idx_def
               qld6_sd31_compose_idx_def qld6_sd41_compose_idx_def
     by simp
+
+  show "out_qld6_alpha_negf_m1 OUTPUT_CERT = 5
+        \<and> out_qld6_alpha_negf_m5 OUTPUT_CERT = 15
+        \<and> out_qld6_jz_anti_m1 OUTPUT_CERT = 0
+        \<and> out_qld6_jz_anti_m2 OUTPUT_CERT = 1
+        \<and> out_qld6_jz_anti_m5 OUTPUT_CERT = 4"
+    unfolding qld6_cert_selectors(12,13,14,15,16)
+              qld6_shell_alpha_negf_def qld6_shell_observables_eval_and_monotone(2)
+    by simp
+
+  have hm5_lo: "(1 :: nat) \<le> 5" and hm5_hi: "(5 :: nat) \<le> 5" and hq3_lt: "(3 :: nat) < 4"
+    and hm6_lo: "(6 :: nat) \<le> 6"
+    by simp_all
+  have hc5:
+    "grin_caustic_r_sq (gf_w_0_m reg_grin_silica_1550) 0 (qld6_shell_bell_ell 5 3)
+     < (gf_r_core_m reg_grin_silica_1550) ^ 2"
+    by (rule qld6_five_shells_grin_dispersion_free_and_beth_m1_iff(7)[OF hm5_lo hm5_hi hq3_lt])
+  have hc6:
+    "(gf_r_core_m reg_grin_silica_1550) ^ 2
+     < grin_caustic_r_sq (gf_w_0_m reg_grin_silica_1550) 0 (int 6)"
+    by (rule qld6_five_shells_grin_dispersion_free_and_beth_m1_iff(8)[OF hm6_lo])
+  show "out_qld6_caustic_m5_sq OUTPUT_CERT < out_qld6_rcore_sq OUTPUT_CERT
+        \<and> out_qld6_rcore_sq OUTPUT_CERT < out_qld6_caustic_m6_sq OUTPUT_CERT"
+    unfolding qld6_cert_selectors(17,18,19)
+    by (rule conjI[OF hc5 hc6])
 
   show "\<And>RD32. qld6_cascade_n5_to_n2 RD32 = qld6_sd5_41.qld6_ptrace_AB RD32"
     by (rule qld6_n5_to_n2_stepwise_cascade_and_expect_invariance(1))
@@ -1547,6 +2304,32 @@ proof -
 
   show "\<And>E Psi. qld6_cascade_n5_to_n2 (qld6_bath_gram32 E Psi) = qld6_direct_gram4 E Psi"
     by (rule qld6_qudit_21120_bath_and_ladder_cascade_exact(3))
+
+  show "\<And>q_chi s2th m. \<lbrakk>q_chi \<noteq> 0; s2th \<noteq> 0; 1 \<le> m\<rbrakk>
+          \<Longrightarrow> (strip_chiral_drive q_chi s2th (int m) (- 1) = 0 \<longleftrightarrow> m = 1)"
+    by (rule qld6_five_shells_grin_dispersion_free_and_beth_m1_iff(12))
+
+  show "\<And>phi_h phi_a.
+          mat4_expect (qld6_grin_prop_re phi_h phi_a rho_phi_plus_hel) bell_W_so = 1
+          \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_psi_plus_beth) bell_W_so = 1
+          \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_phi_minus_hel) bell_W_so = - 1
+          \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_psi_minus_beth) bell_W_so = - 1"
+  proof -
+    fix phi_h phi_a :: real
+    have h_all:
+      "mat4_expect (qld6_grin_prop_re phi_h phi_a rho_phi_plus_hel) bell_W_so = 1
+       \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_psi_plus_beth) bell_W_so = 1
+       \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_phi_minus_hel) bell_W_so = - 1
+       \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_psi_minus_beth) bell_W_so = - 1
+       \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_mix_hel) bell_W_so = 0
+       \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_mix_beth) bell_W_so = 0"
+      by (rule qld6_grin_shell_propagator_preserves_all_bell_states_and_W_so(8))
+    show "mat4_expect (qld6_grin_prop_re phi_h phi_a rho_phi_plus_hel) bell_W_so = 1
+          \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_psi_plus_beth) bell_W_so = 1
+          \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_phi_minus_hel) bell_W_so = - 1
+          \<and> mat4_expect (qld6_grin_prop_re phi_h phi_a rho_psi_minus_beth) bell_W_so = - 1"
+      using h_all by simp
+  qed
 qed
 
 end
