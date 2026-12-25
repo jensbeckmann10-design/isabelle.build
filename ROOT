@@ -93,7 +93,6 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
     Holstermann_Four_Rail_Arithmetic_Bridge
     Gauge_Muon_Holstermann_Bridge
     Vertex_Slot_Tensor_Mbob_Four_Rail
-    Vertex_Slot_Superdence_Fock_Holstermann_ML
 
     (* --- 7. Subslot Talbot Sheath (slots/talbot_sheath/) --- *)
     Werte_Uebergabe_Talbot_Sheath
@@ -121,7 +120,8 @@ session Toolbar_Tests in "slots" = Chiral_Magneto_Suite +
 
     Vertex_Bridge_Register_2B_Tomographie
 
-    (* --- 13. Subslot Front Back Daempfung (slots/grin_faser/) --- *)
+    (* --- 13. Subslot Front Grin Faser (slots/grin_faser/) --- *)
+    Vertex_Slot_Superdence_Fock_Holstermann_ML
     Werte_Uebergabe_Grin_Faser
     Vertex_Slot_Grin_Faser
     Qudit_Ladder_Five_Shell_Demux
