@@ -615,7 +615,7 @@ qed
 
 
 (* =========================================================================
-   BAUSTEIN 2 (HEADER -- FOLGT NACH GITHUB-CI-CHECK VON BAUSTEIN 1):
+   BAUSTEIN 2 (HEADER -- KAPPA=400 ReLU-SKALIERUNGSEICHUNG & MUON-NS5-POLYNOM):
    POSITIVE ReLU-SKALIERUNGSEICHUNG (R_{>0}^H) & KELLER JORDANS MUON-POLYNOM
    newton_schulz_5: p(s) = (34445/10000)*s - (47750/10000)*s^3 + (20315/10000)*s^5
    Geplante Definitionen & Hauptsatz-Signaturen:
@@ -624,6 +624,46 @@ qed
      - gm6_ns5_poly, gm6_ns5_iter5
      - theorem gm6_relu_positive_scale_gauge_invariance
      - theorem gm6_muon_ns5_zero_fixpoint_odd_parity_and_484x_small_sv_gain
+   ========================================================================= *)
+
+
+(* =========================================================================
+   BAUSTEIN 3 (HEADER -- VAN-NIEROP-EICHGRUPPE, POST-LN-P_LN & NICHTKOMMUTATIVITAET):
+   LEO VAN NIEROPS TRANSFORMER-EICHGRUPPE SO(d_e - 1) x GL(d_h)^(2*n_h) x R_{>0}^(d_f),
+   POST-LN-PROJEKTOR P_LN AUF 1_8^perp (<v_null, 1_8> = -4 => P_LN o P_perp ~= P_perp o P_LN)
+   & PARAMETER-BILANZ 448 -> 97 (= 76 EXPLIZIT BLOCK-FIXIERT + 21 SO(7)-KOVARIANT)
+   Geplante Definitionen & Hauptsatz-Signaturen:
+     - gm6_ones8_vec, gm6_proj_ln_zero_mean_vec8
+     - gm6_vn_block_params d_e n_h d_h d_f
+     - gm6_vn_explicit_fixed_dim n_h d_h d_f
+     - gm6_vn_so_covariant_dim d_e
+     - gm6_vn_total_flat_dim d_e n_h d_h d_f
+     - theorem gm6_pre_ln_perp_and_post_ln_projectors_do_not_commute
+     - theorem gm6_van_nierop_8d_448_to_97_split_76_fixed_21_covariant
+   ========================================================================= *)
+
+
+(* =========================================================================
+   BAUSTEIN 4 (HEADER -- DUAL-YANG-MILLS-KRUEMMUNG & GEOMETRISCHER BETH-FIXPUNKT):
+   FASER-YANG-MILLS (M_a = L_a * V_a, F_{ab}^fiber = [M_a, M_b]) & NEHZATI-ROUTING-
+   YANG-MILLS (C_{ab}^tok = [A^(a), A^(b)]) INKL. BETH-FIXPUNKT [A^(1), A^(2)] = 0 [F10]
+   Geplante Definitionen & Hauptsatz-Signaturen:
+     - gm6_mat_commutator, gm6_head_transport
+     - gm6_ym_fiber_curvature, gm6_ym_token_curvature, gm6_ym_frob_sq
+     - gm6_beth_anchor_reader6, gm6_peer_shell_stationary6
+     - theorem gm6_dual_yang_mills_nonneg_and_zero_iff_heads_commute
+     - theorem gm6_dual_yang_mills_gl_head_and_orthogonal_so_gauge_invariance
+     - theorem gm6_beth_fixed_point_reader_peer_commutator_zero
+   ========================================================================= *)
+
+
+(* =========================================================================
+   PARALLEL- & FOLGEDATEIEN IM ROOT-BAUM (SCHRITT 6):
+     1. Qudit_Ladder_Five_Shell_Demux.thy (BEREITS AKTIV & VOLL BEWIESEN:
+        ML-freier Optik-/Qudit-Vertex zu Panel D mit TOOL_ID / INPUT_VARS /
+        OUTPUT_CERT / theorem execute_task fuer 21.120 -> N=5..2 & 5x(4x4)-Demux)
+     2. Vertex_Slot_Superdence_Fock_Holstermann_ML.thy (finaler ML-Endpunkt am
+        Ende des ROOT-Baums, importiert Gauge_Muon_Holstermann_Bridge)
    ========================================================================= *)
 
 
@@ -637,19 +677,6 @@ qed
      - gm6_vn_so_covariant_dim d_e
      - gm6_vn_total_flat_dim d_e n_h d_h d_f
      - theorem gm6_van_nierop_8d_448_to_97_split_76_fixed_21_covariant
-   ========================================================================= *)
-
-
-(* =========================================================================
-   BAUSTEIN 4 (HEADER -- FOLGT IN AUSBAUSTUFE 3):
-   NICHT-ABELSCHE YANG-MILLS-KRUEMMUNGSWIRKUNG UEBER MEHRERE ATTENTION-KOEPFE
-   (M_a = L_a * V_a, F_{ab} = [M_a, M_b] = M_a * M_b - M_b * M_a)
-   Geplante Definitionen & Hauptsatz-Signaturen:
-     - gm6_head_transport L_a V_a
-     - gm6_ym_curvature M_a M_b
-     - gm6_ym_frob_sq F_ab
-     - theorem gm6_yang_mills_nonneg_and_zero_iff_heads_commute
-     - theorem gm6_yang_mills_gl_head_and_orthogonal_so_gauge_invariance
    ========================================================================= *)
 
 
