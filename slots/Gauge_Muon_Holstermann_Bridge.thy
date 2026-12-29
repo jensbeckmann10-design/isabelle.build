@@ -9,21 +9,21 @@ begin
    Datei: Gauge_Muon_Holstermann_Bridge.thy
 
    Formale Isabelle/HOL-Bruecke zu gauge_muon_holstermann_4rail_lab.py (v2):
-     - Baustein 1 (AKTIV & VOLL BEWIESEN):
+     - Baustein 1:
          8D-Spindioden-Eichnullraum v_null = (0,0,0,0,1,-1,-4,0)^T aus Jan
          Holstermanns Lemma 6.3, exakte 4.-Ordnung-Anharmonizitaetsformeln
          (8*c4*h^2 vs. 6*c4*h^2), orthogonaler Projektor P_perp = I_8 - 1/18 v v^T
          (Idempotenz, Selbstadjungiertheit, Pythagoras-Kontraktion) sowie exakte
          Eichinvarianz der ReLU-Schicht unter W1 -> W1 + v_null * alpha^T und P_perp.
-     - Baustein 2 (HEADER VORBEREITET):
+     - Baustein 2:
          Positive ReLU-Skalierungseichung (R_{>0}^H) & Keller Jordans 5-stufiges
          Muon-Polynom newton_schulz_5 (Nullpunkt-Fixpunkt, ungerade Paritaet &
          (34445/10000)^5 > 484 Kleinsignal-Rauschverstaerkung ohne P_perp).
-     - Baustein 3 (HEADER VORBEREITET):
+     - Baustein 3:
          Leo van Nierops Transformer-Eichgruppe SO(d_e - 1) x GL(d_h)^(2*n_h) x R_{>0}^(d_f),
          strikte LayerNorm-Kommutativitaet (g_0 * 1 = 1) & Parameter-Bilanz
          448 -> 97 flache Richtungen (= 76 explizit block-fixiert + 21 SO(7)-kovariant).
-     - Baustein 4 (HEADER VORBEREITET):
+     - Baustein 4:
          Nicht-abelsche Yang-Mills-Kruemmungswirkung ueber mehrere Attention-Koepfe
          (M_a = L_a * V_a, Feldstaerke F_{ab} = [M_a, M_b], S_YM >= 0, S_YM = 0 <->
          [M_a, M_b] = 0 sowie exakte GL(d_h)- & SO(d_e - 1)-Eichinvarianz).
@@ -2575,7 +2575,8 @@ proof -
 
   show "(gm6_ym_frob_sq d_e (gm6_ym_curvature d_e M_a M_b) = 0) \<longleftrightarrow>
         (\<forall>i<d_e. \<forall>j<d_e. gm6_mat_mul d_e M_a M_b i j = gm6_mat_mul d_e M_b M_a i j)"
-    unfolding h_fib_z gm6_ym_curvature_def
+    unfolding h_fib_z
+    unfolding gm6_ym_curvature_def
     by (rule gm6_mat_commutator_skew_and_zero_iff(3))
 
   show "0 \<le> gm6_ym_frob_sq n_c (gm6_ym_token_curvature n_c A_a A_b)"
@@ -2588,7 +2589,8 @@ proof -
 
   show "(gm6_ym_frob_sq n_c (gm6_ym_token_curvature n_c A_a A_b) = 0) \<longleftrightarrow>
         (\<forall>i<n_c. \<forall>j<n_c. gm6_mat_mul n_c A_a A_b i j = gm6_mat_mul n_c A_b A_a i j)"
-    unfolding h_tok_z gm6_ym_token_curvature_def
+    unfolding h_tok_z
+    unfolding gm6_ym_token_curvature_def
     by (rule gm6_mat_commutator_skew_and_zero_iff(3))
 
   show "0 < eps \<Longrightarrow> 0 \<le> gm6_ym_fiber_pair_action d_e d_h eps L_a V_a L_b V_b"
@@ -3332,49 +3334,19 @@ proof -
   show "i < 6 \<Longrightarrow> gm6_mat_mul 6 gm6_beth_anchor_reader6 B i j = B 5 j"
   proof -
     assume hi: "i < 6"
-    have h5_lt6: "(5 :: nat) < 6" by simp
-    have h_cong:
-      "(\<Sum>k<6. gm6_beth_anchor_reader6 i k * B k j) =
-       (\<Sum>k<6. if k = 5 then B 5 j else 0)"
-    proof (rule sum.cong[OF refl])
-      fix k :: nat assume "k \<in> {..<6}"
-      show "gm6_beth_anchor_reader6 i k * B k j = (if k = 5 then B 5 j else 0)"
-        by (cases "k = 5") (simp_all add: gm6_beth_anchor_reader6_def hi)
-    qed
-    have "gm6_mat_mul 6 gm6_beth_anchor_reader6 B i j =
-          (\<Sum>k<6. if k = 5 then B 5 j else 0)"
-      unfolding gm6_mat_mul_def by (rule h_cong)
-    also have "... = B 5 j"
-      by (rule gm6_sum_lessThan_delta[OF h5_lt6])
-    finally show "gm6_mat_mul 6 gm6_beth_anchor_reader6 B i j = B 5 j" .
+    show "gm6_mat_mul 6 gm6_beth_anchor_reader6 B i j = B 5 j"
+      unfolding gm6_mat_mul_def
+      unfolding gm6_sum_lessThan_6
+      unfolding gm6_sum6_idx_def gm6_beth_anchor_reader6_def
+      using hi by simp
   qed
 
   show "gm6_mat_mul 6 B gm6_beth_anchor_reader6 i j =
         (if j = 5 then (\<Sum>k<6. B i k) else 0)"
-  proof (cases "j = 5")
-    case True
-    have h_cong:
-      "(\<Sum>k<6. B i k * gm6_beth_anchor_reader6 k j) = (\<Sum>k<6. B i k)"
-    proof (rule sum.cong[OF refl])
-      fix k :: nat assume "k \<in> {..<6}"
-      then have hk: "k < 6" by simp
-      show "B i k * gm6_beth_anchor_reader6 k j = B i k"
-        unfolding gm6_beth_anchor_reader6_def using hk True by simp
-    qed
-    show ?thesis
-      unfolding gm6_mat_mul_def h_cong using True by simp
-  next
-    case False
-    have h_cong:
-      "(\<Sum>k<6. B i k * gm6_beth_anchor_reader6 k j) = (\<Sum>k<6. 0)"
-    proof (rule sum.cong[OF refl])
-      fix k :: nat assume "k \<in> {..<6}"
-      show "B i k * gm6_beth_anchor_reader6 k j = 0"
-        unfolding gm6_beth_anchor_reader6_def using False by simp
-    qed
-    show ?thesis
-      unfolding gm6_mat_mul_def h_cong using False by simp
-  qed
+    unfolding gm6_mat_mul_def
+    unfolding gm6_sum_lessThan_6
+    unfolding gm6_sum6_idx_def gm6_beth_anchor_reader6_def
+    by (cases "j = 5") simp_all
 qed
 
 theorem gm6_beth_fixed_point_reader_peer_commutator_zero:
@@ -3420,12 +3392,13 @@ proof -
           unfolding h_ri ..
         show ?thesis
           unfolding gm6_ym_token_curvature_def gm6_mat_commutator_def
-          using True h_l h_r by simp
+          unfolding h_l h_r
+          using True by simp
       next
         case False
         show ?thesis
           unfolding gm6_ym_token_curvature_def gm6_mat_commutator_def
-          using False by simp
+          by (rule if_not_P[OF False])
       qed
     qed
   qed
@@ -3439,7 +3412,9 @@ proof -
     have h0: "gm6_ym_token_curvature 6 gm6_beth_anchor_reader6 B = (\<lambda>i j. 0)"
       by (rule h_gen_comm[OF hB])
     show "gm6_ym_frob_sq 6 (gm6_ym_token_curvature 6 gm6_beth_anchor_reader6 B) = 0"
-      unfolding h0 gm6_ym_frob_sq_def by simp
+      unfolding h0
+      unfolding gm6_ym_frob_sq_def
+      by simp
   qed
 
   show "gm6_is_row_stochastic_beth_stationary6 A2 \<Longrightarrow>
@@ -3456,7 +3431,8 @@ proof -
     have hc: "i = 0 \<or> i = 1 \<or> i = 2 \<or> i = 3 \<or> i = 4 \<or> i = 5"
       using hi by linarith
     show "(\<Sum>k<6. gm6_peer_shell_stationary6 i k) = 1"
-      unfolding gm6_sum_lessThan_6 gm6_sum6_idx_def
+      unfolding gm6_sum_lessThan_6
+      unfolding gm6_sum6_idx_def
       using hc
       by (elim disjE)
          (simp_all add: gm6_peer_shell_stationary6_def gm6_peer_raw_w5_def
@@ -3484,7 +3460,8 @@ proof -
     have hc: "i = 0 \<or> i = 1 \<or> i = 2 \<or> i = 3 \<or> i = 4 \<or> i = 5"
       using hi by linarith
     show "(\<Sum>k<6. gm6_peer_shell_broken6 i k) = 1"
-      unfolding gm6_sum_lessThan_6 gm6_sum6_idx_def
+      unfolding gm6_sum_lessThan_6
+      unfolding gm6_sum6_idx_def
       using hc
       by (elim disjE)
          (simp_all add: gm6_peer_shell_broken6_def gm6_peer_raw_w5_def
@@ -3511,7 +3488,8 @@ proof -
     show "gm6_ym_token_curvature 6 gm6_beth_anchor_reader6 gm6_peer_shell_broken6 i j =
           (1 / 6) - (if j = 5 then 1 else 0)"
       unfolding gm6_ym_token_curvature_def gm6_mat_commutator_def
-      using hi hj h_l h_r by simp
+      unfolding h_l h_r
+      using hi hj by simp
   qed
 
   have "gm6_ym_frob_sq 6
@@ -3522,7 +3500,9 @@ proof -
         gm6_sum6_idx (\<lambda>i. gm6_sum6_idx (\<lambda>j. ((1 / 6) - (if j = 5 then 1 else 0)) ^ 2))"
     unfolding gm6_ym_frob_sq_def by (rule gm6_sum6_nested_eval)
   also have "... = 5"
-    unfolding gm6_sum6_idx_def power2_eq_square by simp
+    unfolding gm6_sum6_idx_def
+    unfolding power2_eq_square
+    by simp
   finally have h_brk_frob5:
     "gm6_ym_frob_sq 6
        (gm6_ym_token_curvature 6 gm6_beth_anchor_reader6 gm6_peer_shell_broken6) = 5" .
