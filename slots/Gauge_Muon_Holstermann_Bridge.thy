@@ -1088,27 +1088,1143 @@ qed
 
 
 (* =========================================================================
-   BAUSTEIN 3 (HEADER -- FOLGT NACH GITHUB-CI-CHECK VON BAUSTEIN 2):
-   LEO VAN NIEROPS TRANSFORMER-EICHGRUPPE SO(d_e - 1) x GL(d_h)^(2*n_h) x R_{>0}^(d_f)
+   BAUSTEIN 3: LEO VAN NIEROPS TRANSFORMER-EICHGRUPPE
+   SO(d_e - 1) x GL(d_h)^(2*n_h) x R_{>0}^(d_f), POST-LN-PROJEKTOR P_LN,
+   STRIKTE NICHT-KOMMUTATIVITAET P_LN o P_perp ~= P_perp o P_LN &
+   PARAMETER-BILANZ 448 -> 97 (= 76 EXPLIZIT FIXIERT + 21 SO(7)-KOVARIANT)
    Literatur: Leo van Nierop, "Transformer models are gauge invariant:
      A mathematical connection between AI and particle physics" (arXiv:2412.14543)
    Referenz: gauge_muon_holstermann_4rail_lab.py (v3, Panel A, [F6] & [F12])
-     - Strikte LayerNorm-Zentrierung (g_0 * 1_8 = 1_8) & Nach-LN-Projektor
-       P_LN = I_8 - (1/8) * 1_8 * 1_8^T auf 1_8^perp
-     - Strikte Nicht-Kommutativitaet von Vor-LN-P_perp (Lemma 6.3) und Nach-LN-P_LN
-       wegen <v_null, 1_8> = - 4 ~= 0 (P_LN o P_perp ~= P_perp o P_LN)
-     - Parameter-Bilanz des 8D-Blocks (d_e=8, n_h=2, d_h=4, d_f=12):
-       448 Gesamtparameter -> 97 flache Eichrichtungen (= 76 explizit block-fixiert
-       aus GL(4)^4 x R_{>0}^12 + 21 kovariant aus SO(7)), 351 effektiv eichfrei
-   Geplante Definitionen & Hauptsatz-Signaturen:
-     - gm6_ones8_vec, gm6_proj_ln_zero_mean_vec8
-     - gm6_vn_block_params d_e n_h d_h d_f
-     - gm6_vn_explicit_fixed_dim n_h d_h d_f
-     - gm6_vn_so_covariant_dim d_e
-     - gm6_vn_total_flat_dim d_e n_h d_h d_f
-     - theorem gm6_pre_ln_perp_and_post_ln_projectors_do_not_commute
-     - theorem gm6_van_nierop_8d_448_to_97_split_76_fixed_21_covariant
    ========================================================================= *)
+
+definition gm6_ones8_vec :: "nat \<Rightarrow> real" where
+  "gm6_ones8_vec j = (if j < 8 then 1 else 0)"
+
+definition gm6_proj_ln_zero_mean_vec8 :: "(nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> real)" where
+  "gm6_proj_ln_zero_mean_vec8 u =
+     (\<lambda>j. u j - ((1 / 8) * gm6_dot8 gm6_ones8_vec u) * gm6_ones8_vec j)"
+
+lemma gm6_proj_ln_vec8_apply:
+  fixes w :: "nat \<Rightarrow> real" and j :: nat
+  shows "gm6_proj_ln_zero_mean_vec8 w j =
+         w j - ((1 / 8) * gm6_dot8 gm6_ones8_vec w) * gm6_ones8_vec j"
+  unfolding gm6_proj_ln_zero_mean_vec8_def ..
+
+definition gm6_proj_ln_right_mat ::
+  "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real)"
+where
+  "gm6_proj_ln_right_mat M r j = gm6_proj_ln_zero_mean_vec8 (\<lambda>k. M r k) j"
+
+lemma gm6_ones8_eval_norm8_and_v_null_dot_minus4:
+  fixes u :: "nat \<Rightarrow> real"
+  shows "gm6_dot8 gm6_ones8_vec u = gm6_sum8_idx u"
+    and "gm6_dot8 u gm6_ones8_vec = gm6_sum8_idx u"
+    and "gm6_norm8_sq gm6_ones8_vec = 8"
+    and "gm6_dot8 gm6_v_null_lemma63 gm6_ones8_vec = - 4"
+    and "gm6_dot8 gm6_ones8_vec gm6_v_null_lemma63 = - 4"
+proof -
+  show "gm6_dot8 gm6_ones8_vec u = gm6_sum8_idx u"
+    unfolding gm6_dot8_eval
+    unfolding gm6_ones8_vec_def gm6_sum8_idx_def
+    by simp
+  show "gm6_dot8 u gm6_ones8_vec = gm6_sum8_idx u"
+    unfolding gm6_dot8_eval
+    unfolding gm6_ones8_vec_def gm6_sum8_idx_def
+    by simp
+  show "gm6_norm8_sq gm6_ones8_vec = 8"
+    unfolding gm6_norm8_sq_eval
+    unfolding gm6_ones8_vec_def
+    by simp
+  show "gm6_dot8 gm6_v_null_lemma63 gm6_ones8_vec = - 4"
+    unfolding gm6_v_null_eval_and_norm18(1)
+    unfolding gm6_ones8_vec_def
+    by simp
+  show "gm6_dot8 gm6_ones8_vec gm6_v_null_lemma63 = - 4"
+    unfolding gm6_v_null_eval_and_norm18(2)
+    unfolding gm6_ones8_vec_def
+    by simp
+qed
+
+lemma gm6_norm8_sq_shift_ones8:
+  fixes u :: "nat \<Rightarrow> real" and a :: real
+  shows "gm6_norm8_sq (\<lambda>j. u j - a * gm6_ones8_vec j) =
+         gm6_norm8_sq u - 2 * a * gm6_dot8 gm6_ones8_vec u + 8 * (a ^ 2)"
+  unfolding gm6_norm8_sq_eval gm6_dot8_eval
+  unfolding gm6_ones8_vec_def
+  by (simp add: power2_eq_square algebra_simps)
+
+lemma gm6_proj_ln_selfadj:
+  fixes x y :: "nat \<Rightarrow> real"
+  shows "gm6_dot8 (gm6_proj_ln_zero_mean_vec8 x) y =
+         gm6_dot8 x (gm6_proj_ln_zero_mean_vec8 y)"
+  unfolding gm6_proj_ln_zero_mean_vec8_def
+  unfolding gm6_dot8_eval
+  unfolding gm6_ones8_vec_def
+  by (simp add: algebra_simps)
+
+theorem gm6_proj_ln_orthogonal_idempotent_and_post_ln_invariance:
+  fixes c :: real
+    and u v e_bar :: "nat \<Rightarrow> real"
+    and M :: "nat \<Rightarrow> nat \<Rightarrow> real"
+    and r :: nat
+  shows "gm6_dot8 gm6_ones8_vec (gm6_proj_ln_zero_mean_vec8 u) = 0"
+    and "gm6_proj_ln_zero_mean_vec8 gm6_ones8_vec = (\<lambda>j. 0)"
+    and "gm6_proj_ln_zero_mean_vec8 (gm6_proj_ln_zero_mean_vec8 u) =
+         gm6_proj_ln_zero_mean_vec8 u"
+    and "gm6_dot8 (gm6_proj_ln_zero_mean_vec8 u) v =
+         gm6_dot8 u (gm6_proj_ln_zero_mean_vec8 v)"
+    and "gm6_proj_ln_zero_mean_vec8 (\<lambda>j. u j + gm6_ones8_vec j * c) =
+         gm6_proj_ln_zero_mean_vec8 u"
+    and "gm6_norm8_sq (gm6_proj_ln_zero_mean_vec8 u)
+         + (1 / 8) * ((gm6_dot8 gm6_ones8_vec u) ^ 2) =
+         gm6_norm8_sq u"
+    and "gm6_norm8_sq (gm6_proj_ln_zero_mean_vec8 u) \<le> gm6_norm8_sq u"
+    and "gm6_dot8 gm6_ones8_vec e_bar = 0 \<Longrightarrow>
+           (\<Sum>j<8. gm6_proj_ln_right_mat M r j * e_bar j) = (\<Sum>j<8. M r j * e_bar j)"
+proof -
+  let ?mu = "gm6_dot8 gm6_ones8_vec u"
+  have h_n1: "gm6_dot8 gm6_ones8_vec gm6_ones8_vec = 8"
+    using gm6_ones8_eval_norm8_and_v_null_dot_minus4(3)
+    unfolding gm6_norm8_sq_def .
+
+  have "gm6_dot8 gm6_ones8_vec (gm6_proj_ln_zero_mean_vec8 u) =
+        ?mu - ((1 / 8) * ?mu) * gm6_dot8 gm6_ones8_vec gm6_ones8_vec"
+    unfolding gm6_proj_ln_zero_mean_vec8_def
+    by (rule gm6_dot8_linear_and_comm(3))
+  also have "... = 0"
+    unfolding h_n1 by simp
+  finally show h_orth: "gm6_dot8 gm6_ones8_vec (gm6_proj_ln_zero_mean_vec8 u) = 0" .
+
+  show "gm6_proj_ln_zero_mean_vec8 gm6_ones8_vec = (\<lambda>j. 0)"
+  proof (intro ext)
+    fix j :: nat
+    have "gm6_proj_ln_zero_mean_vec8 gm6_ones8_vec j =
+          gm6_ones8_vec j
+          - ((1 / 8) * gm6_dot8 gm6_ones8_vec gm6_ones8_vec) * gm6_ones8_vec j"
+      by (rule gm6_proj_ln_vec8_apply)
+    also have "... = 0"
+      unfolding h_n1 by simp
+    finally show "gm6_proj_ln_zero_mean_vec8 gm6_ones8_vec j = 0" .
+  qed
+
+  show "gm6_proj_ln_zero_mean_vec8 (gm6_proj_ln_zero_mean_vec8 u) =
+        gm6_proj_ln_zero_mean_vec8 u"
+  proof (intro ext)
+    fix j :: nat
+    let ?pu = "gm6_proj_ln_zero_mean_vec8 u"
+    have "gm6_proj_ln_zero_mean_vec8 ?pu j =
+          ?pu j - ((1 / 8) * gm6_dot8 gm6_ones8_vec ?pu) * gm6_ones8_vec j"
+      by (rule gm6_proj_ln_vec8_apply)
+    also have "... = ?pu j"
+      unfolding h_orth by simp
+    finally show "gm6_proj_ln_zero_mean_vec8 ?pu j = ?pu j" .
+  qed
+
+  show "gm6_dot8 (gm6_proj_ln_zero_mean_vec8 u) v =
+        gm6_dot8 u (gm6_proj_ln_zero_mean_vec8 v)"
+    by (rule gm6_proj_ln_selfadj)
+
+  show "gm6_proj_ln_zero_mean_vec8 (\<lambda>j. u j + gm6_ones8_vec j * c) =
+        gm6_proj_ln_zero_mean_vec8 u"
+  proof (intro ext)
+    fix j :: nat
+    have "gm6_dot8 gm6_ones8_vec (\<lambda>i. u i + gm6_ones8_vec i * c) =
+          ?mu + c * gm6_dot8 gm6_ones8_vec gm6_ones8_vec"
+      by (rule gm6_dot8_linear_and_comm(2))
+    also have "... = ?mu + 8 * c"
+      unfolding h_n1 by (simp add: algebra_simps)
+    finally have h_sh:
+      "gm6_dot8 gm6_ones8_vec (\<lambda>i. u i + gm6_ones8_vec i * c) = ?mu + 8 * c" .
+    have "gm6_proj_ln_zero_mean_vec8 (\<lambda>i. u i + gm6_ones8_vec i * c) j =
+          (u j + gm6_ones8_vec j * c)
+          - ((1 / 8) * gm6_dot8 gm6_ones8_vec (\<lambda>i. u i + gm6_ones8_vec i * c))
+            * gm6_ones8_vec j"
+      by (rule gm6_proj_ln_vec8_apply)
+    also have "... = (u j + gm6_ones8_vec j * c) - ((1 / 8) * (?mu + 8 * c)) * gm6_ones8_vec j"
+      unfolding h_sh ..
+    also have "... = gm6_proj_ln_zero_mean_vec8 u j"
+      unfolding gm6_proj_ln_vec8_apply
+      by (simp add: algebra_simps)
+    finally show "gm6_proj_ln_zero_mean_vec8 (\<lambda>i. u i + gm6_ones8_vec i * c) j =
+                  gm6_proj_ln_zero_mean_vec8 u j" .
+  qed
+
+  have "gm6_norm8_sq (gm6_proj_ln_zero_mean_vec8 u) =
+        gm6_norm8_sq u - 2 * ((1 / 8) * ?mu) * ?mu + 8 * (((1 / 8) * ?mu) ^ 2)"
+    unfolding gm6_proj_ln_zero_mean_vec8_def
+    by (rule gm6_norm8_sq_shift_ones8)
+  also have "... = gm6_norm8_sq u - (1 / 8) * (?mu ^ 2)"
+    by (simp add: power2_eq_square algebra_simps)
+  finally show h_pyth:
+    "gm6_norm8_sq (gm6_proj_ln_zero_mean_vec8 u)
+     + (1 / 8) * ((gm6_dot8 gm6_ones8_vec u) ^ 2) =
+     gm6_norm8_sq u"
+    by linarith
+
+  have h_c_nn: "(0 :: real) \<le> 1 / 8" by simp
+  have h_sq_nn: "0 \<le> ?mu ^ 2" by simp
+  have h_rem_nn: "0 \<le> (1 / 8) * (?mu ^ 2)"
+    by (rule mult_nonneg_nonneg[OF h_c_nn h_sq_nn])
+  show "gm6_norm8_sq (gm6_proj_ln_zero_mean_vec8 u) \<le> gm6_norm8_sq u"
+    using h_pyth h_rem_nn by linarith
+
+  show "gm6_dot8 gm6_ones8_vec e_bar = 0 \<Longrightarrow>
+          (\<Sum>j<8. gm6_proj_ln_right_mat M r j * e_bar j) = (\<Sum>j<8. M r j * e_bar j)"
+  proof -
+    assume he0: "gm6_dot8 gm6_ones8_vec e_bar = 0"
+    have he_fix: "gm6_proj_ln_zero_mean_vec8 e_bar = e_bar"
+      by (intro ext) (simp add: gm6_proj_ln_zero_mean_vec8_def he0)
+    have "(\<Sum>j<8. gm6_proj_ln_right_mat M r j * e_bar j) =
+          gm6_dot8 (gm6_proj_ln_zero_mean_vec8 (\<lambda>k. M r k)) e_bar"
+      unfolding gm6_dot8_def gm6_proj_ln_right_mat_def ..
+    also have "... = gm6_dot8 (\<lambda>k. M r k) (gm6_proj_ln_zero_mean_vec8 e_bar)"
+      by (rule gm6_proj_ln_selfadj)
+    also have "... = gm6_dot8 (\<lambda>k. M r k) e_bar"
+      unfolding he_fix ..
+    also have "... = (\<Sum>j<8. M r j * e_bar j)"
+      unfolding gm6_dot8_def ..
+    finally show ?thesis .
+  qed
+qed
+
+(* --- Allgemeine Matrix-Algebra, SO(7) < SO(8)-LayerNorm-Aequivarianz & GL(d_h)-Eichung --- *)
+
+definition gm6_mat_mul ::
+  "nat \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real)"
+where
+  "gm6_mat_mul K A B r c = (\<Sum>k<K. A r k * B k c)"
+
+definition gm6_mat_T :: "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real)" where
+  "gm6_mat_T A r c = A c r"
+
+definition gm6_mat_id :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> real" where
+  "gm6_mat_id N r c = (if r < N \<and> c < N \<and> r = c then 1 else 0)"
+
+definition gm6_mat8_vec_mul ::
+  "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> real)"
+where
+  "gm6_mat8_vec_mul G u i = (if i < 8 then (\<Sum>j<8. G i j * u j) else 0)"
+
+definition gm6_strict_layernorm_vec8 ::
+  "real \<Rightarrow> (nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> real)"
+where
+  "gm6_strict_layernorm_vec8 eps u =
+     (let c = gm6_proj_ln_zero_mean_vec8 u;
+          s = sqrt ((1 / 8) * gm6_norm8_sq c + eps)
+      in (\<lambda>j. c j / s))"
+
+definition gm6_is_orth8_fixing_ones :: "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> bool" where
+  "gm6_is_orth8_fixing_ones G \<longleftrightarrow>
+     (\<forall>i<8. \<forall>j<8. gm6_mat_mul 8 (gm6_mat_T G) G i j = (if i = j then 1 else 0)) \<and>
+     gm6_mat8_vec_mul G gm6_ones8_vec = gm6_ones8_vec"
+
+lemma gm6_mat_T_idem:
+  fixes A :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  shows "gm6_mat_T (gm6_mat_T A) = A"
+  by (intro ext) (simp add: gm6_mat_T_def)
+
+lemma gm6_mat_T_mul:
+  fixes K :: nat and A B :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  shows "gm6_mat_T (gm6_mat_mul K A B) = gm6_mat_mul K (gm6_mat_T B) (gm6_mat_T A)"
+  by (intro ext) (simp add: gm6_mat_T_def gm6_mat_mul_def mult.commute)
+
+lemma gm6_mat_mul_assoc:
+  fixes K M :: nat and A B C :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  shows "gm6_mat_mul M (gm6_mat_mul K A B) C = gm6_mat_mul K A (gm6_mat_mul M B C)"
+proof (intro ext)
+  fix r c :: nat
+  have h1: "(\<Sum>m<M. (\<Sum>k<K. A r k * B k m) * C m c) =
+            (\<Sum>m<M. \<Sum>k<K. A r k * (B k m * C m c))"
+  proof (rule sum.cong[OF refl])
+    fix m :: nat assume "m \<in> {..<M}"
+    have "(\<Sum>k<K. A r k * B k m) * C m c = (\<Sum>k<K. (A r k * B k m) * C m c)"
+      by (rule sum_distrib_right)
+    also have "... = (\<Sum>k<K. A r k * (B k m * C m c))"
+      by (simp add: mult.assoc)
+    finally show "(\<Sum>k<K. A r k * B k m) * C m c = (\<Sum>k<K. A r k * (B k m * C m c))" .
+  qed
+  have h2: "(\<Sum>m<M. \<Sum>k<K. A r k * (B k m * C m c)) =
+            (\<Sum>k<K. \<Sum>m<M. A r k * (B k m * C m c))"
+    by (rule sum.swap)
+  have h3: "(\<Sum>k<K. \<Sum>m<M. A r k * (B k m * C m c)) =
+            (\<Sum>k<K. A r k * (\<Sum>m<M. B k m * C m c))"
+  proof (rule sum.cong[OF refl])
+    fix k :: nat assume "k \<in> {..<K}"
+    show "(\<Sum>m<M. A r k * (B k m * C m c)) = A r k * (\<Sum>m<M. B k m * C m c)"
+      by (rule sum_distrib_left[symmetric])
+  qed
+  have "gm6_mat_mul M (gm6_mat_mul K A B) C r c =
+        (\<Sum>m<M. (\<Sum>k<K. A r k * B k m) * C m c)"
+    unfolding gm6_mat_mul_def ..
+  also have "... = (\<Sum>m<M. \<Sum>k<K. A r k * (B k m * C m c))"
+    by (rule h1)
+  also have "... = (\<Sum>k<K. \<Sum>m<M. A r k * (B k m * C m c))"
+    by (rule h2)
+  also have "... = (\<Sum>k<K. A r k * (\<Sum>m<M. B k m * C m c))"
+    by (rule h3)
+  also have "... = gm6_mat_mul K A (gm6_mat_mul M B C) r c"
+    unfolding gm6_mat_mul_def ..
+  finally show "gm6_mat_mul M (gm6_mat_mul K A B) C r c =
+                gm6_mat_mul K A (gm6_mat_mul M B C) r c" .
+qed
+
+lemma gm6_sum_lessThan_delta:
+  fixes N r :: nat and val :: real
+  assumes "r < N"
+  shows "(\<Sum>k<N. if k = r then val else 0) = val"
+  using assms
+proof (induct N)
+  case 0
+  then show ?case by simp
+next
+  case (Suc N)
+  have "(\<Sum>k<Suc N. if k = r then val else 0) =
+        (\<Sum>k<N. if k = r then val else 0) + (if N = r then val else 0)"
+    by (rule sum.lessThan_Suc)
+  also have "... = val"
+  proof (cases "r = N")
+    case True
+    have h_zero: "(\<Sum>k<N. if k = r then val else 0) = (\<Sum>k<N. 0)"
+    proof (rule sum.cong[OF refl])
+      fix k :: nat assume "k \<in> {..<N}"
+      then have "k < N" by simp
+      then show "(if k = r then val else 0) = 0"
+        using True by simp
+    qed
+    show ?thesis
+      unfolding h_zero using True by simp
+  next
+    case False
+    have hr_lt: "r < N"
+      using Suc.prems False by linarith
+    have h_ih: "(\<Sum>k<N. if k = r then val else 0) = val"
+      by (rule Suc.hyps[OF hr_lt])
+    show ?thesis
+      unfolding h_ih using False by simp
+  qed
+  finally show ?case .
+qed
+
+lemma gm6_mat_mul_id_left:
+  fixes N :: nat and A :: "nat \<Rightarrow> nat \<Rightarrow> real" and r c :: nat
+  assumes hr: "r < N"
+  shows "gm6_mat_mul N (gm6_mat_id N) A r c = A r c"
+proof -
+  have h_cong:
+    "(\<Sum>k<N. gm6_mat_id N r k * A k c) = (\<Sum>k<N. if k = r then A k c else 0)"
+  proof (rule sum.cong[OF refl])
+    fix k :: nat assume "k \<in> {..<N}"
+    then have hk: "k < N" by simp
+    show "gm6_mat_id N r k * A k c = (if k = r then A k c else 0)"
+      unfolding gm6_mat_id_def using hr hk by simp
+  qed
+  have "gm6_mat_mul N (gm6_mat_id N) A r c = (\<Sum>k<N. if k = r then A k c else 0)"
+    unfolding gm6_mat_mul_def by (rule h_cong)
+  also have "... = A r c"
+    by (rule gm6_sum_lessThan_delta[OF hr])
+  finally show ?thesis .
+qed
+
+lemma gm6_mat_mul_id_right:
+  fixes N :: nat and A :: "nat \<Rightarrow> nat \<Rightarrow> real" and r c :: nat
+  assumes hc: "c < N"
+  shows "gm6_mat_mul N A (gm6_mat_id N) r c = A r c"
+proof -
+  have h_cong:
+    "(\<Sum>k<N. A r k * gm6_mat_id N k c) = (\<Sum>k<N. if k = c then A r c else 0)"
+  proof (rule sum.cong[OF refl])
+    fix k :: nat assume "k \<in> {..<N}"
+    then have hk: "k < N" by simp
+    show "A r k * gm6_mat_id N k c = (if k = c then A r c else 0)"
+      unfolding gm6_mat_id_def using hc hk by simp
+  qed
+  have "gm6_mat_mul N A (gm6_mat_id N) r c = (\<Sum>k<N. if k = c then A r c else 0)"
+    unfolding gm6_mat_mul_def by (rule h_cong)
+  also have "... = A r c"
+    by (rule gm6_sum_lessThan_delta[OF hc])
+  finally show ?thesis .
+qed
+
+lemma gm6_mat_left_inv_cancel:
+  fixes N :: nat and Linv L A :: "nat \<Rightarrow> nat \<Rightarrow> real" and r c :: nat
+  assumes h_inv: "\<And>i j. \<lbrakk>i < N; j < N\<rbrakk> \<Longrightarrow>
+                    gm6_mat_mul N Linv L i j = (if i = j then 1 else 0)"
+    and hr: "r < N"
+  shows "gm6_mat_mul N (gm6_mat_mul N Linv L) A r c = A r c"
+proof -
+  have h_cong:
+    "(\<Sum>k<N. gm6_mat_mul N Linv L r k * A k c) = (\<Sum>k<N. gm6_mat_id N r k * A k c)"
+  proof (rule sum.cong[OF refl])
+    fix k :: nat assume "k \<in> {..<N}"
+    then have hk: "k < N" by simp
+    have h_rk: "gm6_mat_mul N Linv L r k = (if r = k then 1 else 0)"
+      by (rule h_inv[OF hr hk])
+    show "gm6_mat_mul N Linv L r k * A k c = gm6_mat_id N r k * A k c"
+      unfolding h_rk gm6_mat_id_def using hr hk by simp
+  qed
+  have "gm6_mat_mul N (gm6_mat_mul N Linv L) A r c = gm6_mat_mul N (gm6_mat_id N) A r c"
+    unfolding gm6_mat_mul_def by (rule h_cong)
+  also have "... = A r c"
+    by (rule gm6_mat_mul_id_left[OF hr])
+  finally show ?thesis .
+qed
+
+lemma gm6_mat_inv_mul_cancel:
+  fixes N :: nat and Linv L A :: "nat \<Rightarrow> nat \<Rightarrow> real" and r c :: nat
+  assumes h_inv: "\<And>i j. \<lbrakk>i < N; j < N\<rbrakk> \<Longrightarrow>
+                    gm6_mat_mul N Linv L i j = (if i = j then 1 else 0)"
+    and hr: "r < N"
+  shows "gm6_mat_mul N Linv (gm6_mat_mul N L A) r c = A r c"
+proof -
+  have "gm6_mat_mul N Linv (gm6_mat_mul N L A) r c =
+        gm6_mat_mul N (gm6_mat_mul N Linv L) A r c"
+    by (rule gm6_mat_mul_assoc[symmetric, THEN fun_cong, THEN fun_cong])
+  also have "... = A r c"
+    by (rule gm6_mat_left_inv_cancel[OF h_inv hr])
+  finally show ?thesis .
+qed
+
+lemma gm6_mat_sandwich_inv_cancel_assoc:
+  fixes N :: nat and B Linv L A :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  assumes h_inv: "\<And>i j. \<lbrakk>i < N; j < N\<rbrakk> \<Longrightarrow>
+                    gm6_mat_mul N Linv L i j = (if i = j then 1 else 0)"
+  shows "gm6_mat_mul N B (gm6_mat_mul N Linv (gm6_mat_mul N L A)) = gm6_mat_mul N B A"
+proof (intro ext)
+  fix r c :: nat
+  have "(\<Sum>k<N. B r k * gm6_mat_mul N Linv (gm6_mat_mul N L A) k c) =
+        (\<Sum>k<N. B r k * A k c)"
+  proof (rule sum.cong[OF refl])
+    fix k :: nat assume "k \<in> {..<N}"
+    then have hk: "k < N" by simp
+    have h_k: "gm6_mat_mul N Linv (gm6_mat_mul N L A) k c = A k c"
+      by (rule gm6_mat_inv_mul_cancel[OF h_inv hk])
+    show "B r k * gm6_mat_mul N Linv (gm6_mat_mul N L A) k c = B r k * A k c"
+      unfolding h_k ..
+  qed
+  then show "gm6_mat_mul N B (gm6_mat_mul N Linv (gm6_mat_mul N L A)) r c =
+             gm6_mat_mul N B A r c"
+    unfolding gm6_mat_mul_def .
+qed
+
+lemma gm6_gl_bilinear_cancel:
+  fixes N :: nat and Hinv H X Y :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  assumes hH: "\<And>i j. \<lbrakk>i < N; j < N\<rbrakk> \<Longrightarrow>
+                 gm6_mat_mul N Hinv H i j = (if i = j then 1 else 0)"
+  shows "gm6_mat_mul N (gm6_mat_T (gm6_mat_mul N (gm6_mat_T Hinv) X))
+           (gm6_mat_mul N H Y) =
+         gm6_mat_mul N (gm6_mat_T X) Y"
+proof -
+  have h_t:
+    "gm6_mat_T (gm6_mat_mul N (gm6_mat_T Hinv) X) =
+     gm6_mat_mul N (gm6_mat_T X) Hinv"
+    unfolding gm6_mat_T_mul
+    unfolding gm6_mat_T_idem ..
+  show ?thesis
+    unfolding h_t
+    unfolding gm6_mat_mul_assoc
+    unfolding gm6_mat_sandwich_inv_cancel_assoc[OF hH] ..
+qed
+
+lemma gm6_mat8_vec_mul_linear_ops:
+  fixes G :: "nat \<Rightarrow> nat \<Rightarrow> real" and u v :: "nat \<Rightarrow> real" and a s :: real
+  shows "gm6_mat8_vec_mul G (\<lambda>j. u j - a * v j) =
+         (\<lambda>i. gm6_mat8_vec_mul G u i - a * gm6_mat8_vec_mul G v i)"
+    and "gm6_mat8_vec_mul G (\<lambda>j. u j / s) = (\<lambda>i. gm6_mat8_vec_mul G u i / s)"
+proof -
+  show "gm6_mat8_vec_mul G (\<lambda>j. u j - a * v j) =
+        (\<lambda>i. gm6_mat8_vec_mul G u i - a * gm6_mat8_vec_mul G v i)"
+  proof (intro ext)
+    fix i :: nat
+    show "gm6_mat8_vec_mul G (\<lambda>j. u j - a * v j) i =
+          gm6_mat8_vec_mul G u i - a * gm6_mat8_vec_mul G v i"
+    proof (cases "i < 8")
+      case True
+      have "(\<Sum>j<8. G i j * (u j - a * v j)) =
+            gm6_sum8_idx (\<lambda>j. G i j * (u j - a * v j))"
+        by (rule gm6_sum_lessThan_8)
+      also have "... = gm6_sum8_idx (\<lambda>j. G i j * u j) - a * gm6_sum8_idx (\<lambda>j. G i j * v j)"
+        unfolding gm6_sum8_idx_def by (simp add: algebra_simps)
+      also have "... = (\<Sum>j<8. G i j * u j) - a * (\<Sum>j<8. G i j * v j)"
+        unfolding gm6_sum_lessThan_8 ..
+      finally show ?thesis
+        unfolding gm6_mat8_vec_mul_def using True by simp
+    next
+      case False
+      show ?thesis
+        unfolding gm6_mat8_vec_mul_def using False by simp
+    qed
+  qed
+
+  show "gm6_mat8_vec_mul G (\<lambda>j. u j / s) = (\<lambda>i. gm6_mat8_vec_mul G u i / s)"
+  proof (intro ext)
+    fix i :: nat
+    show "gm6_mat8_vec_mul G (\<lambda>j. u j / s) i = gm6_mat8_vec_mul G u i / s"
+    proof (cases "i < 8")
+      case True
+      have "(\<Sum>j<8. G i j * (u j / s)) = gm6_sum8_idx (\<lambda>j. G i j * (u j / s))"
+        by (rule gm6_sum_lessThan_8)
+      also have "... = gm6_sum8_idx (\<lambda>j. G i j * u j) / s"
+        unfolding gm6_sum8_idx_def by (simp add: add_divide_distrib)
+      also have "... = (\<Sum>j<8. G i j * u j) / s"
+        unfolding gm6_sum_lessThan_8 ..
+      finally show ?thesis
+        unfolding gm6_mat8_vec_mul_def using True by simp
+    next
+      case False
+      show ?thesis
+        unfolding gm6_mat8_vec_mul_def using False by simp
+    qed
+  qed
+qed
+
+lemma gm6_orth8_preserves_dot8_norm8_and_mean:
+  fixes G :: "nat \<Rightarrow> nat \<Rightarrow> real" and u v :: "nat \<Rightarrow> real"
+  assumes hG: "gm6_is_orth8_fixing_ones G"
+  shows "gm6_dot8 (gm6_mat8_vec_mul G u) (gm6_mat8_vec_mul G v) = gm6_dot8 u v"
+    and "gm6_norm8_sq (gm6_mat8_vec_mul G u) = gm6_norm8_sq u"
+    and "gm6_dot8 gm6_ones8_vec (gm6_mat8_vec_mul G u) = gm6_dot8 gm6_ones8_vec u"
+proof -
+  let ?U = "(\<lambda>r (c :: nat). u r)"
+  let ?V = "(\<lambda>r (c :: nat). v r)"
+  have h_orth:
+    "\<And>i j. \<lbrakk>i < 8; j < 8\<rbrakk> \<Longrightarrow>
+       gm6_mat_mul 8 (gm6_mat_T G) G i j = (if i = j then 1 else 0)"
+    using hG unfolding gm6_is_orth8_fixing_ones_def by blast
+  have h_fix1: "gm6_mat8_vec_mul G gm6_ones8_vec = gm6_ones8_vec"
+    using hG unfolding gm6_is_orth8_fixing_ones_def by blast
+
+  have h_dot_mat:
+    "gm6_dot8 (gm6_mat8_vec_mul G u) (gm6_mat8_vec_mul G v) =
+     gm6_mat_mul 8 (gm6_mat_T (gm6_mat_mul 8 G ?U)) (gm6_mat_mul 8 G ?V) 0 0"
+  proof -
+    have "(\<Sum>k<8. gm6_mat8_vec_mul G u k * gm6_mat8_vec_mul G v k) =
+          (\<Sum>k<8. gm6_mat_mul 8 G ?U k 0 * gm6_mat_mul 8 G ?V k 0)"
+    proof (rule sum.cong[OF refl])
+      fix k :: nat assume "k \<in> {..<8}"
+      then have hk: "k < 8" by simp
+      show "gm6_mat8_vec_mul G u k * gm6_mat8_vec_mul G v k =
+            gm6_mat_mul 8 G ?U k 0 * gm6_mat_mul 8 G ?V k 0"
+        unfolding gm6_mat8_vec_mul_def gm6_mat_mul_def using hk by simp
+    qed
+    then show ?thesis
+      unfolding gm6_dot8_def gm6_mat_mul_def gm6_mat_T_def .
+  qed
+
+  have "gm6_dot8 (gm6_mat8_vec_mul G u) (gm6_mat8_vec_mul G v) =
+        gm6_mat_mul 8 (gm6_mat_T (gm6_mat_mul 8 G ?U)) (gm6_mat_mul 8 G ?V) 0 0"
+    by (rule h_dot_mat)
+  also have "... =
+        gm6_mat_mul 8 (gm6_mat_mul 8 (gm6_mat_T ?U) (gm6_mat_T G)) (gm6_mat_mul 8 G ?V) 0 0"
+    unfolding gm6_mat_T_mul ..
+  also have "... =
+        gm6_mat_mul 8 (gm6_mat_T ?U)
+          (gm6_mat_mul 8 (gm6_mat_T G) (gm6_mat_mul 8 G ?V)) 0 0"
+    unfolding gm6_mat_mul_assoc ..
+  also have "... = gm6_mat_mul 8 (gm6_mat_T ?U) ?V 0 0"
+    unfolding gm6_mat_sandwich_inv_cancel_assoc[OF h_orth] ..
+  also have "... = gm6_dot8 u v"
+    unfolding gm6_mat_mul_def gm6_mat_T_def gm6_dot8_def ..
+  finally show h_iso:
+    "gm6_dot8 (gm6_mat8_vec_mul G u) (gm6_mat8_vec_mul G v) = gm6_dot8 u v" .
+
+  show "gm6_norm8_sq (gm6_mat8_vec_mul G u) = gm6_norm8_sq u"
+    unfolding gm6_norm8_sq_def by (rule h_iso)
+
+  have "gm6_dot8 gm6_ones8_vec (gm6_mat8_vec_mul G u) =
+        gm6_dot8 (gm6_mat8_vec_mul G gm6_ones8_vec) (gm6_mat8_vec_mul G u)"
+    unfolding h_fix1 ..
+  also have "... = gm6_dot8 gm6_ones8_vec u"
+    by (rule h_iso)
+  finally show "gm6_dot8 gm6_ones8_vec (gm6_mat8_vec_mul G u) = gm6_dot8 gm6_ones8_vec u" .
+qed
+
+theorem gm6_van_nierop_layernorm_so7_and_gl_head_gauge_invariance:
+  fixes d_h :: nat
+    and eps :: real
+    and u :: "nat \<Rightarrow> real"
+    and G H1 H1_inv H3 H3_inv Qa Ka Va La Ea :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  shows "gm6_is_orth8_fixing_ones (gm6_mat_id 8)"
+    and "gm6_dot8 gm6_ones8_vec (gm6_strict_layernorm_vec8 eps u) = 0"
+    and "gm6_is_orth8_fixing_ones G \<Longrightarrow>
+           gm6_proj_ln_zero_mean_vec8 (gm6_mat8_vec_mul G u) =
+           gm6_mat8_vec_mul G (gm6_proj_ln_zero_mean_vec8 u)"
+    and "gm6_is_orth8_fixing_ones G \<Longrightarrow>
+           gm6_strict_layernorm_vec8 eps (gm6_mat8_vec_mul G u) =
+           gm6_mat8_vec_mul G (gm6_strict_layernorm_vec8 eps u)"
+    and "\<lbrakk>\<And>i j. \<lbrakk>i < 8; j < 8\<rbrakk> \<Longrightarrow>
+            gm6_mat_mul 8 (gm6_mat_T G) G i j = (if i = j then 1 else 0);
+          \<And>i j. \<lbrakk>i < d_h; j < d_h\<rbrakk> \<Longrightarrow>
+            gm6_mat_mul d_h H1_inv H1 i j = (if i = j then 1 else 0)\<rbrakk> \<Longrightarrow>
+           gm6_mat_mul d_h
+             (gm6_mat_T (gm6_mat_mul 8
+               (gm6_mat_mul d_h (gm6_mat_T H1_inv) (gm6_mat_mul 8 Qa (gm6_mat_T G)))
+               (gm6_mat_mul 8 G Ea)))
+             (gm6_mat_mul 8
+               (gm6_mat_mul d_h H1 (gm6_mat_mul 8 Ka (gm6_mat_T G)))
+               (gm6_mat_mul 8 G Ea)) =
+           gm6_mat_mul d_h (gm6_mat_T (gm6_mat_mul 8 Qa Ea)) (gm6_mat_mul 8 Ka Ea)"
+    and "(\<And>i j. \<lbrakk>i < d_h; j < d_h\<rbrakk> \<Longrightarrow>
+            gm6_mat_mul d_h H3_inv H3 i j = (if i = j then 1 else 0)) \<Longrightarrow>
+           gm6_mat_mul d_h
+             (gm6_mat_mul d_h (gm6_mat_mul 8 G La) H3_inv)
+             (gm6_mat_mul 8 (gm6_mat_mul d_h H3 Va) (gm6_mat_T G)) =
+           gm6_mat_mul 8 (gm6_mat_mul 8 G (gm6_mat_mul d_h La Va)) (gm6_mat_T G)"
+proof -
+  have h_id_sym: "gm6_mat_T (gm6_mat_id 8) = gm6_mat_id 8"
+    by (intro ext) (simp add: gm6_mat_T_def gm6_mat_id_def)
+  have h_id_orth:
+    "\<forall>i<8. \<forall>j<8.
+       gm6_mat_mul 8 (gm6_mat_T (gm6_mat_id 8)) (gm6_mat_id 8) i j =
+       (if i = j then 1 else 0)"
+  proof (intro allI impI)
+    fix i j :: nat assume hi: "i < 8" and hj: "j < 8"
+    have "gm6_mat_mul 8 (gm6_mat_T (gm6_mat_id 8)) (gm6_mat_id 8) i j = gm6_mat_id 8 i j"
+      unfolding h_id_sym by (rule gm6_mat_mul_id_left[OF hi])
+    also have "... = (if i = j then 1 else 0)"
+      unfolding gm6_mat_id_def using hi hj by simp
+    finally show "gm6_mat_mul 8 (gm6_mat_T (gm6_mat_id 8)) (gm6_mat_id 8) i j =
+                  (if i = j then 1 else 0)" .
+  qed
+  have h_id_ones: "gm6_mat8_vec_mul (gm6_mat_id 8) gm6_ones8_vec = gm6_ones8_vec"
+  proof (intro ext)
+    fix i :: nat
+    show "gm6_mat8_vec_mul (gm6_mat_id 8) gm6_ones8_vec i = gm6_ones8_vec i"
+    proof (cases "i < 8")
+      case True
+      have "(\<Sum>j<8. gm6_mat_id 8 i j * gm6_ones8_vec j) =
+            gm6_mat_mul 8 (gm6_mat_id 8) (\<lambda>r c. gm6_ones8_vec r) i 0"
+        unfolding gm6_mat_mul_def ..
+      also have "... = gm6_ones8_vec i"
+        by (rule gm6_mat_mul_id_left[OF True])
+      finally show ?thesis
+        unfolding gm6_mat8_vec_mul_def using True by simp
+    next
+      case False
+      show ?thesis
+        unfolding gm6_mat8_vec_mul_def gm6_ones8_vec_def using False by simp
+    qed
+  qed
+  show "gm6_is_orth8_fixing_ones (gm6_mat_id 8)"
+    unfolding gm6_is_orth8_fixing_ones_def
+    by (rule conjI[OF h_id_orth h_id_ones])
+
+  show "gm6_dot8 gm6_ones8_vec (gm6_strict_layernorm_vec8 eps u) = 0"
+  proof -
+    let ?c = "gm6_proj_ln_zero_mean_vec8 u"
+    let ?s = "sqrt ((1 / 8) * gm6_norm8_sq ?c + eps)"
+    have hc0: "gm6_dot8 gm6_ones8_vec ?c = 0"
+      by (rule gm6_proj_ln_orthogonal_idempotent_and_post_ln_invariance(1))
+    have "gm6_dot8 gm6_ones8_vec (gm6_strict_layernorm_vec8 eps u) =
+          gm6_dot8 gm6_ones8_vec ?c / ?s"
+      unfolding gm6_strict_layernorm_vec8_def
+      unfolding Let_def
+      unfolding gm6_dot8_eval
+      unfolding gm6_ones8_vec_def
+      by (simp add: add_divide_distrib)
+    also have "... = 0"
+      unfolding hc0 by simp
+    finally show ?thesis .
+  qed
+
+  have h_pln_comm:
+    "gm6_is_orth8_fixing_ones G \<Longrightarrow>
+       gm6_proj_ln_zero_mean_vec8 (gm6_mat8_vec_mul G u) =
+       gm6_mat8_vec_mul G (gm6_proj_ln_zero_mean_vec8 u)"
+  proof -
+    assume hG: "gm6_is_orth8_fixing_ones G"
+    have h_fix1: "gm6_mat8_vec_mul G gm6_ones8_vec = gm6_ones8_vec"
+      using hG unfolding gm6_is_orth8_fixing_ones_def by blast
+    have h_mean: "gm6_dot8 gm6_ones8_vec (gm6_mat8_vec_mul G u) = gm6_dot8 gm6_ones8_vec u"
+      by (rule gm6_orth8_preserves_dot8_norm8_and_mean(3)[OF hG])
+    have "gm6_proj_ln_zero_mean_vec8 (gm6_mat8_vec_mul G u) =
+          (\<lambda>j. gm6_mat8_vec_mul G u j
+                - ((1 / 8) * gm6_dot8 gm6_ones8_vec u) * gm6_mat8_vec_mul G gm6_ones8_vec j)"
+      unfolding gm6_proj_ln_zero_mean_vec8_def
+      unfolding h_mean
+      unfolding h_fix1 ..
+    also have "... = gm6_mat8_vec_mul G (gm6_proj_ln_zero_mean_vec8 u)"
+      unfolding gm6_proj_ln_zero_mean_vec8_def
+      unfolding gm6_mat8_vec_mul_linear_ops(1) ..
+    finally show "gm6_proj_ln_zero_mean_vec8 (gm6_mat8_vec_mul G u) =
+                  gm6_mat8_vec_mul G (gm6_proj_ln_zero_mean_vec8 u)" .
+  qed
+  show "gm6_is_orth8_fixing_ones G \<Longrightarrow>
+          gm6_proj_ln_zero_mean_vec8 (gm6_mat8_vec_mul G u) =
+          gm6_mat8_vec_mul G (gm6_proj_ln_zero_mean_vec8 u)"
+    by (rule h_pln_comm)
+
+  show "gm6_is_orth8_fixing_ones G \<Longrightarrow>
+          gm6_strict_layernorm_vec8 eps (gm6_mat8_vec_mul G u) =
+          gm6_mat8_vec_mul G (gm6_strict_layernorm_vec8 eps u)"
+  proof -
+    assume hG: "gm6_is_orth8_fixing_ones G"
+    let ?c = "gm6_proj_ln_zero_mean_vec8 u"
+    have hc_eq: "gm6_proj_ln_zero_mean_vec8 (gm6_mat8_vec_mul G u) = gm6_mat8_vec_mul G ?c"
+      by (rule h_pln_comm[OF hG])
+    have hn_eq: "gm6_norm8_sq (gm6_mat8_vec_mul G ?c) = gm6_norm8_sq ?c"
+      by (rule gm6_orth8_preserves_dot8_norm8_and_mean(2)[OF hG])
+    show "gm6_strict_layernorm_vec8 eps (gm6_mat8_vec_mul G u) =
+          gm6_mat8_vec_mul G (gm6_strict_layernorm_vec8 eps u)"
+      unfolding gm6_strict_layernorm_vec8_def
+      unfolding Let_def
+      unfolding hc_eq
+      unfolding hn_eq
+      unfolding gm6_mat8_vec_mul_linear_ops(2) ..
+  qed
+
+  show "\<lbrakk>\<And>i j. \<lbrakk>i < 8; j < 8\<rbrakk> \<Longrightarrow>
+           gm6_mat_mul 8 (gm6_mat_T G) G i j = (if i = j then 1 else 0);
+         \<And>i j. \<lbrakk>i < d_h; j < d_h\<rbrakk> \<Longrightarrow>
+           gm6_mat_mul d_h H1_inv H1 i j = (if i = j then 1 else 0)\<rbrakk> \<Longrightarrow>
+          gm6_mat_mul d_h
+            (gm6_mat_T (gm6_mat_mul 8
+              (gm6_mat_mul d_h (gm6_mat_T H1_inv) (gm6_mat_mul 8 Qa (gm6_mat_T G)))
+              (gm6_mat_mul 8 G Ea)))
+            (gm6_mat_mul 8
+              (gm6_mat_mul d_h H1 (gm6_mat_mul 8 Ka (gm6_mat_T G)))
+              (gm6_mat_mul 8 G Ea)) =
+          gm6_mat_mul d_h (gm6_mat_T (gm6_mat_mul 8 Qa Ea)) (gm6_mat_mul 8 Ka Ea)"
+  proof -
+    assume hG_orth:
+        "\<And>i j. \<lbrakk>i < 8; j < 8\<rbrakk> \<Longrightarrow>
+           gm6_mat_mul 8 (gm6_mat_T G) G i j = (if i = j then 1 else 0)"
+      and hH1_inv:
+        "\<And>i j. \<lbrakk>i < d_h; j < d_h\<rbrakk> \<Longrightarrow>
+           gm6_mat_mul d_h H1_inv H1 i j = (if i = j then 1 else 0)"
+    have h_qe:
+      "gm6_mat_mul 8
+         (gm6_mat_mul d_h (gm6_mat_T H1_inv) (gm6_mat_mul 8 Qa (gm6_mat_T G)))
+         (gm6_mat_mul 8 G Ea) =
+       gm6_mat_mul d_h (gm6_mat_T H1_inv) (gm6_mat_mul 8 Qa Ea)"
+      unfolding gm6_mat_mul_assoc
+      unfolding gm6_mat_sandwich_inv_cancel_assoc[OF hG_orth] ..
+    have h_ke:
+      "gm6_mat_mul 8
+         (gm6_mat_mul d_h H1 (gm6_mat_mul 8 Ka (gm6_mat_T G)))
+         (gm6_mat_mul 8 G Ea) =
+       gm6_mat_mul d_h H1 (gm6_mat_mul 8 Ka Ea)"
+      unfolding gm6_mat_mul_assoc
+      unfolding gm6_mat_sandwich_inv_cancel_assoc[OF hG_orth] ..
+    show ?thesis
+      unfolding h_qe h_ke
+      by (rule gm6_gl_bilinear_cancel[OF hH1_inv])
+  qed
+
+  show "(\<And>i j. \<lbrakk>i < d_h; j < d_h\<rbrakk> \<Longrightarrow>
+           gm6_mat_mul d_h H3_inv H3 i j = (if i = j then 1 else 0)) \<Longrightarrow>
+          gm6_mat_mul d_h
+            (gm6_mat_mul d_h (gm6_mat_mul 8 G La) H3_inv)
+            (gm6_mat_mul 8 (gm6_mat_mul d_h H3 Va) (gm6_mat_T G)) =
+          gm6_mat_mul 8 (gm6_mat_mul 8 G (gm6_mat_mul d_h La Va)) (gm6_mat_T G)"
+  proof -
+    assume hH3_inv:
+      "\<And>i j. \<lbrakk>i < d_h; j < d_h\<rbrakk> \<Longrightarrow>
+         gm6_mat_mul d_h H3_inv H3 i j = (if i = j then 1 else 0)"
+    have "gm6_mat_mul d_h
+            (gm6_mat_mul d_h (gm6_mat_mul 8 G La) H3_inv)
+            (gm6_mat_mul 8 (gm6_mat_mul d_h H3 Va) (gm6_mat_T G)) =
+          gm6_mat_mul 8 G (gm6_mat_mul d_h La (gm6_mat_mul 8 Va (gm6_mat_T G)))"
+      unfolding gm6_mat_mul_assoc
+      unfolding gm6_mat_sandwich_inv_cancel_assoc[OF hH3_inv] ..
+    also have "... = gm6_mat_mul 8 (gm6_mat_mul 8 G (gm6_mat_mul d_h La Va)) (gm6_mat_T G)"
+      unfolding gm6_mat_mul_assoc ..
+    finally show ?thesis .
+  qed
+qed
+
+(* --- Strikte Nicht-Kommutativitaet von Vor-LN-P_perp und Nach-LN-P_LN ([F12]) --- *)
+
+definition gm6_proj_perp_mat8 :: "nat \<Rightarrow> nat \<Rightarrow> real" where
+  "gm6_proj_perp_mat8 i j =
+     (if i < 8 \<and> j < 8
+      then (if i = j then 1 else 0)
+           - (1 / 18) * gm6_v_null_lemma63 i * gm6_v_null_lemma63 j
+      else 0)"
+
+definition gm6_proj_ln_mat8 :: "nat \<Rightarrow> nat \<Rightarrow> real" where
+  "gm6_proj_ln_mat8 i j =
+     (if i < 8 \<and> j < 8
+      then (if i = j then 1 else 0) - (1 / 8)
+      else 0)"
+
+definition gm6_proj_comm_mat8 :: "nat \<Rightarrow> nat \<Rightarrow> real" where
+  "gm6_proj_comm_mat8 i j =
+     gm6_mat_mul 8 gm6_proj_ln_mat8 gm6_proj_perp_mat8 i j
+     - gm6_mat_mul 8 gm6_proj_perp_mat8 gm6_proj_ln_mat8 i j"
+
+definition gm6_frob8_sq :: "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> real" where
+  "gm6_frob8_sq A = (\<Sum>i<8. \<Sum>j<8. (A i j) ^ 2)"
+
+lemma gm6_sum8_nested_eval:
+  fixes F :: "nat \<Rightarrow> nat \<Rightarrow> real"
+  shows "(\<Sum>a<8. \<Sum>b<8. F a b) = gm6_sum8_idx (\<lambda>a. gm6_sum8_idx (\<lambda>b. F a b))"
+proof -
+  have "(\<Sum>a<8. \<Sum>b<8. F a b) = (\<Sum>a<8. gm6_sum8_idx (\<lambda>b. F a b))"
+    by (rule sum.cong[OF refl]) (rule gm6_sum_lessThan_8)
+  also have "... = gm6_sum8_idx (\<lambda>a. gm6_sum8_idx (\<lambda>b. F a b))"
+    by (rule gm6_sum_lessThan_8)
+  finally show ?thesis .
+qed
+
+lemma gm6_sqrt_sq_nonneg:
+  fixes x :: real
+  assumes hx: "0 \<le> x"
+  shows "sqrt (x ^ 2) = x"
+  using hx by simp
+
+lemma gm6_proj_ln_perp_mat8_mul_eval:
+  fixes i j :: nat
+  assumes hi: "i < 8" and hj: "j < 8"
+  shows "gm6_mat_mul 8 gm6_proj_ln_mat8 gm6_proj_perp_mat8 i j =
+         (if i = j then 1 else 0) - (1 / 8)
+         - (1 / 18) * gm6_v_null_lemma63 i * gm6_v_null_lemma63 j
+         - (1 / 36) * gm6_v_null_lemma63 j"
+proof -
+  have h_cong:
+    "(\<Sum>k<8. gm6_proj_ln_mat8 i k * gm6_proj_perp_mat8 k j) =
+     (\<Sum>k<8. gm6_mat_id 8 i k * gm6_proj_perp_mat8 k j
+             - (1 / 8) * gm6_mat_id 8 j k
+             + ((1 / 144) * gm6_v_null_lemma63 j) * gm6_v_null_lemma63 k)"
+  proof (rule sum.cong[OF refl])
+    fix k :: nat assume "k \<in> {..<8}"
+    then have hk: "k < 8" by simp
+    show "gm6_proj_ln_mat8 i k * gm6_proj_perp_mat8 k j =
+          gm6_mat_id 8 i k * gm6_proj_perp_mat8 k j
+          - (1 / 8) * gm6_mat_id 8 j k
+          + ((1 / 144) * gm6_v_null_lemma63 j) * gm6_v_null_lemma63 k"
+      unfolding gm6_proj_ln_mat8_def gm6_proj_perp_mat8_def gm6_mat_id_def
+      using hi hj hk by (simp add: algebra_simps)
+  qed
+
+  have h_t1:
+    "(\<Sum>k<8. gm6_mat_id 8 i k * gm6_proj_perp_mat8 k j) = gm6_proj_perp_mat8 i j"
+    using gm6_mat_mul_id_left[OF hi, of gm6_proj_perp_mat8 j]
+    unfolding gm6_mat_mul_def .
+
+  have "(\<Sum>k<8. gm6_mat_id 8 j k) = gm6_mat_mul 8 (gm6_mat_id 8) (\<lambda>r c. 1) j 0"
+    unfolding gm6_mat_mul_def by simp
+  also have "... = 1"
+    by (rule gm6_mat_mul_id_left[OF hj])
+  finally have h_t2: "(\<Sum>k<8. gm6_mat_id 8 j k) = 1" .
+
+  have "(\<Sum>k<8. gm6_v_null_lemma63 k) = gm6_sum8_idx gm6_v_null_lemma63"
+    by (rule gm6_sum_lessThan_8)
+  also have "... = - 4"
+    unfolding gm6_sum8_idx_def gm6_v_null_lemma63_def by simp
+  finally have h_t3: "(\<Sum>k<8. gm6_v_null_lemma63 k) = - 4" .
+
+  have h_lin:
+    "(\<Sum>k<8. gm6_mat_id 8 i k * gm6_proj_perp_mat8 k j
+            - (1 / 8) * gm6_mat_id 8 j k
+            + ((1 / 144) * gm6_v_null_lemma63 j) * gm6_v_null_lemma63 k) =
+     (\<Sum>k<8. gm6_mat_id 8 i k * gm6_proj_perp_mat8 k j)
+     - (1 / 8) * (\<Sum>k<8. gm6_mat_id 8 j k)
+     + ((1 / 144) * gm6_v_null_lemma63 j) * (\<Sum>k<8. gm6_v_null_lemma63 k)"
+    by (simp add: sum.distrib sum_subtractf sum_distrib_left)
+
+  have "gm6_mat_mul 8 gm6_proj_ln_mat8 gm6_proj_perp_mat8 i j =
+        (\<Sum>k<8. gm6_mat_id 8 i k * gm6_proj_perp_mat8 k j
+               - (1 / 8) * gm6_mat_id 8 j k
+               + ((1 / 144) * gm6_v_null_lemma63 j) * gm6_v_null_lemma63 k)"
+    unfolding gm6_mat_mul_def by (rule h_cong)
+  also have "... = (\<Sum>k<8. gm6_mat_id 8 i k * gm6_proj_perp_mat8 k j)
+                   - (1 / 8) * (\<Sum>k<8. gm6_mat_id 8 j k)
+                   + ((1 / 144) * gm6_v_null_lemma63 j) * (\<Sum>k<8. gm6_v_null_lemma63 k)"
+    by (rule h_lin)
+  also have "... = gm6_proj_perp_mat8 i j - (1 / 8) - (1 / 36) * gm6_v_null_lemma63 j"
+    unfolding h_t1 h_t2 h_t3 by simp
+  also have "... = (if i = j then 1 else 0) - (1 / 8)
+                   - (1 / 18) * gm6_v_null_lemma63 i * gm6_v_null_lemma63 j
+                   - (1 / 36) * gm6_v_null_lemma63 j"
+    unfolding gm6_proj_perp_mat8_def using hi hj by (simp add: algebra_simps)
+  finally show ?thesis .
+qed
+
+theorem gm6_pre_ln_perp_and_post_ln_projectors_do_not_commute:
+  fixes u :: "nat \<Rightarrow> real" and i j :: nat
+  shows "gm6_proj_ln_zero_mean_vec8 (gm6_proj_perp_vec8 u) j
+         - gm6_proj_perp_vec8 (gm6_proj_ln_zero_mean_vec8 u) j =
+         (1 / 36) * ((gm6_dot8 gm6_ones8_vec u) * gm6_v_null_lemma63 j
+                     - (gm6_dot8 gm6_v_null_lemma63 u) * gm6_ones8_vec j)"
+    and "(gm6_proj_ln_zero_mean_vec8 \<circ> gm6_proj_perp_vec8) \<noteq>
+         (gm6_proj_perp_vec8 \<circ> gm6_proj_ln_zero_mean_vec8)"
+    and "\<lbrakk>i < 8; j < 8\<rbrakk> \<Longrightarrow>
+           gm6_proj_comm_mat8 i j =
+           (1 / 36) * (gm6_v_null_lemma63 i - gm6_v_null_lemma63 j)"
+    and "gm6_frob8_sq gm6_proj_comm_mat8 = 16 / 81"
+    and "sqrt (gm6_frob8_sq gm6_proj_comm_mat8) = 4 / 9"
+    and "3 / 10 < sqrt (gm6_frob8_sq gm6_proj_comm_mat8)"
+proof -
+  have h_ov: "gm6_dot8 gm6_v_null_lemma63 gm6_ones8_vec = - 4"
+    and h_vo: "gm6_dot8 gm6_ones8_vec gm6_v_null_lemma63 = - 4"
+    using gm6_ones8_eval_norm8_and_v_null_dot_minus4(4,5) by simp_all
+
+  have h_vec_comm:
+    "\<And>w k. gm6_proj_ln_zero_mean_vec8 (gm6_proj_perp_vec8 w) k
+            - gm6_proj_perp_vec8 (gm6_proj_ln_zero_mean_vec8 w) k =
+            (1 / 36) * ((gm6_dot8 gm6_ones8_vec w) * gm6_v_null_lemma63 k
+                        - (gm6_dot8 gm6_v_null_lemma63 w) * gm6_ones8_vec k)"
+  proof -
+    fix w :: "nat \<Rightarrow> real" and k :: nat
+    have hm1:
+      "gm6_dot8 gm6_ones8_vec (gm6_proj_perp_vec8 w) =
+       gm6_dot8 gm6_ones8_vec w + (2 / 9) * gm6_dot8 gm6_v_null_lemma63 w"
+    proof -
+      have "gm6_dot8 gm6_ones8_vec (gm6_proj_perp_vec8 w) =
+            gm6_dot8 gm6_ones8_vec w
+            - ((1 / 18) * gm6_dot8 gm6_v_null_lemma63 w)
+              * gm6_dot8 gm6_v_null_lemma63 gm6_ones8_vec"
+        unfolding gm6_proj_perp_vec8_def
+        by (rule gm6_dot8_linear_and_comm(3))
+      then show ?thesis unfolding h_ov by simp
+    qed
+    have hd1:
+      "gm6_dot8 gm6_v_null_lemma63 (gm6_proj_ln_zero_mean_vec8 w) =
+       gm6_dot8 gm6_v_null_lemma63 w + (1 / 2) * gm6_dot8 gm6_ones8_vec w"
+    proof -
+      have "gm6_dot8 gm6_v_null_lemma63 (gm6_proj_ln_zero_mean_vec8 w) =
+            gm6_dot8 gm6_v_null_lemma63 w
+            - ((1 / 8) * gm6_dot8 gm6_ones8_vec w)
+              * gm6_dot8 gm6_ones8_vec gm6_v_null_lemma63"
+        unfolding gm6_proj_ln_zero_mean_vec8_def
+        by (rule gm6_dot8_linear_and_comm(3))
+      then show ?thesis unfolding h_vo by simp
+    qed
+    have "gm6_proj_ln_zero_mean_vec8 (gm6_proj_perp_vec8 w) k =
+          gm6_proj_perp_vec8 w k
+          - ((1 / 8) * gm6_dot8 gm6_ones8_vec (gm6_proj_perp_vec8 w)) * gm6_ones8_vec k"
+      by (rule gm6_proj_ln_vec8_apply)
+    also have "... =
+          gm6_proj_perp_vec8 w k
+          - ((1 / 8) * (gm6_dot8 gm6_ones8_vec w + (2 / 9) * gm6_dot8 gm6_v_null_lemma63 w))
+            * gm6_ones8_vec k"
+      unfolding hm1 ..
+    finally have h_lhs:
+      "gm6_proj_ln_zero_mean_vec8 (gm6_proj_perp_vec8 w) k =
+       gm6_proj_perp_vec8 w k
+       - ((1 / 8) * (gm6_dot8 gm6_ones8_vec w + (2 / 9) * gm6_dot8 gm6_v_null_lemma63 w))
+         * gm6_ones8_vec k" .
+
+    have "gm6_proj_perp_vec8 (gm6_proj_ln_zero_mean_vec8 w) k =
+          gm6_proj_ln_zero_mean_vec8 w k
+          - ((1 / 18) * gm6_dot8 gm6_v_null_lemma63 (gm6_proj_ln_zero_mean_vec8 w))
+            * gm6_v_null_lemma63 k"
+      by (rule gm6_proj_perp_vec8_apply)
+    also have "... =
+          gm6_proj_ln_zero_mean_vec8 w k
+          - ((1 / 18) * (gm6_dot8 gm6_v_null_lemma63 w + (1 / 2) * gm6_dot8 gm6_ones8_vec w))
+            * gm6_v_null_lemma63 k"
+      unfolding hd1 ..
+    finally have h_rhs:
+      "gm6_proj_perp_vec8 (gm6_proj_ln_zero_mean_vec8 w) k =
+       gm6_proj_ln_zero_mean_vec8 w k
+       - ((1 / 18) * (gm6_dot8 gm6_v_null_lemma63 w + (1 / 2) * gm6_dot8 gm6_ones8_vec w))
+         * gm6_v_null_lemma63 k" .
+
+    show "gm6_proj_ln_zero_mean_vec8 (gm6_proj_perp_vec8 w) k
+          - gm6_proj_perp_vec8 (gm6_proj_ln_zero_mean_vec8 w) k =
+          (1 / 36) * ((gm6_dot8 gm6_ones8_vec w) * gm6_v_null_lemma63 k
+                      - (gm6_dot8 gm6_v_null_lemma63 w) * gm6_ones8_vec k)"
+      unfolding h_lhs h_rhs
+      unfolding gm6_proj_perp_vec8_apply gm6_proj_ln_vec8_apply
+      by (simp add: algebra_simps)
+  qed
+
+  show "gm6_proj_ln_zero_mean_vec8 (gm6_proj_perp_vec8 u) j
+        - gm6_proj_perp_vec8 (gm6_proj_ln_zero_mean_vec8 u) j =
+        (1 / 36) * ((gm6_dot8 gm6_ones8_vec u) * gm6_v_null_lemma63 j
+                    - (gm6_dot8 gm6_v_null_lemma63 u) * gm6_ones8_vec j)"
+    by (rule h_vec_comm)
+
+  show "(gm6_proj_ln_zero_mean_vec8 \<circ> gm6_proj_perp_vec8) \<noteq>
+        (gm6_proj_perp_vec8 \<circ> gm6_proj_ln_zero_mean_vec8)"
+  proof
+    assume h_eq:
+      "(gm6_proj_ln_zero_mean_vec8 \<circ> gm6_proj_perp_vec8) =
+       (gm6_proj_perp_vec8 \<circ> gm6_proj_ln_zero_mean_vec8)"
+    have h_ap:
+      "gm6_proj_ln_zero_mean_vec8 (gm6_proj_perp_vec8 gm6_ones8_vec) 6 =
+       gm6_proj_perp_vec8 (gm6_proj_ln_zero_mean_vec8 gm6_ones8_vec) 6"
+      using fun_cong[OF fun_cong[OF h_eq, of gm6_ones8_vec], of 6]
+      by (simp add: comp_def)
+    have h_n1: "gm6_dot8 gm6_ones8_vec gm6_ones8_vec = 8"
+      using gm6_ones8_eval_norm8_and_v_null_dot_minus4(3)
+      unfolding gm6_norm8_sq_def .
+    have h_diff_6:
+      "gm6_proj_ln_zero_mean_vec8 (gm6_proj_perp_vec8 gm6_ones8_vec) 6
+       - gm6_proj_perp_vec8 (gm6_proj_ln_zero_mean_vec8 gm6_ones8_vec) 6 = - (7 / 9)"
+      unfolding h_vec_comm[of gm6_ones8_vec 6]
+      unfolding h_n1 h_ov
+      unfolding gm6_v_null_lemma63_def gm6_ones8_vec_def
+      by simp
+    show False
+      using h_ap h_diff_6 by linarith
+  qed
+
+  have h_perp_sym: "gm6_mat_T gm6_proj_perp_mat8 = gm6_proj_perp_mat8"
+    by (intro ext) (simp add: gm6_mat_T_def gm6_proj_perp_mat8_def mult.commute)
+  have h_ln_sym: "gm6_mat_T gm6_proj_ln_mat8 = gm6_proj_ln_mat8"
+    by (intro ext) (simp add: gm6_mat_T_def gm6_proj_ln_mat8_def)
+
+  have h_entry_gen:
+    "\<And>a b. \<lbrakk>a < 8; b < 8\<rbrakk> \<Longrightarrow>
+       gm6_proj_comm_mat8 a b =
+       (1 / 36) * (gm6_v_null_lemma63 a - gm6_v_null_lemma63 b)"
+  proof -
+    fix a b :: nat assume ha: "a < 8" and hb: "b < 8"
+    have "gm6_mat_mul 8 gm6_proj_perp_mat8 gm6_proj_ln_mat8 a b =
+          gm6_mat_T (gm6_mat_mul 8 gm6_proj_ln_mat8 gm6_proj_perp_mat8) a b"
+      unfolding gm6_mat_T_mul
+      unfolding h_perp_sym h_ln_sym ..
+    also have "... = gm6_mat_mul 8 gm6_proj_ln_mat8 gm6_proj_perp_mat8 b a"
+      unfolding gm6_mat_T_def ..
+    finally have h_rev:
+      "gm6_mat_mul 8 gm6_proj_perp_mat8 gm6_proj_ln_mat8 a b =
+       gm6_mat_mul 8 gm6_proj_ln_mat8 gm6_proj_perp_mat8 b a" .
+    show "gm6_proj_comm_mat8 a b =
+          (1 / 36) * (gm6_v_null_lemma63 a - gm6_v_null_lemma63 b)"
+      unfolding gm6_proj_comm_mat8_def
+      unfolding h_rev
+      unfolding gm6_proj_ln_perp_mat8_mul_eval[OF ha hb]
+      unfolding gm6_proj_ln_perp_mat8_mul_eval[OF hb ha]
+      by (simp add: algebra_simps)
+  qed
+
+  show "\<lbrakk>i < 8; j < 8\<rbrakk> \<Longrightarrow>
+          gm6_proj_comm_mat8 i j =
+          (1 / 36) * (gm6_v_null_lemma63 i - gm6_v_null_lemma63 j)"
+    by (rule h_entry_gen)
+
+  have h_frob_cong:
+    "(\<Sum>a<8. \<Sum>b<8. (gm6_proj_comm_mat8 a b) ^ 2) =
+     (\<Sum>a<8. \<Sum>b<8. ((1 / 36) * (gm6_v_null_lemma63 a - gm6_v_null_lemma63 b)) ^ 2)"
+  proof (rule sum.cong[OF refl])
+    fix a :: nat assume "a \<in> {..<8}"
+    then have ha: "a < 8" by simp
+    show "(\<Sum>b<8. (gm6_proj_comm_mat8 a b) ^ 2) =
+          (\<Sum>b<8. ((1 / 36) * (gm6_v_null_lemma63 a - gm6_v_null_lemma63 b)) ^ 2)"
+    proof (rule sum.cong[OF refl])
+      fix b :: nat assume "b \<in> {..<8}"
+      then have hb: "b < 8" by simp
+      show "(gm6_proj_comm_mat8 a b) ^ 2 =
+            ((1 / 36) * (gm6_v_null_lemma63 a - gm6_v_null_lemma63 b)) ^ 2"
+        unfolding h_entry_gen[OF ha hb] ..
+    qed
+  qed
+
+  have "gm6_frob8_sq gm6_proj_comm_mat8 =
+        (\<Sum>a<8. \<Sum>b<8. ((1 / 36) * (gm6_v_null_lemma63 a - gm6_v_null_lemma63 b)) ^ 2)"
+    unfolding gm6_frob8_sq_def by (rule h_frob_cong)
+  also have "... =
+        gm6_sum8_idx (\<lambda>a. gm6_sum8_idx (\<lambda>b.
+          ((1 / 36) * (gm6_v_null_lemma63 a - gm6_v_null_lemma63 b)) ^ 2))"
+    by (rule gm6_sum8_nested_eval)
+  also have "... = 16 / 81"
+    unfolding gm6_sum8_idx_def gm6_v_null_lemma63_def power2_eq_square
+    by simp
+  finally show h_frob16: "gm6_frob8_sq gm6_proj_comm_mat8 = 16 / 81" .
+
+  have h_49_nn: "(0 :: real) \<le> 4 / 9"
+    by simp
+  have h_16_81: "(16 / 81 :: real) = (4 / 9) ^ 2"
+    by (simp add: power2_eq_square)
+  have "sqrt (gm6_frob8_sq gm6_proj_comm_mat8) = sqrt ((4 / 9 :: real) ^ 2)"
+    unfolding h_frob16
+    unfolding h_16_81 ..
+  also have "... = 4 / 9"
+    by (rule gm6_sqrt_sq_nonneg[OF h_49_nn])
+  finally show h_sqrt49: "sqrt (gm6_frob8_sq gm6_proj_comm_mat8) = 4 / 9" .
+
+  show "3 / 10 < sqrt (gm6_frob8_sq gm6_proj_comm_mat8)"
+    unfolding h_sqrt49 by simp
+qed
+
+(* --- Leo van Nierops Parameter-Bilanz: 448 -> 97 (= 76 + 21) & 608 -> 131 --- *)
+
+definition gm6_vn_block_params :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "gm6_vn_block_params d_e n_h d_h d_f =
+     3 * n_h * (d_h * d_e) + (d_e * n_h * d_h) + 2 * (d_f * d_e)"
+
+definition gm6_vn_explicit_fixed_dim :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "gm6_vn_explicit_fixed_dim n_h d_h d_f = 2 * n_h * (d_h ^ 2) + d_f"
+
+definition gm6_vn_so_covariant_dim :: "nat \<Rightarrow> nat" where
+  "gm6_vn_so_covariant_dim d_e = ((d_e - 1) * (d_e - 2)) div 2"
+
+definition gm6_vn_eq17_redundancy :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "gm6_vn_eq17_redundancy d_e n_h d_h =
+     2 * n_h * (d_h ^ 2) + gm6_vn_so_covariant_dim d_e"
+
+definition gm6_vn_total_flat_dim :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "gm6_vn_total_flat_dim d_e n_h d_h d_f =
+     gm6_vn_explicit_fixed_dim n_h d_h d_f + gm6_vn_so_covariant_dim d_e"
+
+definition gm6_vn_effective_free_dim :: "nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "gm6_vn_effective_free_dim d_e n_h d_h d_f =
+     gm6_vn_block_params d_e n_h d_h d_f - gm6_vn_total_flat_dim d_e n_h d_h d_f"
+
+theorem gm6_van_nierop_8d_448_to_97_split_76_fixed_21_covariant:
+  fixes d_e n_h d_h d_f :: nat
+  shows "gm6_vn_block_params d_e n_h d_h d_f = 4 * n_h * (d_h * d_e) + 2 * (d_f * d_e)"
+    and "gm6_vn_eq17_redundancy d_e n_h d_h + d_f =
+         gm6_vn_total_flat_dim d_e n_h d_h d_f"
+    and "gm6_vn_block_params 8 2 4 12 = 448"
+    and "gm6_vn_explicit_fixed_dim 2 4 12 = 76"
+    and "gm6_vn_so_covariant_dim 8 = 21"
+    and "gm6_vn_eq17_redundancy 8 2 4 = 85"
+    and "gm6_vn_total_flat_dim 8 2 4 12 = 97"
+    and "gm6_vn_effective_free_dim 8 2 4 12 = 351"
+    and "gm6_vn_explicit_fixed_dim 2 4 12 + gm6_vn_so_covariant_dim 8 =
+         gm6_vn_total_flat_dim 8 2 4 12
+         \<and> gm6_vn_effective_free_dim 8 2 4 12 + gm6_vn_total_flat_dim 8 2 4 12 =
+           gm6_vn_block_params 8 2 4 12"
+    and "gm6_vn_block_params 8 3 4 14 = 608
+         \<and> gm6_vn_explicit_fixed_dim 3 4 14 = 110
+         \<and> gm6_vn_total_flat_dim 8 3 4 14 = 131
+         \<and> gm6_vn_effective_free_dim 8 3 4 14 = 477"
+proof -
+  have h3_nat: "(3 :: nat) = Suc (Suc (Suc 0))"
+    and h4_nat: "(4 :: nat) = Suc (Suc (Suc (Suc 0)))"
+    by simp_all
+  show "gm6_vn_block_params d_e n_h d_h d_f = 4 * n_h * (d_h * d_e) + 2 * (d_f * d_e)"
+    unfolding gm6_vn_block_params_def
+    unfolding h3_nat h4_nat
+    by (simp add: algebra_simps)
+  show "gm6_vn_eq17_redundancy d_e n_h d_h + d_f =
+        gm6_vn_total_flat_dim d_e n_h d_h d_f"
+    unfolding gm6_vn_eq17_redundancy_def gm6_vn_total_flat_dim_def
+              gm6_vn_explicit_fixed_dim_def
+    by simp
+  show "gm6_vn_block_params 8 2 4 12 = 448"
+    unfolding gm6_vn_block_params_def by simp
+  show "gm6_vn_explicit_fixed_dim 2 4 12 = 76"
+    unfolding gm6_vn_explicit_fixed_dim_def by simp
+  show "gm6_vn_so_covariant_dim 8 = 21"
+    unfolding gm6_vn_so_covariant_dim_def by simp
+  show "gm6_vn_eq17_redundancy 8 2 4 = 85"
+    unfolding gm6_vn_eq17_redundancy_def gm6_vn_so_covariant_dim_def by simp
+  show "gm6_vn_total_flat_dim 8 2 4 12 = 97"
+    unfolding gm6_vn_total_flat_dim_def gm6_vn_explicit_fixed_dim_def
+              gm6_vn_so_covariant_dim_def by simp
+  show "gm6_vn_effective_free_dim 8 2 4 12 = 351"
+    unfolding gm6_vn_effective_free_dim_def gm6_vn_block_params_def
+              gm6_vn_total_flat_dim_def gm6_vn_explicit_fixed_dim_def
+              gm6_vn_so_covariant_dim_def by simp
+  show "gm6_vn_explicit_fixed_dim 2 4 12 + gm6_vn_so_covariant_dim 8 =
+        gm6_vn_total_flat_dim 8 2 4 12
+        \<and> gm6_vn_effective_free_dim 8 2 4 12 + gm6_vn_total_flat_dim 8 2 4 12 =
+          gm6_vn_block_params 8 2 4 12"
+    unfolding gm6_vn_effective_free_dim_def gm6_vn_block_params_def
+              gm6_vn_total_flat_dim_def gm6_vn_explicit_fixed_dim_def
+              gm6_vn_so_covariant_dim_def by simp
+  show "gm6_vn_block_params 8 3 4 14 = 608
+        \<and> gm6_vn_explicit_fixed_dim 3 4 14 = 110
+        \<and> gm6_vn_total_flat_dim 8 3 4 14 = 131
+        \<and> gm6_vn_effective_free_dim 8 3 4 14 = 477"
+    unfolding gm6_vn_effective_free_dim_def gm6_vn_block_params_def
+              gm6_vn_total_flat_dim_def gm6_vn_explicit_fixed_dim_def
+              gm6_vn_so_covariant_dim_def by simp
+qed
 
 
 (* =========================================================================
