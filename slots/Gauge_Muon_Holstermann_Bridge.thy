@@ -1599,64 +1599,70 @@ lemma gm6_orth8_preserves_dot8_norm8_and_mean:
     and "gm6_norm8_sq (gm6_mat8_vec_mul G u) = gm6_norm8_sq u"
     and "gm6_dot8 gm6_ones8_vec (gm6_mat8_vec_mul G u) = gm6_dot8 gm6_ones8_vec u"
 proof -
-  let ?U = "(\<lambda>r (c :: nat). u r)"
-  let ?V = "(\<lambda>r (c :: nat). v r)"
   have h_orth: "gm6_is_left_inv 8 (gm6_mat_T G) G"
     using hG unfolding gm6_is_orth8_fixing_ones_def by simp
   have h_fix1: "gm6_mat8_vec_mul G gm6_ones8_vec = gm6_ones8_vec"
     using hG unfolding gm6_is_orth8_fixing_ones_def by simp
 
-  have h_dot_mat:
-    "gm6_dot8 (gm6_mat8_vec_mul G u) (gm6_mat8_vec_mul G v) =
-     gm6_mat_mul 8 (gm6_mat_T (gm6_mat_mul 8 G ?U)) (gm6_mat_mul 8 G ?V) 0 0"
+  have h_iso_gen:
+    "\<And>x y. gm6_dot8 (gm6_mat8_vec_mul G x) (gm6_mat8_vec_mul G y) = gm6_dot8 x y"
   proof -
-    have "(\<Sum>k<8. gm6_mat8_vec_mul G u k * gm6_mat8_vec_mul G v k) =
-          (\<Sum>k<8. gm6_mat_mul 8 G ?U k 0 * gm6_mat_mul 8 G ?V k 0)"
-    proof (rule sum.cong[OF refl])
-      fix k :: nat assume "k \<in> {..<8}"
-      then have hk: "k < 8" by simp
-      show "gm6_mat8_vec_mul G u k * gm6_mat8_vec_mul G v k =
-            gm6_mat_mul 8 G ?U k 0 * gm6_mat_mul 8 G ?V k 0"
-        unfolding gm6_mat8_vec_mul_def gm6_mat_mul_def using hk by simp
+    fix x y :: "nat \<Rightarrow> real"
+    let ?U = "(\<lambda>r (c :: nat). x r)"
+    let ?V = "(\<lambda>r (c :: nat). y r)"
+    have h_dot_mat:
+      "gm6_dot8 (gm6_mat8_vec_mul G x) (gm6_mat8_vec_mul G y) =
+       gm6_mat_mul 8 (gm6_mat_T (gm6_mat_mul 8 G ?U)) (gm6_mat_mul 8 G ?V) 0 0"
+    proof -
+      have "(\<Sum>k<8. gm6_mat8_vec_mul G x k * gm6_mat8_vec_mul G y k) =
+            (\<Sum>k<8. gm6_mat_mul 8 G ?U k 0 * gm6_mat_mul 8 G ?V k 0)"
+      proof (rule sum.cong[OF refl])
+        fix k :: nat assume "k \<in> {..<8}"
+        then have hk: "k < 8" by simp
+        show "gm6_mat8_vec_mul G x k * gm6_mat8_vec_mul G y k =
+              gm6_mat_mul 8 G ?U k 0 * gm6_mat_mul 8 G ?V k 0"
+          unfolding gm6_mat8_vec_mul_def gm6_mat_mul_def using hk by simp
+      qed
+      then show ?thesis
+        unfolding gm6_dot8_def gm6_mat_mul_def gm6_mat_T_def .
     qed
-    then show ?thesis
-      unfolding gm6_dot8_def gm6_mat_mul_def gm6_mat_T_def .
+
+    have h_mat_cancel:
+      "gm6_mat_mul 8 (gm6_mat_T ?U)
+         (gm6_mat_mul 8 (gm6_mat_T G) (gm6_mat_mul 8 G ?V)) =
+       gm6_mat_mul 8 (gm6_mat_T ?U) ?V"
+      by (rule gm6_mat_sandwich_inv_cancel_assoc[OF h_orth])
+
+    have "gm6_dot8 (gm6_mat8_vec_mul G x) (gm6_mat8_vec_mul G y) =
+          gm6_mat_mul 8 (gm6_mat_T (gm6_mat_mul 8 G ?U)) (gm6_mat_mul 8 G ?V) 0 0"
+      by (rule h_dot_mat)
+    also have "... =
+          gm6_mat_mul 8 (gm6_mat_mul 8 (gm6_mat_T ?U) (gm6_mat_T G)) (gm6_mat_mul 8 G ?V) 0 0"
+      unfolding gm6_mat_T_mul ..
+    also have "... =
+          gm6_mat_mul 8 (gm6_mat_T ?U)
+            (gm6_mat_mul 8 (gm6_mat_T G) (gm6_mat_mul 8 G ?V)) 0 0"
+      by (rule gm6_mat_mul_assoc[THEN fun_cong, THEN fun_cong])
+    also have "... = gm6_mat_mul 8 (gm6_mat_T ?U) ?V 0 0"
+      by (rule h_mat_cancel[THEN fun_cong, THEN fun_cong])
+    also have "... = gm6_dot8 x y"
+      unfolding gm6_mat_mul_def gm6_mat_T_def gm6_dot8_def ..
+    finally show "gm6_dot8 (gm6_mat8_vec_mul G x) (gm6_mat8_vec_mul G y) = gm6_dot8 x y" .
   qed
 
-  have h_mat_cancel:
-    "gm6_mat_mul 8 (gm6_mat_T ?U)
-       (gm6_mat_mul 8 (gm6_mat_T G) (gm6_mat_mul 8 G ?V)) =
-     gm6_mat_mul 8 (gm6_mat_T ?U) ?V"
-    by (rule gm6_mat_sandwich_inv_cancel_assoc[OF h_orth])
-
-  have "gm6_dot8 (gm6_mat8_vec_mul G u) (gm6_mat8_vec_mul G v) =
-        gm6_mat_mul 8 (gm6_mat_T (gm6_mat_mul 8 G ?U)) (gm6_mat_mul 8 G ?V) 0 0"
-    by (rule h_dot_mat)
-  also have "... =
-        gm6_mat_mul 8 (gm6_mat_mul 8 (gm6_mat_T ?U) (gm6_mat_T G)) (gm6_mat_mul 8 G ?V) 0 0"
-    unfolding gm6_mat_T_mul ..
-  also have "... =
-        gm6_mat_mul 8 (gm6_mat_T ?U)
-          (gm6_mat_mul 8 (gm6_mat_T G) (gm6_mat_mul 8 G ?V)) 0 0"
-    by (rule gm6_mat_mul_assoc[THEN fun_cong, THEN fun_cong])
-  also have "... = gm6_mat_mul 8 (gm6_mat_T ?U) ?V 0 0"
-    by (rule h_mat_cancel[THEN fun_cong, THEN fun_cong])
-  also have "... = gm6_dot8 u v"
-    unfolding gm6_mat_mul_def gm6_mat_T_def gm6_dot8_def ..
-  finally show h_iso:
-    "gm6_dot8 (gm6_mat8_vec_mul G u) (gm6_mat8_vec_mul G v) = gm6_dot8 u v" .
+  show "gm6_dot8 (gm6_mat8_vec_mul G u) (gm6_mat8_vec_mul G v) = gm6_dot8 u v"
+    by (rule h_iso_gen)
 
   show "gm6_norm8_sq (gm6_mat8_vec_mul G u) = gm6_norm8_sq u"
-    unfolding gm6_norm8_sq_def by (rule h_iso)
+    unfolding gm6_norm8_sq_def by (rule h_iso_gen)
 
   have "gm6_dot8 gm6_ones8_vec (gm6_mat8_vec_mul G u) =
         gm6_dot8 (gm6_mat8_vec_mul G gm6_ones8_vec) (gm6_mat8_vec_mul G u)"
-    unfolding h_fix1 ..
+    by (simp only: h_fix1)
   also have "... = gm6_dot8 gm6_ones8_vec u"
-    by (rule h_iso)
+    by (rule h_iso_gen)
   finally show "gm6_dot8 gm6_ones8_vec (gm6_mat8_vec_mul G u) = gm6_dot8 gm6_ones8_vec u" .
 qed
-
 theorem gm6_van_nierop_layernorm_so7_and_gl_head_gauge_invariance:
   fixes d_h :: nat
     and eps :: real
