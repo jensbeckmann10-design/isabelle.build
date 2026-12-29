@@ -1287,7 +1287,7 @@ proof -
   qed
 qed
 
-(* --- Allgemeine Matrix-Algebra, SO(7) < SO(8)-LayerNorm-Aequivarianz & GL(d_h)-Eichung --- *)
+(* --- Allgemeine Matrix-Algebra, SO(7)-LayerNorm-Aequivarianz & GL(d_h)-Eichung --- *)
 
 definition gm6_mat_mul ::
   "nat \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real)"
@@ -1313,9 +1313,15 @@ where
           s = sqrt ((1 / 8) * gm6_norm8_sq c + eps)
       in (\<lambda>j. c j / s))"
 
+definition gm6_is_left_inv ::
+  "nat \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> bool"
+where
+  "gm6_is_left_inv N Linv L \<longleftrightarrow>
+     (\<forall>i<N. \<forall>j<N. gm6_mat_mul N Linv L i j = (if i = j then 1 else 0))"
+
 definition gm6_is_orth8_fixing_ones :: "(nat \<Rightarrow> nat \<Rightarrow> real) \<Rightarrow> bool" where
   "gm6_is_orth8_fixing_ones G \<longleftrightarrow>
-     (\<forall>i<8. \<forall>j<8. gm6_mat_mul 8 (gm6_mat_T G) G i j = (if i = j then 1 else 0)) \<and>
+     gm6_is_left_inv 8 (gm6_mat_T G) G \<and>
      gm6_mat8_vec_mul G gm6_ones8_vec = gm6_ones8_vec"
 
 lemma gm6_mat_T_idem:
@@ -1411,14 +1417,14 @@ lemma gm6_mat_mul_id_left:
   shows "gm6_mat_mul N (gm6_mat_id N) A r c = A r c"
 proof -
   have h_cong:
-    "(\<Sum>k<N. gm6_mat_id N r k * A k c) = (\<Sum>k<N. if k = r then A k c else 0)"
+    "(\<Sum>k<N. gm6_mat_id N r k * A k c) = (\<Sum>k<N. if k = r then A r c else 0)"
   proof (rule sum.cong[OF refl])
     fix k :: nat assume "k \<in> {..<N}"
     then have hk: "k < N" by simp
-    show "gm6_mat_id N r k * A k c = (if k = r then A k c else 0)"
-      unfolding gm6_mat_id_def using hr hk by simp
+    show "gm6_mat_id N r k * A k c = (if k = r then A r c else 0)"
+      by (cases "k = r") (simp_all add: gm6_mat_id_def hr hk)
   qed
-  have "gm6_mat_mul N (gm6_mat_id N) A r c = (\<Sum>k<N. if k = r then A k c else 0)"
+  have "gm6_mat_mul N (gm6_mat_id N) A r c = (\<Sum>k<N. if k = r then A r c else 0)"
     unfolding gm6_mat_mul_def by (rule h_cong)
   also have "... = A r c"
     by (rule gm6_sum_lessThan_delta[OF hr])
@@ -1436,7 +1442,7 @@ proof -
     fix k :: nat assume "k \<in> {..<N}"
     then have hk: "k < N" by simp
     show "A r k * gm6_mat_id N k c = (if k = c then A r c else 0)"
-      unfolding gm6_mat_id_def using hc hk by simp
+      by (cases "k = c") (simp_all add: gm6_mat_id_def hc hk)
   qed
   have "gm6_mat_mul N A (gm6_mat_id N) r c = (\<Sum>k<N. if k = c then A r c else 0)"
     unfolding gm6_mat_mul_def by (rule h_cong)
@@ -1447,23 +1453,34 @@ qed
 
 lemma gm6_mat_left_inv_cancel:
   fixes N :: nat and Linv L A :: "nat \<Rightarrow> nat \<Rightarrow> real" and r c :: nat
-  assumes h_inv: "\<And>i j. \<lbrakk>i < N; j < N\<rbrakk> \<Longrightarrow>
-                    gm6_mat_mul N Linv L i j = (if i = j then 1 else 0)"
+  assumes h_inv: "gm6_is_left_inv N Linv L"
     and hr: "r < N"
   shows "gm6_mat_mul N (gm6_mat_mul N Linv L) A r c = A r c"
 proof -
+  have h_lhs_def:
+    "gm6_mat_mul N (gm6_mat_mul N Linv L) A r c =
+     (\<Sum>k<N. gm6_mat_mul N Linv L r k * A k c)"
+    unfolding gm6_mat_mul_def ..
   have h_cong:
     "(\<Sum>k<N. gm6_mat_mul N Linv L r k * A k c) = (\<Sum>k<N. gm6_mat_id N r k * A k c)"
   proof (rule sum.cong[OF refl])
     fix k :: nat assume "k \<in> {..<N}"
     then have hk: "k < N" by simp
     have h_rk: "gm6_mat_mul N Linv L r k = (if r = k then 1 else 0)"
-      by (rule h_inv[OF hr hk])
+      using h_inv hr hk unfolding gm6_is_left_inv_def by blast
     show "gm6_mat_mul N Linv L r k * A k c = gm6_mat_id N r k * A k c"
       unfolding h_rk gm6_mat_id_def using hr hk by simp
   qed
-  have "gm6_mat_mul N (gm6_mat_mul N Linv L) A r c = gm6_mat_mul N (gm6_mat_id N) A r c"
-    unfolding gm6_mat_mul_def by (rule h_cong)
+  have h_rhs_def:
+    "(\<Sum>k<N. gm6_mat_id N r k * A k c) = gm6_mat_mul N (gm6_mat_id N) A r c"
+    unfolding gm6_mat_mul_def ..
+  have "gm6_mat_mul N (gm6_mat_mul N Linv L) A r c =
+        (\<Sum>k<N. gm6_mat_mul N Linv L r k * A k c)"
+    by (rule h_lhs_def)
+  also have "... = (\<Sum>k<N. gm6_mat_id N r k * A k c)"
+    by (rule h_cong)
+  also have "... = gm6_mat_mul N (gm6_mat_id N) A r c"
+    by (rule h_rhs_def)
   also have "... = A r c"
     by (rule gm6_mat_mul_id_left[OF hr])
   finally show ?thesis .
@@ -1471,8 +1488,7 @@ qed
 
 lemma gm6_mat_inv_mul_cancel:
   fixes N :: nat and Linv L A :: "nat \<Rightarrow> nat \<Rightarrow> real" and r c :: nat
-  assumes h_inv: "\<And>i j. \<lbrakk>i < N; j < N\<rbrakk> \<Longrightarrow>
-                    gm6_mat_mul N Linv L i j = (if i = j then 1 else 0)"
+  assumes h_inv: "gm6_is_left_inv N Linv L"
     and hr: "r < N"
   shows "gm6_mat_mul N Linv (gm6_mat_mul N L A) r c = A r c"
 proof -
@@ -1486,8 +1502,7 @@ qed
 
 lemma gm6_mat_sandwich_inv_cancel_assoc:
   fixes N :: nat and B Linv L A :: "nat \<Rightarrow> nat \<Rightarrow> real"
-  assumes h_inv: "\<And>i j. \<lbrakk>i < N; j < N\<rbrakk> \<Longrightarrow>
-                    gm6_mat_mul N Linv L i j = (if i = j then 1 else 0)"
+  assumes h_inv: "gm6_is_left_inv N Linv L"
   shows "gm6_mat_mul N B (gm6_mat_mul N Linv (gm6_mat_mul N L A)) = gm6_mat_mul N B A"
 proof (intro ext)
   fix r c :: nat
@@ -1508,21 +1523,21 @@ qed
 
 lemma gm6_gl_bilinear_cancel:
   fixes N :: nat and Hinv H X Y :: "nat \<Rightarrow> nat \<Rightarrow> real"
-  assumes hH: "\<And>i j. \<lbrakk>i < N; j < N\<rbrakk> \<Longrightarrow>
-                 gm6_mat_mul N Hinv H i j = (if i = j then 1 else 0)"
+  assumes hH: "gm6_is_left_inv N Hinv H"
   shows "gm6_mat_mul N (gm6_mat_T (gm6_mat_mul N (gm6_mat_T Hinv) X))
            (gm6_mat_mul N H Y) =
          gm6_mat_mul N (gm6_mat_T X) Y"
 proof -
-  have h_t:
-    "gm6_mat_T (gm6_mat_mul N (gm6_mat_T Hinv) X) =
-     gm6_mat_mul N (gm6_mat_T X) Hinv"
+  have "gm6_mat_mul N (gm6_mat_T (gm6_mat_mul N (gm6_mat_T Hinv) X))
+          (gm6_mat_mul N H Y) =
+        gm6_mat_mul N (gm6_mat_mul N (gm6_mat_T X) Hinv) (gm6_mat_mul N H Y)"
     unfolding gm6_mat_T_mul
     unfolding gm6_mat_T_idem ..
-  show ?thesis
-    unfolding h_t
-    unfolding gm6_mat_mul_assoc
-    unfolding gm6_mat_sandwich_inv_cancel_assoc[OF hH] ..
+  also have "... = gm6_mat_mul N (gm6_mat_T X) (gm6_mat_mul N Hinv (gm6_mat_mul N H Y))"
+    by (rule gm6_mat_mul_assoc)
+  also have "... = gm6_mat_mul N (gm6_mat_T X) Y"
+    by (rule gm6_mat_sandwich_inv_cancel_assoc[OF hH])
+  finally show ?thesis .
 qed
 
 lemma gm6_mat8_vec_mul_linear_ops:
@@ -1586,12 +1601,10 @@ lemma gm6_orth8_preserves_dot8_norm8_and_mean:
 proof -
   let ?U = "(\<lambda>r (c :: nat). u r)"
   let ?V = "(\<lambda>r (c :: nat). v r)"
-  have h_orth:
-    "\<And>i j. \<lbrakk>i < 8; j < 8\<rbrakk> \<Longrightarrow>
-       gm6_mat_mul 8 (gm6_mat_T G) G i j = (if i = j then 1 else 0)"
-    using hG unfolding gm6_is_orth8_fixing_ones_def by blast
+  have h_orth: "gm6_is_left_inv 8 (gm6_mat_T G) G"
+    using hG unfolding gm6_is_orth8_fixing_ones_def by simp
   have h_fix1: "gm6_mat8_vec_mul G gm6_ones8_vec = gm6_ones8_vec"
-    using hG unfolding gm6_is_orth8_fixing_ones_def by blast
+    using hG unfolding gm6_is_orth8_fixing_ones_def by simp
 
   have h_dot_mat:
     "gm6_dot8 (gm6_mat8_vec_mul G u) (gm6_mat8_vec_mul G v) =
@@ -1610,6 +1623,12 @@ proof -
       unfolding gm6_dot8_def gm6_mat_mul_def gm6_mat_T_def .
   qed
 
+  have h_mat_cancel:
+    "gm6_mat_mul 8 (gm6_mat_T ?U)
+       (gm6_mat_mul 8 (gm6_mat_T G) (gm6_mat_mul 8 G ?V)) =
+     gm6_mat_mul 8 (gm6_mat_T ?U) ?V"
+    by (rule gm6_mat_sandwich_inv_cancel_assoc[OF h_orth])
+
   have "gm6_dot8 (gm6_mat8_vec_mul G u) (gm6_mat8_vec_mul G v) =
         gm6_mat_mul 8 (gm6_mat_T (gm6_mat_mul 8 G ?U)) (gm6_mat_mul 8 G ?V) 0 0"
     by (rule h_dot_mat)
@@ -1619,9 +1638,9 @@ proof -
   also have "... =
         gm6_mat_mul 8 (gm6_mat_T ?U)
           (gm6_mat_mul 8 (gm6_mat_T G) (gm6_mat_mul 8 G ?V)) 0 0"
-    unfolding gm6_mat_mul_assoc ..
+    by (rule gm6_mat_mul_assoc[THEN fun_cong, THEN fun_cong])
   also have "... = gm6_mat_mul 8 (gm6_mat_T ?U) ?V 0 0"
-    unfolding gm6_mat_sandwich_inv_cancel_assoc[OF h_orth] ..
+    by (rule h_mat_cancel[THEN fun_cong, THEN fun_cong])
   also have "... = gm6_dot8 u v"
     unfolding gm6_mat_mul_def gm6_mat_T_def gm6_dot8_def ..
   finally show h_iso:
@@ -1651,10 +1670,7 @@ theorem gm6_van_nierop_layernorm_so7_and_gl_head_gauge_invariance:
     and "gm6_is_orth8_fixing_ones G \<Longrightarrow>
            gm6_strict_layernorm_vec8 eps (gm6_mat8_vec_mul G u) =
            gm6_mat8_vec_mul G (gm6_strict_layernorm_vec8 eps u)"
-    and "\<lbrakk>\<And>i j. \<lbrakk>i < 8; j < 8\<rbrakk> \<Longrightarrow>
-            gm6_mat_mul 8 (gm6_mat_T G) G i j = (if i = j then 1 else 0);
-          \<And>i j. \<lbrakk>i < d_h; j < d_h\<rbrakk> \<Longrightarrow>
-            gm6_mat_mul d_h H1_inv H1 i j = (if i = j then 1 else 0)\<rbrakk> \<Longrightarrow>
+    and "\<lbrakk>gm6_is_left_inv 8 (gm6_mat_T G) G; gm6_is_left_inv d_h H1_inv H1\<rbrakk> \<Longrightarrow>
            gm6_mat_mul d_h
              (gm6_mat_T (gm6_mat_mul 8
                (gm6_mat_mul d_h (gm6_mat_T H1_inv) (gm6_mat_mul 8 Qa (gm6_mat_T G)))
@@ -1663,8 +1679,7 @@ theorem gm6_van_nierop_layernorm_so7_and_gl_head_gauge_invariance:
                (gm6_mat_mul d_h H1 (gm6_mat_mul 8 Ka (gm6_mat_T G)))
                (gm6_mat_mul 8 G Ea)) =
            gm6_mat_mul d_h (gm6_mat_T (gm6_mat_mul 8 Qa Ea)) (gm6_mat_mul 8 Ka Ea)"
-    and "(\<And>i j. \<lbrakk>i < d_h; j < d_h\<rbrakk> \<Longrightarrow>
-            gm6_mat_mul d_h H3_inv H3 i j = (if i = j then 1 else 0)) \<Longrightarrow>
+    and "gm6_is_left_inv d_h H3_inv H3 \<Longrightarrow>
            gm6_mat_mul d_h
              (gm6_mat_mul d_h (gm6_mat_mul 8 G La) H3_inv)
              (gm6_mat_mul 8 (gm6_mat_mul d_h H3 Va) (gm6_mat_T G)) =
@@ -1672,11 +1687,8 @@ theorem gm6_van_nierop_layernorm_so7_and_gl_head_gauge_invariance:
 proof -
   have h_id_sym: "gm6_mat_T (gm6_mat_id 8) = gm6_mat_id 8"
     by (intro ext) (simp add: gm6_mat_T_def gm6_mat_id_def)
-  have h_id_orth:
-    "\<forall>i<8. \<forall>j<8.
-       gm6_mat_mul 8 (gm6_mat_T (gm6_mat_id 8)) (gm6_mat_id 8) i j =
-       (if i = j then 1 else 0)"
-  proof (intro allI impI)
+  have h_id_orth: "gm6_is_left_inv 8 (gm6_mat_T (gm6_mat_id 8)) (gm6_mat_id 8)"
+  proof (unfold gm6_is_left_inv_def, intro allI impI)
     fix i j :: nat assume hi: "i < 8" and hj: "j < 8"
     have "gm6_mat_mul 8 (gm6_mat_T (gm6_mat_id 8)) (gm6_mat_id 8) i j = gm6_mat_id 8 i j"
       unfolding h_id_sym by (rule gm6_mat_mul_id_left[OF hi])
@@ -1733,7 +1745,7 @@ proof -
   proof -
     assume hG: "gm6_is_orth8_fixing_ones G"
     have h_fix1: "gm6_mat8_vec_mul G gm6_ones8_vec = gm6_ones8_vec"
-      using hG unfolding gm6_is_orth8_fixing_ones_def by blast
+      using hG unfolding gm6_is_orth8_fixing_ones_def by simp
     have h_mean: "gm6_dot8 gm6_ones8_vec (gm6_mat8_vec_mul G u) = gm6_dot8 gm6_ones8_vec u"
       by (rule gm6_orth8_preserves_dot8_norm8_and_mean(3)[OF hG])
     have "gm6_proj_ln_zero_mean_vec8 (gm6_mat8_vec_mul G u) =
@@ -1772,10 +1784,7 @@ proof -
       unfolding gm6_mat8_vec_mul_linear_ops(2) ..
   qed
 
-  show "\<lbrakk>\<And>i j. \<lbrakk>i < 8; j < 8\<rbrakk> \<Longrightarrow>
-           gm6_mat_mul 8 (gm6_mat_T G) G i j = (if i = j then 1 else 0);
-         \<And>i j. \<lbrakk>i < d_h; j < d_h\<rbrakk> \<Longrightarrow>
-           gm6_mat_mul d_h H1_inv H1 i j = (if i = j then 1 else 0)\<rbrakk> \<Longrightarrow>
+  show "\<lbrakk>gm6_is_left_inv 8 (gm6_mat_T G) G; gm6_is_left_inv d_h H1_inv H1\<rbrakk> \<Longrightarrow>
           gm6_mat_mul d_h
             (gm6_mat_T (gm6_mat_mul 8
               (gm6_mat_mul d_h (gm6_mat_T H1_inv) (gm6_mat_mul 8 Qa (gm6_mat_T G)))
@@ -1785,49 +1794,91 @@ proof -
               (gm6_mat_mul 8 G Ea)) =
           gm6_mat_mul d_h (gm6_mat_T (gm6_mat_mul 8 Qa Ea)) (gm6_mat_mul 8 Ka Ea)"
   proof -
-    assume hG_orth:
-        "\<And>i j. \<lbrakk>i < 8; j < 8\<rbrakk> \<Longrightarrow>
-           gm6_mat_mul 8 (gm6_mat_T G) G i j = (if i = j then 1 else 0)"
-      and hH1_inv:
-        "\<And>i j. \<lbrakk>i < d_h; j < d_h\<rbrakk> \<Longrightarrow>
-           gm6_mat_mul d_h H1_inv H1 i j = (if i = j then 1 else 0)"
-    have h_qe:
+    assume hG_orth: "gm6_is_left_inv 8 (gm6_mat_T G) G"
+       and hH1_inv: "gm6_is_left_inv d_h H1_inv H1"
+
+    have "gm6_mat_mul 8 (gm6_mat_mul 8 Qa (gm6_mat_T G)) (gm6_mat_mul 8 G Ea) =
+          gm6_mat_mul 8 Qa (gm6_mat_mul 8 (gm6_mat_T G) (gm6_mat_mul 8 G Ea))"
+      by (rule gm6_mat_mul_assoc)
+    also have "... = gm6_mat_mul 8 Qa Ea"
+      by (rule gm6_mat_sandwich_inv_cancel_assoc[OF hG_orth])
+    finally have h_qe_inner:
+      "gm6_mat_mul 8 (gm6_mat_mul 8 Qa (gm6_mat_T G)) (gm6_mat_mul 8 G Ea) =
+       gm6_mat_mul 8 Qa Ea" .
+
+    have "gm6_mat_mul 8
+            (gm6_mat_mul d_h (gm6_mat_T H1_inv) (gm6_mat_mul 8 Qa (gm6_mat_T G)))
+            (gm6_mat_mul 8 G Ea) =
+          gm6_mat_mul d_h (gm6_mat_T H1_inv)
+            (gm6_mat_mul 8 (gm6_mat_mul 8 Qa (gm6_mat_T G)) (gm6_mat_mul 8 G Ea))"
+      by (rule gm6_mat_mul_assoc)
+    also have "... = gm6_mat_mul d_h (gm6_mat_T H1_inv) (gm6_mat_mul 8 Qa Ea)"
+      unfolding h_qe_inner ..
+    finally have h_qe:
       "gm6_mat_mul 8
          (gm6_mat_mul d_h (gm6_mat_T H1_inv) (gm6_mat_mul 8 Qa (gm6_mat_T G)))
          (gm6_mat_mul 8 G Ea) =
-       gm6_mat_mul d_h (gm6_mat_T H1_inv) (gm6_mat_mul 8 Qa Ea)"
-      unfolding gm6_mat_mul_assoc
-      unfolding gm6_mat_sandwich_inv_cancel_assoc[OF hG_orth] ..
-    have h_ke:
+       gm6_mat_mul d_h (gm6_mat_T H1_inv) (gm6_mat_mul 8 Qa Ea)" .
+
+    have "gm6_mat_mul 8 (gm6_mat_mul 8 Ka (gm6_mat_T G)) (gm6_mat_mul 8 G Ea) =
+          gm6_mat_mul 8 Ka (gm6_mat_mul 8 (gm6_mat_T G) (gm6_mat_mul 8 G Ea))"
+      by (rule gm6_mat_mul_assoc)
+    also have "... = gm6_mat_mul 8 Ka Ea"
+      by (rule gm6_mat_sandwich_inv_cancel_assoc[OF hG_orth])
+    finally have h_ke_inner:
+      "gm6_mat_mul 8 (gm6_mat_mul 8 Ka (gm6_mat_T G)) (gm6_mat_mul 8 G Ea) =
+       gm6_mat_mul 8 Ka Ea" .
+
+    have "gm6_mat_mul 8
+            (gm6_mat_mul d_h H1 (gm6_mat_mul 8 Ka (gm6_mat_T G)))
+            (gm6_mat_mul 8 G Ea) =
+          gm6_mat_mul d_h H1
+            (gm6_mat_mul 8 (gm6_mat_mul 8 Ka (gm6_mat_T G)) (gm6_mat_mul 8 G Ea))"
+      by (rule gm6_mat_mul_assoc)
+    also have "... = gm6_mat_mul d_h H1 (gm6_mat_mul 8 Ka Ea)"
+      unfolding h_ke_inner ..
+    finally have h_ke:
       "gm6_mat_mul 8
          (gm6_mat_mul d_h H1 (gm6_mat_mul 8 Ka (gm6_mat_T G)))
          (gm6_mat_mul 8 G Ea) =
-       gm6_mat_mul d_h H1 (gm6_mat_mul 8 Ka Ea)"
-      unfolding gm6_mat_mul_assoc
-      unfolding gm6_mat_sandwich_inv_cancel_assoc[OF hG_orth] ..
+       gm6_mat_mul d_h H1 (gm6_mat_mul 8 Ka Ea)" .
+
     show ?thesis
       unfolding h_qe h_ke
       by (rule gm6_gl_bilinear_cancel[OF hH1_inv])
   qed
 
-  show "(\<And>i j. \<lbrakk>i < d_h; j < d_h\<rbrakk> \<Longrightarrow>
-           gm6_mat_mul d_h H3_inv H3 i j = (if i = j then 1 else 0)) \<Longrightarrow>
+  show "gm6_is_left_inv d_h H3_inv H3 \<Longrightarrow>
           gm6_mat_mul d_h
             (gm6_mat_mul d_h (gm6_mat_mul 8 G La) H3_inv)
             (gm6_mat_mul 8 (gm6_mat_mul d_h H3 Va) (gm6_mat_T G)) =
           gm6_mat_mul 8 (gm6_mat_mul 8 G (gm6_mat_mul d_h La Va)) (gm6_mat_T G)"
   proof -
-    assume hH3_inv:
-      "\<And>i j. \<lbrakk>i < d_h; j < d_h\<rbrakk> \<Longrightarrow>
-         gm6_mat_mul d_h H3_inv H3 i j = (if i = j then 1 else 0)"
-    have "gm6_mat_mul d_h
-            (gm6_mat_mul d_h (gm6_mat_mul 8 G La) H3_inv)
+    assume hH3_inv: "gm6_is_left_inv d_h H3_inv H3"
+    let ?B = "gm6_mat_mul 8 G La"
+    let ?A = "gm6_mat_mul 8 Va (gm6_mat_T G)"
+
+    have h_hv:
+      "gm6_mat_mul 8 (gm6_mat_mul d_h H3 Va) (gm6_mat_T G) = gm6_mat_mul d_h H3 ?A"
+      by (rule gm6_mat_mul_assoc)
+    have h_la_a:
+      "gm6_mat_mul 8 (gm6_mat_mul d_h La Va) (gm6_mat_T G) = gm6_mat_mul d_h La ?A"
+      by (rule gm6_mat_mul_assoc)
+
+    have "gm6_mat_mul d_h (gm6_mat_mul d_h ?B H3_inv)
             (gm6_mat_mul 8 (gm6_mat_mul d_h H3 Va) (gm6_mat_T G)) =
-          gm6_mat_mul 8 G (gm6_mat_mul d_h La (gm6_mat_mul 8 Va (gm6_mat_T G)))"
-      unfolding gm6_mat_mul_assoc
-      unfolding gm6_mat_sandwich_inv_cancel_assoc[OF hH3_inv] ..
+          gm6_mat_mul d_h (gm6_mat_mul d_h ?B H3_inv) (gm6_mat_mul d_h H3 ?A)"
+      unfolding h_hv ..
+    also have "... = gm6_mat_mul d_h ?B (gm6_mat_mul d_h H3_inv (gm6_mat_mul d_h H3 ?A))"
+      by (rule gm6_mat_mul_assoc)
+    also have "... = gm6_mat_mul d_h ?B ?A"
+      by (rule gm6_mat_sandwich_inv_cancel_assoc[OF hH3_inv])
+    also have "... = gm6_mat_mul 8 G (gm6_mat_mul d_h La ?A)"
+      by (rule gm6_mat_mul_assoc)
+    also have "... = gm6_mat_mul 8 G (gm6_mat_mul 8 (gm6_mat_mul d_h La Va) (gm6_mat_T G))"
+      unfolding h_la_a[symmetric] ..
     also have "... = gm6_mat_mul 8 (gm6_mat_mul 8 G (gm6_mat_mul d_h La Va)) (gm6_mat_T G)"
-      unfolding gm6_mat_mul_assoc ..
+      by (rule gm6_mat_mul_assoc[symmetric])
     finally show ?thesis .
   qed
 qed
