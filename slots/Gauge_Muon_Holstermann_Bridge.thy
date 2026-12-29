@@ -3522,8 +3522,12 @@ proof -
     have h_s_nn: "0 \<le> sqrt (5 :: real)" using h5_nn by simp
     have h1: "sqrt (5 :: real) * sqrt (5 :: real) \<le> 2 * sqrt (5 :: real)"
       by (rule mult_right_mono[OF h_le h_s_nn])
-    have "5 \<le> 4" using h1 h_le h_sq5 by linarith
-    then show False by simp
+    have h_5_le_4: "(5 :: real) \<le> 4"
+      using h1 h_le h_sq5 by linarith
+    have h_not_5_le_4: "\<not> ((5 :: real) \<le> 4)"
+      by simp
+    show False
+      by (rule notE[OF h_not_5_le_4 h_5_le_4])
   qed
   show "2 < sqrt (gm6_ym_frob_sq 6
           (gm6_ym_token_curvature 6 gm6_beth_anchor_reader6 gm6_peer_shell_broken6))"
