@@ -858,13 +858,13 @@ lemma gm6_pow3_pow5_expand:
   shows "s ^ 3 = s * (s * s)"
     and "s ^ 5 = s * ((s * s) * (s * s))"
 proof -
-  have h3: "(3 :: nat) = Suc 2"
-    and h5: "(5 :: nat) = Suc 4"
+  have h3: "(3 :: nat) = Suc (Suc (Suc 0))"
+    and h5: "(5 :: nat) = Suc (Suc (Suc (Suc (Suc 0))))"
     by simp_all
   show "s ^ 3 = s * (s * s)"
-    unfolding h3 by (simp add: power2_eq_square algebra_simps)
+    unfolding h3 by (simp add: algebra_simps)
   show "s ^ 5 = s * ((s * s) * (s * s))"
-    unfolding h5 by (simp add: gm6_pow4_expand algebra_simps)
+    unfolding h5 by (simp add: algebra_simps)
 qed
 
 lemma gm6_pos_pow2_pow3_pow5:
@@ -998,7 +998,9 @@ proof -
      gm6_ns5_a * ((gm6_ns5_a * gm6_ns5_a) * (gm6_ns5_a * gm6_ns5_a))"
     by (rule gm6_pow3_pow5_expand(2))
   show "484 < gm6_ns5_a ^ 5 \<and> gm6_ns5_a ^ 5 < 485"
-    unfolding h_a5_mul gm6_ns5_a_def by simp
+    unfolding gm6_pow3_pow5_expand(2)
+    unfolding gm6_ns5_a_def
+    by simp
 
   show "\<lbrakk>0 < s; s \<le> 1 / 100000\<rbrakk> \<Longrightarrow> 484 * s < gm6_ns5_iter5 s"
   proof -
