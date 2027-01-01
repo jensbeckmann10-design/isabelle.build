@@ -4,8 +4,8 @@ begin
 
 (* =========================================================================
    SCHICHT 2 (STANDALONE-SUBSLOT OPAL-314-A): C-ORDER-QUBIT-REGISTERLEITER
-   (N = 2..5, sd_4_1: 18 -> 26) & DREIPFADIGE LANDAUER-G0-QUANTENPORT-BRUECKE
-   Automatisch synchronisiert durch Register_2B_Quantenport_Generator.py.
+   (N = 2..5, sd_4_1: 18 -> 26), DREIPFADIGE LANDAUER-G0-QUANTENPORT-BRUECKE
+   & ERWEITERTER DEMUX 2 (corder_retract D=30, S=6 fuer cyc div 6 / 5+1-Scan).
    Koexistiert konfliktfrei mit Werte_Uebergabe_Register_2B_Quantenport.thy.
    Reines 7-Bit-ASCII auf Complex_Main (annahmenfrei, Isar-rein, kein Plus-Kombinator).
    ========================================================================= *)
@@ -125,6 +125,121 @@ proof -
           \<noteq> j_spin_path2_g0 delta_e a_cell hbar_val e_ch"
       unfolding h21 using hj1_neq hh_neq hh_not1 by (simp add: field_simps)
   qed
+qed
+
+(* --- 3. Erweiterter Demux 2: C-Order-Retrakt (D=30, S=6) & Kanal-Interpreter --- *)
+
+locale corder_retract =
+  fixes D :: nat and S :: nat
+    and encode :: "nat \<Rightarrow> nat \<Rightarrow> nat"
+    and decode_ab :: "nat \<Rightarrow> nat"
+    and decode_sp :: "nat \<Rightarrow> nat"
+  assumes enc_bound: "\<And>r s. \<lbrakk>r < 4; s < S\<rbrakk> \<Longrightarrow> encode r s < D"
+    and left_inv_ab: "\<And>r s. \<lbrakk>r < 4; s < S\<rbrakk> \<Longrightarrow> decode_ab (encode r s) = r"
+    and left_inv_sp: "\<And>r s. \<lbrakk>r < 4; s < S\<rbrakk> \<Longrightarrow> decode_sp (encode r s) = s"
+
+definition interp_values_in_order :: "(nat \<Rightarrow> 'a) \<Rightarrow> nat list \<Rightarrow> 'a list" where
+  "interp_values_in_order f ks = map f ks"
+
+lemma interp_values_in_order_cong:
+  assumes "\<And>k. k \<in> set ks \<Longrightarrow> f k = g k"
+  shows "interp_values_in_order f ks = interp_values_in_order g ks"
+  unfolding interp_values_in_order_def
+  by (rule map_cong[OF refl assms])
+
+definition demux2_frame_idx :: "nat \<Rightarrow> nat" where
+  "demux2_frame_idx cyc = cyc div 6"
+
+definition demux2_sub_takt :: "nat \<Rightarrow> nat" where
+  "demux2_sub_takt cyc = cyc mod 6"
+
+definition demux2_opt_encode :: "nat \<Rightarrow> nat \<Rightarrow> nat" where
+  "demux2_opt_encode r s = 4 * s + r"
+
+definition demux2_opt_decode_ab :: "nat \<Rightarrow> nat" where
+  "demux2_opt_decode_ab i = i mod 4"
+
+definition demux2_opt_decode_sp :: "nat \<Rightarrow> nat" where
+  "demux2_opt_decode_sp i = i div 4"
+
+definition demux2_ks_opt_takt :: "nat \<Rightarrow> nat list" where
+  "demux2_ks_opt_takt s =
+     [demux2_opt_encode 0 s, demux2_opt_encode 1 s,
+      demux2_opt_encode 2 s, demux2_opt_encode 3 s]"
+
+definition demux2_ks_s4_5plus1 :: "nat list" where
+  "demux2_ks_s4_5plus1 = [24, 25, 26, 27, 28, 29]"
+
+definition demux2_write_s4_ext ::
+  "(nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> real) \<Rightarrow> (nat \<Rightarrow> real)"
+where
+  "demux2_write_s4_ext buf s4_6 i =
+     (if 24 \<le> i \<and> i < 30 then s4_6 (i - 24) else buf i)"
+
+interpretation demux2_retract_30_6: corder_retract
+  where D = "30" and S = "6"
+    and encode = "demux2_opt_encode"
+    and decode_ab = "demux2_opt_decode_ab"
+    and decode_sp = "demux2_opt_decode_sp"
+proof (unfold_locales)
+  fix r s :: nat assume hr: "r < 4" and hs: "s < 6"
+  show "demux2_opt_encode r s < 30"
+    unfolding demux2_opt_encode_def using hr hs by linarith
+next
+  fix r s :: nat assume hr: "r < 4" and hs: "s < 6"
+  have hrc: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using hr by linarith
+  have hsc: "s = 0 \<or> s = 1 \<or> s = 2 \<or> s = 3 \<or> s = 4 \<or> s = 5" using hs by linarith
+  show "demux2_opt_decode_ab (demux2_opt_encode r s) = r"
+    using hrc hsc
+    by (elim disjE) (simp_all add: demux2_opt_decode_ab_def demux2_opt_encode_def)
+next
+  fix r s :: nat assume hr: "r < 4" and hs: "s < 6"
+  have hrc: "r = 0 \<or> r = 1 \<or> r = 2 \<or> r = 3" using hr by linarith
+  have hsc: "s = 0 \<or> s = 1 \<or> s = 2 \<or> s = 3 \<or> s = 4 \<or> s = 5" using hs by linarith
+  show "demux2_opt_decode_sp (demux2_opt_encode r s) = s"
+    using hrc hsc
+    by (elim disjE) (simp_all add: demux2_opt_decode_sp_def demux2_opt_encode_def)
+qed
+
+theorem demux2_cyc_div6_and_s4_quarz_shielding:
+  fixes cyc s :: nat
+    and buf s4_6 :: "nat \<Rightarrow> real"
+  shows "demux2_sub_takt cyc < 6"
+    and "6 * demux2_frame_idx cyc + demux2_sub_takt cyc = cyc"
+    and "s < 6 \<Longrightarrow>
+         interp_values_in_order (demux2_write_s4_ext buf s4_6) (demux2_ks_opt_takt s)
+         = interp_values_in_order buf (demux2_ks_opt_takt s)"
+    and "interp_values_in_order (demux2_write_s4_ext buf s4_6) demux2_ks_s4_5plus1
+         = [s4_6 0, s4_6 1, s4_6 2, s4_6 3, s4_6 4, s4_6 5]"
+proof -
+  show "demux2_sub_takt cyc < 6"
+    unfolding demux2_sub_takt_def by simp
+  show "6 * demux2_frame_idx cyc + demux2_sub_takt cyc = cyc"
+    unfolding demux2_frame_idx_def demux2_sub_takt_def by simp
+  show "s < 6 \<Longrightarrow>
+        interp_values_in_order (demux2_write_s4_ext buf s4_6) (demux2_ks_opt_takt s)
+        = interp_values_in_order buf (demux2_ks_opt_takt s)"
+  proof -
+    assume hs: "s < 6"
+    have hsc: "s = 0 \<or> s = 1 \<or> s = 2 \<or> s = 3 \<or> s = 4 \<or> s = 5" using hs by linarith
+    have h_eq: "\<And>k. k \<in> set (demux2_ks_opt_takt s) \<Longrightarrow>
+                demux2_write_s4_ext buf s4_6 k = buf k"
+    proof -
+      fix k :: nat
+      assume hk: "k \<in> set (demux2_ks_opt_takt s)"
+      have hk_lt: "k < 24"
+        using hsc hk unfolding demux2_ks_opt_takt_def demux2_opt_encode_def by auto
+      show "demux2_write_s4_ext buf s4_6 k = buf k"
+        using hk_lt unfolding demux2_write_s4_ext_def by simp
+    qed
+    show "interp_values_in_order (demux2_write_s4_ext buf s4_6) (demux2_ks_opt_takt s)
+          = interp_values_in_order buf (demux2_ks_opt_takt s)"
+      by (rule interp_values_in_order_cong[OF h_eq])
+  qed
+  show "interp_values_in_order (demux2_write_s4_ext buf s4_6) demux2_ks_s4_5plus1
+        = [s4_6 0, s4_6 1, s4_6 2, s4_6 3, s4_6 4, s4_6 5]"
+    unfolding interp_values_in_order_def demux2_ks_s4_5plus1_def demux2_write_s4_ext_def
+    by simp
 qed
 
 end
